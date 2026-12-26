@@ -6,7 +6,8 @@ export const leftKey = 1,
 export const speed = 4.95
 export const actorHeight = 45
 export const actorRadius = 12
-export const finishDuration = 54
+export const closeAfter = 37
+export const finishDuration = closeAfter + 17
 export const gateLength = 138
 const gravity = 0.315
 const approach = (value, goal, amount) => value + clamp(goal - value, -amount, amount)
@@ -122,17 +123,9 @@ function motion(level, state, player, keys) {
   player.buffer = Math.max(0, player.buffer - 1)
 
   const turning = direction * player.horizontal < 0
-  const acceleration = direction
-    ? turning
-      ? ground
-        ? 0.85
-        : 0.52
-      : ground
-        ? 0.19
-        : 0.16
-    : ground
-      ? 0.87
-      : 0.56
+  let acceleration = ground ? 0.19 : 0.16
+  if (!direction) acceleration = ground ? 0.87 : 0.56
+  else if (turning) acceleration = ground ? 0.85 : 0.52
   if (ground && direction && !player.horizontal) player.horizontal = direction * 1.25
   player.horizontal = approach(player.horizontal, direction * speed, acceleration)
   if (direction) player.face = direction
@@ -186,7 +179,7 @@ function motion(level, state, player, keys) {
         liftTop(lift.top, state.ticks - 1) + 18,
       )
     for (const [index, gate] of level.gates.entries())
-      underside(gate.left - 16, 32, gate.top - state.gates[index] * gateLength)
+      if (state.gates[index] < 1) underside(gate.left - 16, 32, gate.top - state.gates[index] * gateLength)
     if (next < ceiling + actorHeight) {
       next = ceiling + actorHeight
       player.velocity = 0
@@ -233,7 +226,8 @@ export function advance(level, state, inputs) {
   state.ticks++
   if (state.finishedAt) {
     const passed = state.ticks - state.finishedAt
-    for (const player of state.players) player.door = approach(player.door, passed < 37 ? 1 : 0, 1 / 16)
+    for (const player of state.players)
+      player.door = approach(player.door, passed < closeAfter ? 1 : 0, 1 / 16)
     if (passed >= finishDuration) {
       const fast = state.finishedAt <= level.par * 60
       const full = state.found === (1 << level.gems.length) - 1

@@ -1,7 +1,7 @@
 import * as view from './views.js'
 import { levels } from './levels.js'
 import { cleanScores, combine, unlocked } from './tree.js'
-import { formatTime, elapsed, predict, stepMs } from './physics.js'
+import { formatTime, elapsed, predict, stepMs, closeAfter } from './physics.js'
 import { render, dust } from './render.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
@@ -44,6 +44,7 @@ let screen,
   toastTimer
 let frame,
   previous,
+  effects,
   frameAt,
   localAt,
   readyAt = 0,
@@ -78,6 +79,21 @@ function enableAudio() {
   if (!sound || !window.AudioContext) return
   audio ??= new AudioContext()
   if (audio.state === 'suspended') audio.resume().catch(() => {})
+}
+function motionCues(game) {
+  const [fire, water] = game.players
+  const bump = Math.max(fire.bump, water.bump)
+  const shove = Math.max(fire.shove, water.shove)
+  const doors = Number(fire.ready) + Number(water.ready)
+  const closing = game.finishedAt && game.ticks - game.finishedAt >= closeAfter
+  if (effects) {
+    if (bump > effects.bump) tone([153, 92], 0.047)
+    if (shove > effects.shove) tone([217, 395, 290], 0.04)
+    else if (game.active !== effects.active) tone([290, 410])
+    if (doors > effects.doors) tone([440, 659, 880], 0.085)
+    if (doors < effects.doors || (closing && !effects.closing)) tone([330, 196], 0.07)
+  }
+  effects = { bump, shove, doors, closing, active: game.active }
 }
 document.addEventListener('pointerdown', enableAudio)
 function modalView(type, content) {
@@ -248,7 +264,7 @@ function showRoom(message) {
   <div class="corner">${round('restart', 'Tekrar başlat', 'rotate-ccw')}${round('pause', 'Duraklat', 'pause')}</div>`
   lastHud = ''
   sent = []
-  frame = previous = null
+  effects = frame = previous = null
   readyAt = performance.now() + (room.game.ticks === 0 ? 1550 : wasPlaying ? 720 : 1000)
   if (room.local) {
     frame = room.game
@@ -270,7 +286,6 @@ function pauseMenu() {
 let transit = 0
 function updateFrame(game, ack) {
   if (frame && game.found !== frame.found) tone([880, 1320], 0.085)
-  if (frame && game.active !== frame.active) tone([290, 410])
   previous = frame
   room.game = game
   frame = structuredClone(game)
@@ -309,14 +324,15 @@ function loop(stamp) {
   const level = levels[room.level - 1],
     game = room.game
   if (room.local) {
-    const { found, active, dead } = game
+    const { found, dead } = game
     const next = advanceLocal(room, keyboard, stamp)
     if (next !== room || next.mode === 'won') return showRoom(next)
     if (game.found !== found) tone([880, 1320], 0.085)
-    if (game.active !== active) tone([290, 410])
     if (game.dead !== dead) tone([220, 147, 98], 0.15)
     updateHud(game)
   } else if (game.dead < 0 && !room.paused && stamp >= readyAt) {
+    // Keep visual tweening out of the next collision test.
+    for (let i = 0; i < frame.gates.length; i++) frame.gates[i] = game.gates[i]
     while (localAt + stepMs <= Math.min(stamp, frameAt + 100)) {
       predict(level, frame, role, localKeys)
       localAt += stepMs
@@ -326,9 +342,15 @@ function loop(stamp) {
     remote = frame.players[other]
   if (previous) {
     const portion = Math.min(1, Math.max(0, (stamp - frameAt) / 50))
+    const smooth = (before, now) => before + (now - before) * portion
     for (const key of ['top', 'left'])
-      remote[key] = previous.players[other][key] * (1 - portion) + game.players[other][key] * portion
+      remote[key] = smooth(previous.players[other][key], game.players[other][key])
+    for (const key of ['switches', 'gates']) {
+      for (let i = 0; i < frame[key].length; i++) frame[key][i] = smooth(previous[key][i], game[key][i])
+    }
+    for (const i of [0, 1]) frame.players[i].door = smooth(previous.players[i].door, game.players[i].door)
   }
+  motionCues(game)
   render(level, frame, room.local ? null : role, stamp / 1000)
   const cue =
     game.dead >= 0

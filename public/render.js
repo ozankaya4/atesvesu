@@ -1,4 +1,4 @@
-import { liftTop } from './physics.js'
+import { liftTop, gateLength, speed, actorHeight } from './physics.js'
 
 const image = (path) => {
   const sprite = new Image()
@@ -54,9 +54,8 @@ function light(left, top, size, color) {
   brush.fillStyle = halo
   brush.fillRect(left - size, top - size, 2 * size, 2 * size)
 }
-function brick(left, top, width) {
+function brick(left, top, width, base) {
   const span = width / Math.max(1, Math.round(width / 57))
-  const base = top > 630 ? 44 : 31
   box(left, top, width, base, '#102420', 4, '#061716', 3)
   for (let offset = 0; offset < width - 1; offset += span) {
     const start = left + offset
@@ -135,7 +134,7 @@ function base(level) {
   brush.fillRect(0, 0, 1200, 680)
   if (hall.naturalWidth) brush.drawImage(hall, 0, 0, 1200, 680)
   box(0, 0, 1200, 680, '#001f25a8')
-  for (const floor of level.floors) brick(floor.left, floor.top, floor.width)
+  for (const floor of level.floors) brick(floor.left, floor.top, floor.width, floor.depth)
   for (const lift of level.lifts) {
     for (const offset of [15, lift.width - 15]) {
       const position = lift.left + offset
@@ -144,28 +143,53 @@ function base(level) {
     }
   }
   for (const gate of level.gates) {
-    box(gate.left - 10, gate.top - 148, 20, 148, '#05191ab8', 3, '#b18755')
     box(gate.left - 23, gate.top - 151, 46, 16, '#665f3b', 4, '#221e19')
     box(gate.left - 20, gate.top - 149, 40, 4, metal[gate.channel], 2)
   }
   brush = context
   cached = level
 }
-function door({ left, top }, role, ready) {
+const ease = (value) => value * value * (3 - 2 * value)
+function door({ left, top }, role, amount, time) {
   const color = tone[role]
+  const open = ease(amount)
   brush.save()
   brush.translate(left, top)
-  if (ready) light(0, -39, 83, color + 'b0')
-  box(-35, -83, 70, 84, '#79633f', [33, 33, 2, 2], '#101c19', 4)
-  box(-31, -79, 62, 79, '#42362e', [31, 31, 1, 1], '#cfaf63')
-  box(-25, -73, 50, 73, ready ? fade(-73, 73, '#fffcca', color) : '#051418', [25, 25, 0, 0], color, 3)
-  if (!ready) {
-    for (const offset of [-14, 0, 14]) box(offset - 5, -47, 10, 46, '#17312f', 3)
-    box(-22, -30, 44, 5, '#947342', 1)
-    box(-3, -27, 6, 6, '#ffd161', 3)
+  if (open) {
+    brush.globalAlpha = open
+    light(0, -39, 92, color + 'ce')
+    brush.globalAlpha = 1
   }
+  box(-35, -83, 70, 84, fade(-83, 84, '#d5b469', '#79633f', '#4b3728'), [33, 33, 2, 2], '#101c19', 4)
+  box(-31, -79, 62, 79, '#42362e', [31, 31, 1, 1], '#cfaf63')
+  box(-25, -73, 50, 73, fade(-73, 73, color, glow[role], '#fffbd8'), [25, 25, 0, 0], color, 3)
+  brush.save()
+  brush.clip()
+  if (open) {
+    for (let i = 0; i < 9; i++) {
+      const y = (time * 38 + i * 17) % 69
+      box(((i * 13) % 44) - 22, -y, 2, 4, '#fffe', 1)
+    }
+  }
+  for (const side of [-1, 1]) {
+    brush.save()
+    brush.scale(side, 1)
+    brush.translate(26 * open, 0)
+    box(0, -74, 27, 75, fade(-74, 75, '#214341', '#102320'), 0, '#051418', 2)
+    for (const x of [3, 15]) box(x, -67, 9, 65, '#25423b', 2, '#122621')
+    for (const y of [-40, -12]) {
+      box(0, y, 27, 6, '#947342', 1, '#3c3020')
+      box(1, y, 24, 1.5, '#d8b873')
+      box(18, y + 1, 4, 4, '#614728', 2)
+    }
+    box(3, -28, 7, 7, '#ffd161', 4, '#55391b')
+    brush.restore()
+  }
+  brush.restore()
+  box(-29, -3, 58, 4, open > 0.5 ? glow[role] : '#b9985c', 1, '#50381c', 1)
   brush.translate(0, -58)
-  brush.fillStyle = ready ? '#ffffff' : color
+  box(-14, -14, 28, 28, '#142727', 14, '#d2b373')
+  brush.fillStyle = open > 0.55 ? '#fff' : color
   brush.fill(
     new Path2D(
       role
@@ -254,41 +278,61 @@ function pool({ left, top, width, role }, time) {
     if (wave > 0.6) box(column, top - 8 - 16 * (wave - 0.6), 3, 4, glow[role], 2)
   }
 }
-function mechanisms(level, state) {
-  for (const gate of level.gates) {
-    const { left, top, channel } = gate
-    const active = state.active & (1 << channel)
-    if (!active) {
-      for (let index = 0; index < 6; index++) {
-        const row = top - 24 - index * 23
-        box(left - 15, row, 30, 22, fade(row, 22, '#98835e', '#4c5146', '#202923'), 3, '#0a1715')
-        box(left - 10, row + 4, 20, 3, metal[channel], 1)
-      }
-    } else {
-      box(left - 3, top - 133, 6, 133, metal[channel] + '44', 3)
-    }
+function lever({ left, top, channel }, angle, moving, active) {
+  const color = metal[channel]
+  brush.save()
+  brush.translate(left, top - 7)
+  brush.save()
+  brush.rotate(angle * 0.85)
+  box(-4, -32, 8, 34, '#a58758', 3, '#101714', 3)
+  box(-2, -30, 3, 28, '#fbe5aa', 1)
+  if (moving || active) light(0, -32, 30, color + 'bd')
+  box(-10, -42, 20, 20, fade(-42, 20, '#fffbd2', color, '#70502f'), 10, '#0a1818', 3)
+  box(-5, -39, 8, 5, '#ffffe7', 3)
+  if (moving) {
+    brush.beginPath()
+    brush.arc(0, -32, 15, 0, Math.PI * 2)
+    brush.lineWidth = 2
+    brush.strokeStyle = glow[0]
+    brush.stroke()
   }
-  for (const pad of level.pads) {
-    const { left, top, channel } = pad
-    const active = state.active & (1 << channel)
-    const color = metal[channel]
-    if (active) light(left, top - 10, 45, color + '70')
-    if (pad.lever) {
-      const reach = active ? 14 : -14
-      poly(
-        [
-          [left - 4, top - 4],
-          [left + reach - 4, top - 33],
-          [left + reach + 4, top - 33],
-          [left + 4, top - 4],
-        ],
-        '#cdb68f',
-        '#0d1511',
-      )
-      box(left + reach - 9, top - 43, 18, 18, color, 10, '#19221e', 3)
-      box(left + reach - 5, top - 40, 7, 4, '#fff', 2)
+  brush.restore()
+  box(-21, -4, 42, 11, '#795a33', [6, 6, 1, 1], '#19221e', 3)
+  box(-18, -3, 36, 3, color, 2)
+  box(-8, -10, 16, 16, active ? color : '#675c4b', 8, '#201b14')
+  box(-3, -5, 6, 6, active ? '#fff' : '#271d11', 3)
+  brush.restore()
+}
+function mechanisms(level, state) {
+  for (const [index, gate] of level.gates.entries()) {
+    const { left, top, channel } = gate
+    const offset = gateLength * state.gates[index]
+    brush.save()
+    brush.beginPath()
+    brush.rect(left - 20, top - gateLength, 40, gateLength)
+    brush.clip()
+    if (offset) {
+      light(left, top - gateLength, 38, metal[channel] + '8a')
+      box(left - 16, top - 2, 32, 3, metal[channel], 2)
     }
-    const offset = pad.lever ? 10 : active ? 4 : 13
+    for (let segment = 0; segment < 6; segment++) {
+      const row = top - 23 - segment * 23 - offset
+      if (row + 23 < top - gateLength) break
+      box(left - 15, row, 30, 22, fade(row, 22, '#98835e', '#4c5146', '#202923'), 3, '#0a1715')
+      box(left - 10, row + 4, 20, 3, metal[channel], 1)
+    }
+    if (offset > 0 && offset < gateLength) {
+      light(left, top - offset, 30, metal[channel] + '90')
+      box(left - 15, top - offset - 3, 30, 3, '#fff5b5')
+    }
+    brush.restore()
+  }
+  for (const [index, pad] of level.pads.entries()) {
+    const { left, top, channel } = pad
+    const color = metal[channel]
+    if (state.active & (1 << channel)) light(left, top - 10, 45, color + '70')
+    if (pad.lever) continue
+    const offset = 13 - 9 * state.switches[index]
     box(left - 23, top - offset, 46, offset, color, [6, 6, 1, 1], '#241f13', 3)
     box(left - 21, top - offset, 42, 3, '#fff9', 2)
   }
@@ -325,7 +369,7 @@ export function render(level, state, me, time) {
     box(left, top, 2, 2, '#ffea8b99', 1)
   }
   level.pools.forEach((spot) => pool(spot, time))
-  level.exits.forEach((spot, role) => door(spot, role, state.players[role].ready))
+  level.exits.forEach((spot, role) => door(spot, role, state.players[role].door, time))
   mechanisms(level, state)
   level.gems.forEach((spot, index) => {
     if (!(state.found & (1 << index))) gem(spot, time)
@@ -334,12 +378,23 @@ export function render(level, state, me, time) {
     const actor = state.players[role],
       sprite = dragons[role]
     if (!sprite?.naturalWidth) continue
-    const beat = Math.sin(time * (actor.walk ? 21 : 4))
-    const hop = actor.grounded ? (actor.walk ? Math.abs(beat) * 4 : 0) : 1
+    const entering = state.finishedAt
+      ? ease(Math.min(1, Math.max(0, (state.ticks - state.finishedAt - 10) / 26)))
+      : 0
+    const run = Math.abs(actor.horizontal) / speed
+    const beat = actor.walk ? Math.sin(actor.left * 0.085) : Math.sin(time * 4)
+    const hop = actor.grounded ? Math.abs(beat) * 4 * run : 1
+    const bump = actor.bump / 11,
+      landing = actor.landing / 7,
+      push = actor.shove / 12
+    const impact = Math.max(0.23 * bump, 0.13 * landing, 0.08 * push)
     brush.save()
-    brush.translate(actor.left, actor.top)
+    brush.translate(actor.left + (level.exits[role].left - actor.left) * entering, actor.top - 9 * entering)
+    brush.globalAlpha = state.dead === role ? 0.3 : 1 - entering * entering
+    const scale = 1 - entering * 0.46
+    brush.scale(scale, scale)
     light(0, -21, 44, tone[role] + '60')
-    if (role === me)
+    if (role === me && !state.finishedAt && !bump)
       poly(
         [
           [-7, -67],
@@ -349,12 +404,38 @@ export function render(level, state, me, time) {
         '#fff0a6',
         '#30230e',
       )
-    if (state.dead === role) brush.globalAlpha = 0.3
-    brush.scale(actor.face, 1)
+    if (bump) {
+      for (const x of [-1, 0, 1]) {
+        const dx = x * (10 + 14 * (1 - bump))
+        const dy = -actorHeight + 3 + (1 - bump) * 6
+        poly(
+          [
+            [dx - 4, dy],
+            [dx, dy - 5],
+            [dx + 3, dy],
+            [dx, dy + 4],
+          ],
+          '#fff8b1',
+          '#aa7137',
+          1,
+        )
+      }
+    }
+    brush.scale(actor.face * (1 + impact * 0.55), 1 - impact)
     brush.translate(0, -hop)
-    brush.rotate(actor.grounded ? actor.walk * beat * 0.045 : actor.velocity * 0.009)
+    brush.rotate((actor.grounded ? run * (beat * 0.045 + 0.065) : actor.velocity * 0.009) + 0.14 * push)
     brush.drawImage(sprite, -34, -51 + beat, 62, 53 - beat)
     brush.restore()
+  }
+  // Draw handles in front so a player crossing the pivot cannot obscure the throw.
+  for (const [index, pad] of level.pads.entries()) {
+    if (pad.lever)
+      lever(
+        pad,
+        state.switches[index],
+        Math.abs(state.levers[index] - state.switches[index]) > 0.001,
+        state.latches & (1 << pad.channel),
+      )
   }
 }
 
