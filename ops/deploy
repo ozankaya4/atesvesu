@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /opt/atesvesu
+exec 9>deploy.lock
+flock -w 300 9
+revision=${SSH_ORIGINAL_COMMAND:-}
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || exit 2
+if [[ "${1:-}" == rollback && -z "${SSH_CONNECTION:-}" ]]; then
+    docker image inspect "atesvesu:$revision" >/dev/null
+else
+    export GIT_SSH_COMMAND="ssh -i /opt/atesvesu/github -o UserKnownHostsFile=/opt/atesvesu/known_hosts -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+    git -C repo fetch --quiet origin main
+    if [[ "$(git -C repo rev-parse FETCH_HEAD)" != "$revision" ]]; then
+        echo 'Superseded by another revision'
+        exit 0
+    fi
+    git -C repo checkout --quiet --detach "$revision"
+    docker build -t "atesvesu:$revision" repo
+    docker run --rm --init --read-only --network none --tmpfs /tmp:mode=1777,size=16m "atesvesu:$revision" npm test
+fi
+launch() {
+    docker run -d --name "$1" --restart "$2" --init --read-only --cap-drop ALL --security-opt no-new-privileges \
+      --pids-limit 80 --memory 384m --cpus 0.9 --log-opt max-size=4m --log-opt max-file=2 \
+      --tmpfs /tmp:mode=1777,size=16m -p "127.0.0.1:$3:3100" -e ORIGIN=https://atesvesu.ozankaya.net \
+      -e REVISION="$4" "atesvesu:$4"
+}
+healthy() {
+    for attempt in {1..20}; do
+        if curl -fsS --max-time 2 "http://127.0.0.1:$1/healthz" 2>/dev/null | grep -Fq "$2" &&
+           curl -fsS --max-time 2 "http://127.0.0.1:$1/" | grep -q 'app.js'; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+candidate=atesvesu-check-$$
+trap 'docker rm -f "$candidate" >/dev/null 2>&1 || true' EXIT
+launch "$candidate" no '' "$revision"
+port=$(docker port "$candidate" 3100/tcp | cut -d: -f2)
+healthy "$port" "$revision"
+previous=$(docker inspect --format '{{.Config.Image}}' atesvesu-web 2>/dev/null || true)
+if [[ -n "$previous" ]]; then
+    if [[ "$previous" == "atesvesu:$revision" ]] && healthy 18680 "$revision"; then exit 0; fi
+    echo "${previous#atesvesu:}" > previous
+    docker stop atesvesu-web && docker rm atesvesu-web
+fi
+if launch atesvesu-web unless-stopped 18680 "$revision" && healthy 18680 "$revision"; then
+    echo "Published $revision"
+    exit 0
+fi
+docker logs --tail 12 atesvesu-web || true
+docker rm -f atesvesu-web || true
+if [[ "$previous" == atesvesu:* ]]; then
+    launch atesvesu-web unless-stopped 18680 "${previous#atesvesu:}"
+    healthy 18680 "${previous#atesvesu:}"
+fi
+exit 1
