@@ -8,243 +8,324 @@ import { levels } from './public/levels.js'
 import { cleanScores, combine, unlocked } from './public/tree.js'
 import { advance, begin, stepMs } from './public/physics.js'
 
-const token=()=>randomBytes(24).toString('base64url')
-const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.woff2':'font/woff2'}
-const root=fileURLToPath(new URL('public/',import.meta.url))
+const token = () => randomBytes(24).toString('base64url')
+const mime = {
+  '.js': 'text/javascript',
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+}
+const root = fileURLToPath(new URL('public/', import.meta.url))
 function assets() {
-  const files=new Map()
-  for (const item of readdirSync(root,{recursive:true,withFileTypes:true})) {
+  const files = new Map()
+  for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (!item.isFile() || !mime[extname(item.name)]) continue
-    const path=join(item.parentPath,item.name)
-    files.set('/'+relative(root,path),{type:mime[extname(item.name)],body:readFileSync(path)})
+    const path = join(item.parentPath, item.name)
+    files.set('/' + relative(root, path), { type: mime[extname(item.name)], body: readFileSync(path) })
   }
   return files
 }
-const send=(socket,data)=>{
-  if (socket?.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) socket.send(JSON.stringify(data))
+const send = (socket, data) => {
+  if (socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 65536)
+    socket.send(JSON.stringify(data))
 }
 
-export function createGame({origin=process.env.ORIGIN, grace=90000}={}) {
-  const files=assets()
-  const http=createServer((req,res)=>{
-    const path=req.url.split('?')[0]
-    res.setHeader('X-Robots-Tag','noindex, nofollow')
-    res.setHeader('Cache-Control','no-cache')
-    if (path==='/healthz') {
-      res.writeHead(200,{'Content-Type':'application/json'})
-      return res.end(JSON.stringify({status:'ok',revision:process.env.REVISION||'local'}))
+export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) {
+  const files = assets()
+  const http = createServer((req, res) => {
+    const path = req.url.split('?')[0]
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+    res.setHeader('Cache-Control', 'no-cache')
+    if (path === '/healthz') {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      return res.end(JSON.stringify({ status: 'ok', revision: process.env.REVISION || 'local' }))
     }
-    const file=files.get(path==='/'?'/index.html':path)
-    if (!file || !['GET','HEAD'].includes(req.method)) return res.writeHead(404).end()
-    res.writeHead(200,{'Content-Type':file.type,'Content-Length':file.body.length})
+    const file = files.get(path === '/' ? '/index.html' : path)
+    if (!file || !['GET', 'HEAD'].includes(req.method)) return res.writeHead(404).end()
+    res.writeHead(200, { 'Content-Type': file.type, 'Content-Length': file.body.length })
     res.end(file.body)
   })
-  const sockets=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false})
-  const rooms=new Set(), invites=new Map(), seats=new Map(), queue=new Set()
-  http.on('upgrade',(req,socket,head)=>{
-    if (req.url!=='/play' || req.headers.origin!==(origin||'http://'+req.headers.host) || sockets.clients.size>=600) return socket.destroy()
-    sockets.handleUpgrade(req,socket,head,client=>sockets.emit('connection',client))
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false })
+  const rooms = new Set(),
+    invites = new Map(),
+    seats = new Map(),
+    queue = new Set()
+  http.on('upgrade', (req, socket, head) => {
+    if (
+      req.url !== '/play' ||
+      req.headers.origin !== (origin || 'http://' + req.headers.host) ||
+      sockets.clients.size >= 600
+    )
+      return socket.destroy()
+    sockets.handleUpgrade(req, socket, head, (client) => sockets.emit('connection', client))
   })
-  function tell(room,data) {
-    for (const seat of room.players) send(seat?.client,data)
+  function tell(room, data) {
+    for (const seat of room.players) send(seat?.client, data)
   }
-  function attach(room,role,client) {
-    const seat=room.players[role]??{role,room,key:token()}
-    room.players[role]=seat
-    seat.client=client
-    seat.input=seat.number=seat.tap=0
-    client.seat=seat
-    seats.set(seat.key,seat)
-    send(client,{type:'seat',key:seat.key,role,host:room.host===role})
+  function attach(room, role, client) {
+    const seat = room.players[role] ?? { role, room, key: token() }
+    room.players[role] = seat
+    seat.client = client
+    seat.input = seat.number = seat.tap = 0
+    client.seat = seat
+    seats.set(seat.key, seat)
+    send(client, { type: 'seat', key: seat.key, role, host: room.host === role })
   }
   function snapshot(room) {
-    const {mode,level,scores,invite,players,paused,until,game}=room
-    tell(room,{type:'room',mode,level,scores,invite,paused,until,game,
-      missing:players.some(seat=>seat && !seat.client), alone:players.includes(null)})
+    const { mode, level, scores, invite, players, paused, until, game } = room
+    tell(room, {
+      type: 'room',
+      mode,
+      level,
+      scores,
+      invite,
+      paused,
+      until,
+      game,
+      missing: players.some((seat) => seat && !seat.client),
+      alone: players.includes(null),
+    })
   }
-  function end(room,reason) {
+  function end(room, reason) {
     rooms.delete(room)
     invites.delete(room.invite)
-    for (const seat of room.players) if (seat) {
-      seats.delete(seat.key)
-      if (seat.client) seat.client.seat=null
-      send(seat.client,{type:'ended',reason})
-    }
+    for (const seat of room.players)
+      if (seat) {
+        seats.delete(seat.key)
+        if (seat.client) seat.client.seat = null
+        send(seat.client, { type: 'ended', reason })
+      }
   }
-  function start(room,id) {
-    if (!Number.isInteger(id) || !unlocked(id,room.scores)) return
-    room.level=id
-    room.mode='game'
-    room.game=begin(levels[id-1])
-    room.paused=false
-    room.until=Date.now()+1700
-    for (const seat of room.players) seat.input=seat.tap=0
+  function start(room, id) {
+    if (!Number.isInteger(id) || !unlocked(id, room.scores)) return
+    room.level = id
+    room.mode = 'game'
+    room.game = begin(levels[id - 1])
+    room.paused = false
+    room.until = Date.now() + 1700
+    for (const seat of room.players) seat.input = seat.tap = 0
     snapshot(room)
   }
-  function make(client,role,scores,id) {
-    const room={mode:'wait',players:[null,null],host:role,scores,level:id,
-      invite:token(),until:0,active:Date.now(),deadline:0}
+  function make(client, role, scores, id) {
+    const room = {
+      mode: 'wait',
+      players: [null, null],
+      host: role,
+      scores,
+      level: id,
+      invite: token(),
+      until: 0,
+      active: Date.now(),
+      deadline: 0,
+    }
     rooms.add(room)
-    attach(room,role,client)
+    attach(room, role, client)
     return room
   }
-  function pair(room,client) {
+  function pair(room, client) {
     invites.delete(room.invite)
-    room.invite=null
-    attach(room,1-room.host,client)
-    start(room,room.level)
+    room.invite = null
+    attach(room, 1 - room.host, client)
+    start(room, room.level)
   }
-  function decline(client,reason) { send(client,{type:'ended',reason}) }
-  function receive(client,packet) {
-    const {type}=packet
-    const seat=client.seat
-    if (type==='leave') {
+  function decline(client, reason) {
+    send(client, { type: 'ended', reason })
+  }
+  function receive(client, packet) {
+    const { type } = packet
+    const seat = client.seat
+    if (type === 'leave') {
       queue.delete(client)
-      if (seat) end(seat.room,'left')
-      else decline(client,'cancel')
+      if (seat) end(seat.room, 'left')
+      else decline(client, 'cancel')
       return
     }
     if (!seat) {
       if (queue.has(client)) return
-      if (type==='resume') {
-        const previous=seats.get(packet.key)
-        if (!previous) return decline(client,'expired')
-        const {room,role}=previous
+      if (type === 'resume') {
+        const previous = seats.get(packet.key)
+        if (!previous) return decline(client, 'expired')
+        const { room, role } = previous
         if (previous.client) {
-          previous.client.seat=null
+          previous.client.seat = null
           previous.client.close(4001)
         }
-        attach(room,role,client)
-        if (!room.players.some(other=>other && !other.client)) {
-          room.deadline=0
-          if (room.mode==='game' && room.game.dead<0) room.until=Date.now()+1200
+        attach(room, role, client)
+        if (!room.players.some((other) => other && !other.client)) {
+          room.deadline = 0
+          if (room.mode === 'game' && room.game.dead < 0) room.until = Date.now() + 1200
         }
         snapshot(room)
-      } else if (type==='join') {
-        const room=invites.get(packet.invite)
-        if (!room || room.deadline) return decline(client,'invalid')
-        pair(room,client)
-      } else if (type==='create') {
-        const scores=cleanScores(packet.scores)
-        if (![0,1].includes(packet.role) || !Number.isInteger(packet.level) || !unlocked(packet.level,scores)) return decline(client,'locked')
-        const room=make(client,packet.role,scores,packet.level)
-        invites.set(room.invite,room)
+      } else if (type === 'join') {
+        const room = invites.get(packet.invite)
+        if (!room || room.deadline) return decline(client, 'invalid')
+        pair(room, client)
+      } else if (type === 'create') {
+        const scores = cleanScores(packet.scores)
+        if (
+          ![0, 1].includes(packet.role) ||
+          !Number.isInteger(packet.level) ||
+          !unlocked(packet.level, scores)
+        )
+          return decline(client, 'locked')
+        const room = make(client, packet.role, scores, packet.level)
+        invites.set(room.invite, room)
         snapshot(room)
-      } else if (type==='match') {
-        client.scores=cleanScores(packet.scores)
-        const partner=queue.values().next().value
+      } else if (type === 'match') {
+        client.scores = cleanScores(packet.scores)
+        const partner = queue.values().next().value
         if (!partner) {
           queue.add(client)
-          send(client,{type:'queued'})
+          send(client, { type: 'queued' })
         } else {
           queue.delete(partner)
-          const shared=Object.fromEntries(Object.entries(partner.scores).filter(([id])=>client.scores[id]))
-          const next=levels.find(level=>!shared[level.id] && unlocked(level.id,shared))?.id||1
-          pair(make(partner,Math.random()<.5?0:1,shared,next),client)
+          const shared = Object.fromEntries(
+            Object.entries(partner.scores).filter(([id]) => client.scores[id]),
+          )
+          const next = levels.find((level) => !shared[level.id] && unlocked(level.id, shared))?.id || 1
+          pair(make(partner, Math.random() < 0.5 ? 0 : 1, shared, next), client)
         }
       }
       return
     }
-    const {room}=seat
-    if (room.deadline || room.mode==='wait') return
-    room.active=Date.now()
-    if (type==='input' && room.mode==='game' && !room.paused) {
-      if (!Number.isInteger(packet.keys) || packet.keys<0 || packet.keys>7 || !Number.isSafeInteger(packet.number)) return
-      if ((packet.keys&4) && !(seat.input&4)) seat.tap=4
-      seat.input=packet.keys
-      seat.number=packet.number
-    } else if (type==='pause' && room.mode==='game' && room.game.dead<0 && typeof packet.value==='boolean') {
-      room.paused=packet.value
-      for (const member of room.players) member.input=member.tap=0
-      room.until=Date.now()+(room.paused?0:800)
+    const { room } = seat
+    if (room.deadline || room.mode === 'wait') return
+    room.active = Date.now()
+    if (type === 'input' && room.mode === 'game' && !room.paused) {
+      if (
+        !Number.isInteger(packet.keys) ||
+        packet.keys < 0 ||
+        packet.keys > 7 ||
+        !Number.isSafeInteger(packet.number)
+      )
+        return
+      if (packet.keys & 4 && !(seat.input & 4)) seat.tap = 4
+      seat.input = packet.keys
+      seat.number = packet.number
+    } else if (
+      type === 'pause' &&
+      room.mode === 'game' &&
+      room.game.dead < 0 &&
+      typeof packet.value === 'boolean'
+    ) {
+      room.paused = packet.value
+      for (const member of room.players) member.input = member.tap = 0
+      room.until = Date.now() + (room.paused ? 0 : 800)
       snapshot(room)
-    } else if (type==='restart' && room.mode==='game' && Date.now()>=room.until) {
-      start(room,room.level)
-    } else if (type==='map' && room.mode!=='map') {
-      room.mode='map'
-      room.game=null
-      room.paused=false
+    } else if (type === 'restart' && room.mode === 'game' && Date.now() >= room.until) {
+      start(room, room.level)
+    } else if (type === 'map' && room.mode !== 'map') {
+      room.mode = 'map'
+      room.game = null
+      room.paused = false
       snapshot(room)
-    } else if (type==='level' && ['map','won'].includes(room.mode)) {
-      start(room,packet.id)
+    } else if (type === 'level' && ['map', 'won'].includes(room.mode)) {
+      start(room, packet.id)
     }
   }
 
-  sockets.on('connection',client=>{
-    client.alive=true
-    client.allowance=100
-    client.since=Date.now()
-    client.on('error',()=>client.terminate())
-    client.on('pong',()=>{client.alive=true})
-    client.on('message',(data,binary)=>{
-      if (binary || --client.allowance<0) return client.close(1008)
-      let packet
-      try { packet=JSON.parse(data) } catch { return client.close(1007) }
-      if (typeof packet?.type==='string') receive(client,packet)
+  sockets.on('connection', (client) => {
+    client.alive = true
+    client.allowance = 100
+    client.since = Date.now()
+    client.on('error', () => client.terminate())
+    client.on('pong', () => {
+      client.alive = true
     })
-    client.on('close',()=>{
+    client.on('message', (data, binary) => {
+      if (binary || --client.allowance < 0) return client.close(1008)
+      let packet
+      try {
+        packet = JSON.parse(data)
+      } catch {
+        return client.close(1007)
+      }
+      if (typeof packet?.type === 'string') receive(client, packet)
+    })
+    client.on('close', () => {
       queue.delete(client)
-      const seat=client.seat
+      const seat = client.seat
       if (!seat) return
-      seat.client=null
-      seat.room.deadline=Date.now()+grace
-      for(const member of seat.room.players) if(member) member.input=member.tap=0
+      seat.client = null
+      seat.room.deadline = Date.now() + grace
+      for (const member of seat.room.players) if (member) member.input = member.tap = 0
       snapshot(seat.room)
     })
   })
   function tick(now) {
     for (const room of rooms) {
       if (room.deadline) {
-        if (now>room.deadline) end(room,'expired')
+        if (now > room.deadline) end(room, 'expired')
         continue
       }
-      if (now-room.active>1800000) {end(room,'idle');continue}
-      if (room.mode!=='game'||room.paused||now<room.until) continue
-      const {game,level,players}=room
-      if (game.dead>=0) {start(room,level);continue}
-      advance(levels[level-1],game,players.map(seat=>seat.input|seat.tap))
-      for (const seat of players) seat.tap=0
+      if (now - room.active > 1800000) {
+        end(room, 'idle')
+        continue
+      }
+      if (room.mode !== 'game' || room.paused || now < room.until) continue
+      const { game, level, players } = room
+      if (game.dead >= 0) {
+        start(room, level)
+        continue
+      }
+      advance(
+        levels[level - 1],
+        game,
+        players.map((seat) => seat.input | seat.tap),
+      )
+      for (const seat of players) seat.tap = 0
       if (game.rank) {
-        const record={ticks:game.ticks,rank:game.rank}
-        room.scores=combine(room.scores,{[level]:record})
-        room.mode='won'
+        const record = { ticks: game.ticks, rank: game.rank }
+        room.scores = combine(room.scores, { [level]: record })
+        room.mode = 'won'
         snapshot(room)
-      } else if (game.dead>=0) {
-        room.until=now+1150
+      } else if (game.dead >= 0) {
+        room.until = now + 1150
         snapshot(room)
-      } else if (game.ticks%3===0) {
-        tell(room,{type:'frame',game,acks:players.map(seat=>seat.number)})
+      } else if (game.ticks % 3 === 0) {
+        tell(room, { type: 'frame', game, acks: players.map((seat) => seat.number) })
       }
     }
   }
-  let next=performance.now()
-  const timer=setInterval(()=>{
-    const now=performance.now()
-    next=Math.max(next,now-100)
-    while (next<=now) {tick(Date.now());next+=stepMs}
-  },8)
-  const limit=setInterval(()=>{
-    for (const client of sockets.clients) {
-      client.allowance=100
-      if (!client.seat && !queue.has(client) && Date.now()-client.since>60000) client.close(1000)
+  let next = performance.now()
+  const timer = setInterval(() => {
+    const now = performance.now()
+    next = Math.max(next, now - 100)
+    while (next <= now) {
+      tick(Date.now())
+      next += stepMs
     }
-  },1000)
-  const ping=setInterval(()=>{
+  }, 8)
+  const limit = setInterval(() => {
     for (const client of sockets.clients) {
-      if (!client.alive) {client.terminate();continue}
-      client.alive=false
+      client.allowance = 100
+      if (!client.seat && !queue.has(client) && Date.now() - client.since > 60000) client.close(1000)
+    }
+  }, 1000)
+  const ping = setInterval(() => {
+    for (const client of sockets.clients) {
+      if (!client.alive) {
+        client.terminate()
+        continue
+      }
+      client.alive = false
       client.ping()
     }
-  },20000)
-  return {http,close(){
-    for (const timerId of [timer,limit,ping]) clearInterval(timerId)
-    for (const client of sockets.clients) client.terminate()
-    sockets.close()
-    http.close()
-  }}
+  }, 20000)
+  return {
+    http,
+    close() {
+      for (const timerId of [timer, limit, ping]) clearInterval(timerId)
+      for (const client of sockets.clients) client.terminate()
+      sockets.close()
+      http.close()
+    },
+  }
 }
 
-if (process.argv[1]===fileURLToPath(import.meta.url)) {
-  const port=Number(process.env.PORT||3100)
-  createGame().http.listen(port,process.env.HOST||'127.0.0.1',()=>console.log('Listening on',port))
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT || 3100)
+  createGame().http.listen(port, process.env.HOST || '127.0.0.1', () => console.log('Listening on', port))
 }
