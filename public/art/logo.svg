@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 746 210">
+<defs>
+  <linearGradient id="ember" x2="0" y2="1">
+    <stop stop-color="#fffc98"/><stop offset=".25" stop-color="#ffcb29"/><stop offset=".56" stop-color="#ff8520"/><stop offset="1" stop-color="#fc3219"/>
+  </linearGradient>
+  <linearGradient id="sea" x2="0" y2="1">
+    <stop stop-color="#eeffff"/><stop offset=".32" stop-color="#71ffff"/><stop offset=".65" stop-color="#0cceff"/><stop offset="1" stop-color="#1383ff"/>
+  </linearGradient>
+  <g id="fire" fill-rule="evenodd">
+    <path d="M26 165 65 55Q82 46 104 51L137 158 101 164 96 143 68 146 63 166ZM72 119 92 117 84 83Z"/>
+    <path d="M117 48Q160 38 206 41L205 74 179 74 183 155 147 156 146 76 120 80Z"/>
+    <path d="M217 41Q251 36 290 40L289 67 248 67 249 83 282 81 281 106 250 107 250 125 293 124 291 152 215 154Z"/>
+    <path d="M378 53Q358 37 333 42C296 46 290 81 310 101 323 114 350 114 344 126Q337 136 310 119L297 143Q317 163 349 157C389 150 388 107 363 95 345 86 327 84 332 76Q337 66 365 81ZM327 164 350 163Q354 187 322 190L316 178Q335 175 327 164Z"/>
+  </g>
+  <g id="water">
+    <path d="M585 54Q559 34 528 42C483 54 485 95 517 107 539 116 553 116 549 125Q541 138 507 116L490 143Q518 166 552 157C598 146 595 105 570 92 553 83 525 82 534 72Q543 63 570 80Z"/>
+    <path d="M599 45 635 47 631 109Q629 135 649 134 666 134 668 113L674 51 711 56 701 119Q695 172 644 165 589 160 595 107Z"/>
+  </g>
+  <g id="ve">
+    <path d="M393 90Q408 83 412 91L414 118Q424 101 424 88L442 88Q441 107 418 136L402 137Z"/>
+    <path fill-rule="evenodd" d="M483 124C463 147 432 139 438 111 444 85 474 78 481 96Q487 118 455 119 456 130 477 116ZM456 109Q471 107 467 100 462 96 456 109Z"/>
+  </g>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+  <path d="M43 121C-5 83 51 65 33 31 55 34 56 48 56 48 64 37 72 21 64 8 111 24 95 64 83 85Z" fill="url(#ember)" stroke="#622016" stroke-width="8"/>
+  <path d="M47 100C22 66 81 71 78 33 95 68 58 88 47 100Z" fill="#ffe367"/>
+  <path d="M675 140Q681 101 709 87Q738 72 730 51Q748 88 713 115Q699 130 690 151Z" fill="url(#sea)" stroke="#0a365c" stroke-width="8"/>
+  <path d="M705 39Q692 16 718 11Q725 26 705 39ZM725 46Q730 29 740 32Q743 45 725 46Z" fill="url(#sea)" stroke="#05324a" stroke-width="4"/>
+  <g stroke="#111d20" stroke-width="21" transform="translate(0 7)"><use href="#fire"/><use href="#water"/><use href="#ve"/></g>
+  <use href="#fire" stroke="#8c2912" stroke-width="14" fill="#9c2716" y="5"/>
+  <use href="#fire" stroke="#6e1b12" stroke-width="12"/>
+  <use href="#fire" stroke="#ffe785" stroke-width="4" fill="url(#ember)"/>
+  <use href="#water" stroke="#064894" stroke-width="14" fill="#064894" y="5"/>
+  <use href="#water" stroke="#002e59" stroke-width="12"/>
+  <use href="#water" stroke="#ceffff" stroke-width="4" fill="url(#sea)"/>
+  <use href="#ve" fill="#ec9323" stroke="#442006" stroke-width="10" y="3"/>
+  <use href="#ve" fill="#fff6cf" stroke="#512910" stroke-width="3" transform="rotate(-6 440 110)"/>
+  <path d="M52 113 70 63 84 60M131 56 169 51M226 62 226 50 253 48M313 72Q316 52 342 52" fill="none" stroke="#fffbcb" stroke-width="6"/>
+  <path d="M505 76Q512 50 544 50M607 83 610 55 621 55M681 85 684 61 696 63" fill="none" stroke="white" stroke-width="6"/>
+</g>
+</svg>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#062b27">
+<meta name="robots" content="noindex,nofollow">
+<title>Ateş ve Su · Orman Tapınağı</title>
+<link rel="icon" href="/art/mark.svg">
+<link rel="preload" href="/art/orbit.webp" as="image">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<div id="scenery" aria-hidden="true"></div>
+<canvas id="motes" aria-hidden="true"></canvas>
+<main id="main"></main>
+<div id="playfield" hidden>
+  <canvas id="game" width="1200" height="680" aria-label="Oyun alanı"></canvas>
+  <div id="pad">
+    <button data-key="1" aria-label="Sol"></button><button data-key="2" aria-label="Sağ"></button>
+    <button data-key="4" aria-label="Zıpla"></button>
+  </div>
+</div>
+<div id="hud" hidden></div>
+<div id="notice" aria-live="polite"></div>
+<dialog id="dialog"></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>
