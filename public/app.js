@@ -1,0 +1,311 @@
+import * as view from './views.js'
+import {levels} from './levels.js'
+import {cleanScores,combine,unlocked} from './tree.js'
+import {formatTime,predict,stepMs} from './physics.js'
+import {render,dust} from './render.js'
+
+const find=selector=>document.querySelector(selector)
+const main=find('#main'),hud=find('#hud'),notice=find('#notice'),field=find('#playfield'),dialog=find('#dialog')
+const {button,round,icon,roleName}=view
+function load(name,initial,storage=localStorage) {
+  try {return JSON.parse(storage.getItem('av-'+name))??initial} catch {return initial}
+}
+function save(name,value,storage=localStorage) {
+  try {storage.setItem('av-'+name,JSON.stringify(value))} catch {toast('Bu tarayıcıda ilerleme kaydedilemiyor.')}
+}
+let scores=cleanScores(load('scores',{})),sound=load('sound',true),wasd=load('wasd',true)
+let role=0,selected=levels.find(level=>unlocked(level.id,scores)&&!scores[level.id])?.id||1
+let screen,room,socket,rejoin,attempt=0,localKeys=0,sequence=0,audio,toastTimer
+let frame,previous,frameAt,localAt,readyAt=0,lastCue='',sent=[],lastHud='',modal=''
+const held=new Set(),pointers=new Map()
+function toast(message){
+  clearTimeout(toastTimer)
+  find('#toast').textContent=message
+  toastTimer=setTimeout(()=>find('#toast').textContent='',2900)
+}
+function tone(pitches,span=.09){
+  if(!sound || !audio || audio.state!=='running') return
+  pitches.forEach((pitch,index)=>{
+    const start=audio.currentTime+index*span
+    const wave=audio.createOscillator(),volume=audio.createGain()
+    wave.type='sine';wave.frequency.value=pitch
+    volume.gain.setValueAtTime(.085,start)
+    volume.gain.exponentialRampToValueAtTime(.0001,start+span*2.5)
+    wave.connect(volume).connect(audio.destination)
+    wave.start(start);wave.stop(start+span*2.6)
+  })
+}
+function enableAudio(){
+  if (!sound || !window.AudioContext) return
+  audio??=new AudioContext()
+  if(audio.state==='suspended') audio.resume().catch(()=>{})
+}
+document.addEventListener('pointerdown',enableAudio)
+function modalView(type,content) {
+  modal=type
+  release()
+  dialog.innerHTML=content
+  if(!dialog.open)dialog.showModal()
+}
+function close() {modal='';dialog.close()}
+function display(name,content='') {
+  screen=name
+  document.body.className=name==='map'?'map':name==='menu'||name==='play'?'':'dim'
+  main.hidden=name==='play'
+  main.innerHTML=content
+  hud.hidden=field.hidden=name!=='play'
+  notice.innerHTML=''
+  lastCue=''
+  close()
+}
+function home(){
+  display('menu',view.menu(sound))
+}
+function invitation(){display('invite',view.invitePanel(role,selected))}
+function showTree(){display('map',view.tree(room?.scores||scores,!!room))}
+function waitScreen(){
+  display('wait',view.waiting(role,location.origin+'/#'+room.invite,room.level))
+}
+function send(data) {
+  if (socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify(data))
+}
+function forget(){
+  clearTimeout(rejoin)
+  save('seat',null,sessionStorage)
+  const active=socket
+  socket=room=frame=previous=null
+  active?.close()
+  sent=[]
+  release()
+}
+function quit(){
+  send({type:'leave'})
+  forget()
+  home()
+}
+function pending(text) {
+  display('pending','<section class="panel"><div class="spin">'+icon('loader-circle')+'</div><h2>'+text+'</h2>'+button('quit','İptal','x','minor')+'</section>')
+}
+function connect(packet) {
+  const connection=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/play')
+  socket=connection
+  connection.onopen=()=>{if (socket===connection)send(packet)}
+  connection.onmessage=event=>{
+    if(socket!==connection) return
+    const message=JSON.parse(event.data)
+    attempt=0
+    if(message.type==='queued') pending('Oyuncu aranıyor…')
+    if(message.type==='seat') {
+      role=message.role
+      save('seat',message.key,sessionStorage)
+    }
+    if(message.type==='room') showRoom(message)
+    if(message.type==='frame' && room) updateFrame(message.game,message.acks[role])
+    if(message.type==='ended'){
+      forget()
+      home()
+      const reason={invalid:'Davetin süresi dolmuş veya oda dolu.',expired:'Oturum sona erdi. Yeni bir oda açabilirsin.',left:'Diğer oyuncu odadan ayrıldı.',locked:'Bu bölüm henüz açık değil.',idle:'Oda uzun süre işlem yapılmadığı için kapandı.'}
+      if(reason[message.reason]) toast(reason[message.reason])
+    }
+  }
+  connection.onclose=event=>{
+    if (socket!==connection) return
+    if (event.code===4001 || attempt>=12) {
+      forget();home();toast('Bağlantı kapandı.');return
+    }
+    pending('Yeniden bağlanılıyor…')
+    const key=load('seat',null,sessionStorage)
+    rejoin=setTimeout(()=>connect(key?{type:'resume',key}:packet),Math.min(500*2**attempt++,5000))
+  }
+}
+function openRoom(packet) {
+  forget()
+  attempt=0
+  pending('Bağlanılıyor…')
+  connect(packet)
+}
+function showRoom(message) {
+  const wasPlaying=room?.mode==='game'
+  room=message
+  selected=room.level
+  if(room.alone) {waitScreen();return}
+  if(room.missing) {
+    display('missing','<section class="panel"><h2>Bağlantı koptu</h2><p>Oyununuz duraklatıldı. Arkadaşının geri dönmesi için 90 saniye bekliyoruz.</p>'+button('quit','Odadan Ayrıl','house','minor')+'</section>')
+    return
+  }
+  if(room.mode==='map') {showTree();return}
+  if(room.mode==='won') {
+    scores=combine(cleanScores(load('scores',{})),room.scores)
+    save('scores',scores)
+    tone([392,494,587,784],.14)
+    display('won',view.result(room))
+    return
+  }
+  if(room.mode!=='game')return
+  release()
+  display('play')
+  hud.innerHTML=`<div class="meter">${roleName(role)} · ${room.level}. ${levels[room.level-1].name}</div>
+  <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
+  <div class="corner">${round('restart','Tekrar başlat','rotate-ccw')}${round('pause','Duraklat','pause')}</div>`
+  lastHud=''
+  sent=[]
+  frame=previous=null
+  readyAt=performance.now()+(room.game.ticks===0?1550:wasPlaying?720:1000)
+  updateFrame(room.game,0)
+  if(room.game.dead>=0) tone([220,147,98],.15)
+  if(room.paused) pauseMenu()
+}
+function pauseMenu(){
+  modalView('pause',`<h2>Oyun duraklatıldı</h2>
+    ${button('continue','Devam Et','play')}
+    ${button('options','Ayarlar','settings','big alt')}
+    <div class="row">${button('map','Bölümler','map','minor')}${button('askQuit','Ayrıl','house','minor')}</div>`)
+}
+function updateFrame(game,ack) {
+  if (frame && game.found!==frame.found) tone([880,1320],.085)
+  if (frame && game.active!==frame.active) tone([290,410])
+  previous=frame
+  room.game=game
+  frame=structuredClone(game)
+  frameAt=localAt=performance.now()
+  sent=sent.filter(item=>item.number>ack)
+  // Replay changes still in flight, but never let speculative movement decide a result.
+  if (game.dead<0 && !room.paused && sent.length) {
+    const start=Math.max(frameAt-150,sent[0].stamp)
+    for(let stamp=start;stamp<frameAt;stamp+=stepMs) {
+      const item=sent.findLast(input=>input.stamp<=stamp)
+      if (item) predict(levels[room.level-1],frame,role,item.keys)
+    }
+  }
+  const clock=formatTime(game.ticks)
+  const gems=game.found.toString(2).replaceAll('0','').length+'/'+levels[room.level-1].gems.length
+  if(lastHud!==clock+gems){
+    find('#time').textContent=clock;find('#found').textContent=gems;lastHud=clock+gems
+  }
+}
+function loop(stamp) {
+  requestAnimationFrame(loop)
+  if(screen!=='play'||!frame) return
+  const level=levels[room.level-1],game=room.game
+  if(game.dead<0 && !room.paused && stamp>=readyAt) {
+    while(localAt+stepMs<=Math.min(stamp,frameAt+100)) {
+      predict(level,frame,role,localKeys);localAt+=stepMs
+    }
+  }
+  const other=1-role,remote=frame.players[other]
+  if(previous){
+    const portion=Math.min(1,Math.max(0,(stamp-frameAt)/50))
+    for(const key of ['top','left']) remote[key]=previous.players[other][key]*(1-portion)+game.players[other][key]*portion
+  }
+  render(level,frame,role,stamp/1000)
+  const cue=game.dead>=0?'lost':game.ticks===0 && stamp<readyAt?'start':
+    game.players.every(player=>player.ready) && level.kind==='gem'?'gem':''
+  if(lastCue===cue)return
+  lastCue=cue
+  const text=cue==='start'?'<h2>'+roleName(role)+' sensin</h2>'+level.hint:
+    cue==='lost'?roleName(game.dead)+' düştü. Yeniden başlıyorsunuz…':'Önce beyaz elması alın!'
+  notice.innerHTML=cue?'<div class="banner">'+text+'</div>':''
+}
+
+function configure(){modalView('options',view.options(wasd,sound))}
+const actions={
+  home,back:()=>invitation(),invite:invitation,role0:()=>{role=0;invitation()},role1:()=>{role=1;invitation()},
+  map:()=>room?send({type:'map'}):showTree(),
+  help:()=>modalView('help',view.help()),options:configure,
+  sound:()=>{sound=!sound;save('sound',sound);if(sound){enableAudio();tone([587,784])}if(modal==='options') configure();if(screen==='menu')main.innerHTML=view.menu(sound)},
+  wasd:()=>{wasd=true;save('wasd',true);configure()},
+  arrows:()=>{wasd=false;save('wasd',false);configure()},
+  full:async()=>{try {if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('Tam ekran kullanılamıyor.')} },
+  match:()=>openRoom({type:'match',scores}),
+  create:()=>openRoom({type:'create',level:selected,role,scores}),
+  copy:async()=>{
+    const input=find('#link')
+    try {await navigator.clipboard.writeText(input.value)}
+    catch {input.select();if(!document.execCommand('copy')){toast('Linki seçip kopyalayabilirsin.');return}}
+    const copy=find('[data-action=copy]')
+    if(copy) copy.innerHTML=icon('check')+'Link Kopyalandı'
+  },
+  share:async()=>{try{await navigator.share({title:'Ateş ve Su',url:find('#link').value})}catch{}},
+  quit,
+  restart:()=>send({type:'restart'}),
+  pause:()=>send({type:'pause',value:true}),
+  continue:()=>send({type:'pause',value:false}),
+  askQuit:()=>modalView('quit','<h2>Odadan ayrılsın mı?</h2><p>Bu oda ikiniz için de kapanacak. Bitirdiğiniz bölümler kayıtlı kalacak.</p>'+button('quit','Ayrıl','house')+button('close','Vazgeç','arrow-left','minor')),
+  close:()=>{
+    if(room?.paused && modal!=='pause')pauseMenu()
+    else if (modal==='pause')actions.continue()
+    else close()
+  }
+}
+document.addEventListener('fullscreenchange',()=>{if(screen==='menu')main.innerHTML=view.menu(sound)})
+dialog.addEventListener('cancel',event=>{event.preventDefault();actions.close()})
+document.addEventListener('click',event=>{
+  if(event.target.id==='link')event.target.select()
+  const action=event.target.closest('button')?.dataset.action
+  if(!action)return
+  if(action!=='sound')tone([540],.045)
+  if(actions[action]){actions[action]();return}
+  const found=action.match(/^(stone|select)(\d+)$/)
+  if(!found)return
+  const id=Number(found[2])
+  if(found[1]==='stone')modalView('level',view.levelDetails(id,(room?.scores||scores)[id],!!room))
+  else if(room)send({type:'level',id})
+  else {selected=id;invitation()}
+})
+
+function controls() {
+  let keys=0
+  for (const code of held) keys|=binding(code)
+  for (const value of pointers.values()) keys|=value
+  if(keys===localKeys)return
+  if(!(localKeys&4) && (keys&4) && frame?.players[role].grounded)tone([355,520],.06)
+  localKeys=keys
+  if(screen==='play' && !room?.paused) {
+    const input={type:'input',keys,number:++sequence}
+    send(input)
+    sent.push({...input,stamp:performance.now()})
+    if(sent.length>50)sent.shift()
+  }
+}
+function release(){
+  held.clear();pointers.clear()
+  document.querySelectorAll('#pad button').forEach(control=>control.classList.remove('pressed'))
+  controls()
+}
+function binding(code){
+  return code==='Space'?4:(wasd?{KeyA:1,KeyD:2,KeyW:4}:{ArrowLeft:1,ArrowRight:2,ArrowUp:4})[code]||0
+}
+window.addEventListener('keydown',event=>{
+  if(screen!=='play'||dialog.open||event.metaKey||event.ctrlKey||event.altKey)return
+  if(event.code==='Escape' && !event.repeat){event.preventDefault();actions.pause();return}
+  if(!binding(event.code))return
+  event.preventDefault()
+  if(!event.repeat){enableAudio();held.add(event.code);controls()}
+})
+window.addEventListener('keyup',event=>{held.delete(event.code);controls()})
+for(const control of document.querySelectorAll('#pad button')){
+  const key=Number(control.dataset.key)
+  control.innerHTML=icon(({1:'move-left',2:'move-right',4:'arrow-up'})[key])
+  control.onpointerdown=event=>{
+    event.preventDefault()
+    control.setPointerCapture(event.pointerId)
+    pointers.set(event.pointerId,key)
+    control.classList.add('pressed')
+    controls()
+  }
+  control.onlostpointercapture=event=>{
+    pointers.delete(event.pointerId);control.classList.remove('pressed');controls()
+  }
+  control.oncontextmenu=event=>event.preventDefault()
+}
+window.addEventListener('blur',release)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
+window.addEventListener('storage',event=>{if(event.key==='av-scores') scores=cleanScores(load('scores',{}))})
+dust()
+requestAnimationFrame(loop)
+const invite=location.hash.slice(1)
+const key=load('seat',null,sessionStorage)
+if(invite)history.replaceState(null,'','/')
+if(/^[\w-]{32}$/.test(invite)) openRoom({type:'join',invite})
+else if (key){pending('Odaya dönülüyor…');connect({type:'resume',key})}
+else home()
