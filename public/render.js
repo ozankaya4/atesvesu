@@ -330,7 +330,7 @@ export function render(level, state, me, time) {
   level.gems.forEach((spot, index) => {
     if (!(state.found & (1 << index))) gem(spot, time)
   })
-  for (const role of [1 - me, me]) {
+  for (const role of me === null ? [0, 1] : [1 - me, me]) {
     const actor = state.players[role],
       sprite = dragons[role]
     if (!sprite?.naturalWidth) continue

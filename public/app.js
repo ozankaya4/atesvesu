@@ -3,6 +3,7 @@ import { levels } from './levels.js'
 import { cleanScores, combine, unlocked } from './tree.js'
 import { formatTime, predict, stepMs } from './physics.js'
 import { render, dust } from './render.js'
+import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
 const find = (selector) => document.querySelector(selector)
 const main = find('#main'),
@@ -27,7 +28,9 @@ function save(name, value, storage = localStorage) {
 }
 let scores = cleanScores(load('scores', {})),
   sound = load('sound', true),
-  wasd = load('wasd', true)
+  wasd = load('wasd', true),
+  fireWasd = load('fire-wasd', false)
+const keyboard = new SharedKeyboard()
 let role = 0,
   selected = levels.find((level) => unlocked(level.id, scores) && !scores[level.id])?.id || 1
 let screen,
@@ -106,13 +109,26 @@ function invitation() {
 }
 function showTree() {
   if (!room) mapSource = screen
-  display('map', view.tree(room?.scores || scores, !!room))
+  display('map', view.tree(room?.scores || scores, !!room, room?.local))
 }
 function waitScreen() {
   display('wait', view.waiting(role, location.origin + '/#' + room.invite, room.level))
 }
 function send(data) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data))
+}
+function playLocal(id) {
+  const next = startLocal(id, scores, performance.now())
+  if (next) showRoom(next)
+}
+function command(data) {
+  if (!room?.local) return send(data)
+  if (data.type === 'level') return playLocal(data.id)
+  if (data.type === 'restart') return playLocal(room.level)
+  if (data.type === 'map') return showRoom({ ...room, mode: 'map', paused: false })
+  if (data.type === 'pause' && room.game.dead < 0) {
+    showRoom({ ...room, paused: data.value, clock: performance.now() })
+  }
 }
 function forget() {
   clearTimeout(rejoin)
@@ -198,6 +214,7 @@ function showRoom(message) {
   const wasPlaying = room?.mode === 'game'
   room = message
   selected = room.level
+  find('#pad').hidden = !!room.local
   if (room.alone) {
     waitScreen()
     return
@@ -225,21 +242,25 @@ function showRoom(message) {
   if (room.mode !== 'game') return
   release()
   display('play')
-  hud.innerHTML = `<div class="meter">${roleName(role)} · ${room.level}. ${levels[room.level - 1].name}</div>
+  hud.innerHTML = `<div class="meter">${room.local ? icon('keyboard') : roleName(role) + ' ·'} ${room.level}. ${levels[room.level - 1].name}</div>
   <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
   <div class="corner">${round('restart', 'Tekrar başlat', 'rotate-ccw')}${round('pause', 'Duraklat', 'pause')}</div>`
   lastHud = ''
   sent = []
   frame = previous = null
   readyAt = performance.now() + (room.game.ticks === 0 ? 1550 : wasPlaying ? 720 : 1000)
-  updateFrame(room.game, 0)
+  if (room.local) {
+    frame = room.game
+    if (!frame.ticks) room.clock = readyAt
+    updateHud(frame)
+  } else updateFrame(room.game, 0)
   if (room.game.dead >= 0) tone([220, 147, 98], 0.15)
   if (room.paused) pauseMenu()
 }
 function pauseMenu() {
   modalView(
     'pause',
-    `<h2>Oyun duraklatıldı</h2><p>${levels[room.level - 1].hint}</p>
+    `<h2>Oyun duraklatıldı</h2>${room.local ? view.keyboardPair(fireWasd) : ''}<p>${levels[room.level - 1].hint}</p>
     ${button('continue', 'Devam Et', 'play')}
     ${button('options', 'Ayarlar', 'settings', 'big alt')}
     <div class="row">${button('map', 'Bölümler', 'map', 'minor')}${button('askQuit', 'Ayrıl', 'house', 'minor')}</div>`,
@@ -270,6 +291,9 @@ function updateFrame(game, ack) {
       predict(levels[room.level - 1], frame, role, item?.keys ?? confirmed?.keys ?? localKeys)
     }
   }
+  updateHud(game)
+}
+function updateHud(game) {
   const clock = formatTime(game.ticks)
   const gems = game.found.toString(2).replaceAll('0', '').length + '/' + levels[room.level - 1].gems.length
   if (lastHud !== clock + gems) {
@@ -283,7 +307,15 @@ function loop(stamp) {
   if (screen !== 'play' || !frame) return
   const level = levels[room.level - 1],
     game = room.game
-  if (game.dead < 0 && !room.paused && stamp >= readyAt) {
+  if (room.local) {
+    const { found, active, dead } = game
+    const next = advanceLocal(room, keyboard, stamp)
+    if (next !== room || next.mode === 'won') return showRoom(next)
+    if (game.found !== found) tone([880, 1320], 0.085)
+    if (game.active !== active) tone([290, 410])
+    if (game.dead !== dead) tone([220, 147, 98], 0.15)
+    updateHud(game)
+  } else if (game.dead < 0 && !room.paused && stamp >= readyAt) {
     while (localAt + stepMs <= Math.min(stamp, frameAt + 100)) {
       predict(level, frame, role, localKeys)
       localAt += stepMs
@@ -296,7 +328,7 @@ function loop(stamp) {
     for (const key of ['top', 'left'])
       remote[key] = previous.players[other][key] * (1 - portion) + game.players[other][key] * portion
   }
-  render(level, frame, role, stamp / 1000)
+  render(level, frame, room.local ? null : role, stamp / 1000)
   const cue =
     game.dead >= 0
       ? 'lost'
@@ -309,7 +341,7 @@ function loop(stamp) {
   lastCue = cue
   const text =
     cue === 'start'
-      ? '<h2>' + roleName(role) + ' sensin</h2>' + level.hint
+      ? (room.local ? view.keyboardPair(fireWasd) : '<h2>' + roleName(role) + ' sensin</h2>') + level.hint
       : cue === 'lost'
         ? roleName(game.dead) + ' düştü. Yeniden başlıyorsunuz…'
         : 'Önce beyaz elması alın!'
@@ -317,12 +349,18 @@ function loop(stamp) {
 }
 
 function configure() {
-  modalView('options', view.options(wasd, sound))
+  modalView('options', view.options(wasd, sound, fireWasd, room ? (room.local ? 'local' : 'online') : 'menu'))
 }
 const actions = {
   home,
   back: () => (mapSource === 'menu' ? home() : invitation()),
   invite: invitation,
+  local: () => playLocal(levels.find((level) => unlocked(level.id, scores) && !scores[level.id])?.id || 1),
+  swap: () => {
+    fireWasd = !fireWasd
+    save('fire-wasd', fireWasd)
+    configure()
+  },
   role0: () => {
     role = 0
     invitation()
@@ -331,7 +369,7 @@ const actions = {
     role = 1
     invitation()
   },
-  map: () => (room ? send({ type: 'map' }) : showTree()),
+  map: () => (room ? command({ type: 'map' }) : showTree()),
   help: () => modalView('help', view.help()),
   options: configure,
   sound: () => {
@@ -384,13 +422,15 @@ const actions = {
     } catch {}
   },
   quit,
-  restart: () => send({ type: 'restart' }),
-  pause: () => send({ type: 'pause', value: true }),
-  continue: () => send({ type: 'pause', value: false }),
+  restart: () => command({ type: 'restart' }),
+  pause: () => command({ type: 'pause', value: true }),
+  continue: () => command({ type: 'pause', value: false }),
   askQuit: () =>
     modalView(
       'quit',
-      '<h2>Odadan ayrılmak istiyor musun?</h2><p>Bu oda ikiniz için de kapanacak. Bitirdiğiniz bölümler kayıtlı kalacak.</p>' +
+      (room.local
+        ? '<h2>Ana menüye dönülsün mü?</h2><p>Bitirdiğiniz bölümler kayıtlı kalacak.</p>'
+        : '<h2>Odadan ayrılmak istiyor musun?</h2><p>Bu oda ikiniz için de kapanacak. Bitirdiğiniz bölümler kayıtlı kalacak.</p>') +
         button('quit', 'Ayrıl', 'house') +
         button('close', 'Vazgeç', 'arrow-left', 'minor'),
     ),
@@ -416,11 +456,16 @@ document.addEventListener('click', (event) => {
     actions[action]()
     return
   }
-  const found = action.match(/^(stone|select)(\d+)$/)
+  const found = action.match(/^(stone|select|local)(\d+)$/)
   if (!found) return
   const id = Number(found[2])
-  if (found[1] === 'stone') modalView('level', view.levelDetails(id, (room?.scores || scores)[id], !!room))
-  else if (room) send({ type: 'level', id })
+  if (found[1] === 'stone')
+    modalView(
+      'level',
+      view.levelDetails(id, (room?.scores || scores)[id], !!room, !room && mapSource === 'menu'),
+    )
+  else if (found[1] === 'local') playLocal(id)
+  else if (room) command({ type: 'level', id })
   else {
     selected = id
     invitation()
@@ -428,6 +473,10 @@ document.addEventListener('click', (event) => {
 })
 
 function controls() {
+  if (room?.local) {
+    keyboard.update(held, fireWasd)
+    return
+  }
   let keys = 0
   for (const code of held) keys |= binding(code)
   for (const value of pointers.values()) keys |= value
@@ -443,14 +492,14 @@ function controls() {
 }
 function release() {
   held.clear()
+  keyboard.clear()
   pointers.clear()
   document.querySelectorAll('#pad button').forEach((control) => control.classList.remove('pressed'))
   controls()
 }
 function binding(code) {
-  return code === 'Space'
-    ? 4
-    : (wasd ? { KeyA: 1, KeyD: 2, KeyW: 4 } : { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 4 })[code] || 0
+  if (room?.local) return direction(code, true) || direction(code, false)
+  return code === 'Space' ? 4 : direction(code, wasd)
 }
 window.addEventListener('keydown', (event) => {
   if (screen !== 'play' || dialog.open || event.metaKey || event.ctrlKey || event.altKey) return
@@ -463,6 +512,11 @@ window.addEventListener('keydown', (event) => {
   event.preventDefault()
   if (!event.repeat) {
     enableAudio()
+    if (room?.local) {
+      if (!frame.ticks && !held.size) readyAt = room.clock = performance.now()
+      const player = direction(event.code, fireWasd) ? 0 : 1
+      if (binding(event.code) === 4 && frame.players[player].grounded) tone([355, 520], 0.06)
+    }
     held.add(event.code)
     controls()
   }
@@ -488,7 +542,10 @@ for (const control of document.querySelectorAll('#pad button')) {
   }
   control.oncontextmenu = (event) => event.preventDefault()
 }
-window.addEventListener('blur', release)
+window.addEventListener('blur', () => {
+  release()
+  if (screen === 'play' && room?.local && !room.paused) actions.pause()
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) release()
 })

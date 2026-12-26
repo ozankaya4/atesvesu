@@ -17,7 +17,11 @@ export function menu(sound) {
     <section class="menu">
     <h1><img class="brand" src="/art/logo.svg" alt="Ateş ve Su"></h1>
     <div class="caption">ORMAN TAPINAĞI</div>
-    <div class="actions">${button('invite', 'Arkadaşını Davet Et', 'users-round')}${button('match', 'Rastgele Eşleş', 'shuffle', 'big alt')}</div>
+    <div class="actions">
+      ${button('invite', 'Arkadaşını Davet Et', 'users-round')}
+      ${button('local', 'Aynı Klavyede Oyna', 'keyboard', 'big alt')}
+      ${button('match', 'Rastgele Eşleş', 'shuffle', 'big alt')}
+    </div>
     <div class="row">${button('map', 'Bölümler', 'map', 'tool')}${button('options', 'Ayarlar', 'settings', 'tool')}</div>
     </section>`
 }
@@ -28,13 +32,25 @@ export function keys(wasd) {
     '</div>'
   )
 }
-export function options(wasd, sound) {
-  return `<h2>Ayarlar</h2><h3>Hareket tuşları</h3>
+export function keyboardPair(fireWasd) {
+  return `<div class="keyboard-pair">
+    <div>${roleName(0)}${keys(fireWasd)}</div>
+    <div>${roleName(1)}${keys(!fireWasd)}</div>
+    </div>`
+}
+export function options(wasd, sound, fireWasd, mode) {
+  const shared = `<section class="key-options"><h3>Aynı klavyede</h3>
+    ${keyboardPair(fireWasd)}
+    ${button('swap', 'Tuşları değiştir', 'shuffle', 'tool')}</section>`
+  const online = `<section class="key-options"><h3>Çevrimiçi</h3>
     <div class="controls">
     ${button('wasd', keys(true) + 'WASD', '', 'pick' + (wasd ? ' on' : ''))}
     ${button('arrows', keys(false) + 'Yön tuşları', '', 'pick' + (wasd ? '' : ' on'))}
     </div>
-    <p class="small">Zıplamak için boşluk tuşunu da kullanabilirsin.</p>
+    <p class="small">Boşluk tuşuyla da zıplayabilirsin.</p></section>`
+  return `<h2>Ayarlar</h2>
+    ${mode === 'online' ? '' : shared}
+    ${mode === 'local' ? '' : online}
     ${button('sound', 'Ses efektleri <b>' + (sound ? 'Açık' : 'Kapalı') + '</b>', sound ? 'volume-2' : 'volume-x', 'tool wide')}
     ${button('close', 'Tamam', 'check')}`
 }
@@ -43,7 +59,7 @@ export function help() {
   <p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>
   <p>Kendi rengindeki taşları topla. Kolları açmak için yanlarından geç. Bir düğmeyi basılı tutmak için üstünde dur veya üzerine sandık it.</p>
   <p>İkiniz kendi kapınızda buluşunca bölüm biter ve bağlı yollar açılır. Elmas biçimli bölümlerde beyaz elması da almalısınız.</p>
-  <p class="small">Sarı ok seni gösterir. Tuşlarını Ayarlar’dan seçebilirsin. İlerleme bu tarayıcıda saklanır.</p>
+  <p class="small">Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. Çevrimiçi oyunda sarı ok seni gösterir. İlerleme bu tarayıcıda saklanır.</p>
   ${button('close', 'Anladım', 'check')}`
 }
 export function invitePanel(role, id) {
@@ -88,7 +104,7 @@ export function stone(kind, state = 'open', number = '', grade = '') {
     ${grade ? '<circle cx="83" cy="17" r="16" fill="#ffdf72" stroke="#372407" stroke-width="4"/><text x="83" y="25" text-anchor="middle" font-size="23" font-weight="1000" fill="#43210b">' + grade + '</text>' : ''}
     </svg>`
 }
-export function tree(scores, inRoom) {
+export function tree(scores, inRoom, local) {
   const paths = nodes.slice(1).map((node) => {
     const source = nodes[node.parent - 1]
     return `<path d="M${source.left} ${source.top} L${node.left} ${node.top}" stroke="${scores[source.id] ? '#ffda45' : '#805b2b'}"/>`
@@ -98,20 +114,22 @@ export function tree(scores, inRoom) {
     const label = id + '. ' + levels[id - 1].name + (state === 'locked' ? ' · Kilitli' : '')
     return `<button class="stone ${state}" data-action="stone${id}" title="${label}" aria-label="${label}" style="left:${left / 12}%;top:${top / 8.5}%" ${state === 'locked' ? 'disabled' : ''}>${stone(kind, state, id, scores[id]?.rank)}</button>`
   })
-  return `<div class="corner left">${round(inRoom ? 'askQuit' : 'back', inRoom ? 'Odadan ayrıl' : 'Geri', inRoom ? 'house' : 'arrow-left')}</div>
+  return `<div class="corner left">${round(inRoom ? 'askQuit' : 'back', local ? 'Ana menü' : inRoom ? 'Odadan ayrıl' : 'Geri', inRoom ? 'house' : 'arrow-left')}</div>
     <div class="map-head"><h2>Bölümler</h2><b>${Object.keys(scores).length} / 32</b></div>
     <div class="tree"><svg viewBox="0 0 1200 850" preserveAspectRatio="none"><g stroke-width="22">${paths.join('').replaceAll(/stroke="#[a-f\d]+"/g, 'stroke="#101710"')}</g><g stroke-width="13">${paths.join('')}</g></svg>${stones.join('')}</div>
     <div class="legend">${Object.entries(hintNames)
       .map(([type, label]) => '<span>' + stone(type) + label + '</span>')
       .join('')}</div>`
 }
-export function levelDetails(id, record, inRoom) {
+export function levelDetails(id, record, inRoom, fromMenu) {
   const level = levels[id - 1]
   return `<h2>${id}. ${level.name}</h2>
     <div class="row">${hintNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</div>
     <p>${level.hint}</p>
     ${record ? '<div class="meter">En iyi süre &nbsp; ' + formatTime(record.ticks) + ' · ' + record.rank + '</div>' : ''}
-    ${button('select' + id, inRoom ? 'Başla' : 'Bu Bölümü Seç', 'play')}${button('close', 'Geri', 'arrow-left', 'minor')}`
+    ${button('select' + id, inRoom ? 'Başla' : fromMenu ? 'Arkadaşını Davet Et' : 'Bu Bölümü Seç', fromMenu ? 'users-round' : 'play')}
+    ${fromMenu ? button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt') : ''}
+    ${button('close', 'Geri', 'arrow-left', 'minor')}`
 }
 export function result(room) {
   const { game, level, scores } = room

@@ -224,7 +224,7 @@ p {
   font-size: clamp(14px, min(1.45vw, 2.7vh), 32px);
   letter-spacing: 0.18em;
   color: #ffeaa3;
-  margin: 0.35em 0 2.15em;
+  margin: 0.35em 0 1.5em;
   text-shadow:
     0 2px #3b220d,
     0 0 9px #000;
@@ -244,7 +244,7 @@ p {
   transform: rotate(180deg);
 }
 .actions {
-  gap: 1.1em;
+  gap: 1em;
   width: min(28vw, 49vh);
   font-size: clamp(17px, min(1.72vw, 3.05vh), 32px);
 }
@@ -411,6 +411,43 @@ dialog p {
 .keyset {
   display: flex;
   gap: 0.18em;
+}
+.key-options {
+  display: grid;
+  gap: 0.8em;
+  width: 100%;
+  justify-items: center;
+}
+.key-options + .key-options {
+  border-top: 1px solid #65948177;
+  padding-top: 0.8em;
+}
+.key-options .tool {
+  font-size: 0.9em;
+}
+.keyboard-pair {
+  display: flex;
+  width: 100%;
+  justify-content: space-evenly;
+  gap: 1.5em;
+  padding-bottom: 0.4em;
+}
+.keyboard-pair > div {
+  display: grid;
+  gap: 0.35em;
+  justify-items: center;
+}
+.keyboard-pair b {
+  font-weight: 1000;
+  font-size: 1.12em;
+}
+dialog[open] > *,
+.panel > * {
+  flex-shrink: 0;
+}
+dialog[open],
+.panel {
+  justify-content: safe center;
 }
 kbd {
   display: inline-flex;
@@ -682,7 +719,7 @@ body.map main {
     transform: translateY(-46%);
   }
   .menu .row {
-    margin-top: 2em;
+    margin-top: 1.35em;
   }
   .menu {
     height: 100%;
@@ -699,7 +736,7 @@ body.map main {
   }
   .actions {
     width: min(76vw, 40vh);
-    font-size: min(4.5vw, 2.48vh);
+    font-size: min(4.5vw, 2.25vh);
   }
   .menu .row {
     font-size: min(3.9vw, 2vh);
@@ -745,7 +782,7 @@ body.map main {
   }
   .actions {
     width: min(39vw, 61vh);
-    font-size: 3.85vh;
+    font-size: 3.6vh;
   }
   .caption {
     margin: 0.1em 0 1.25em;
