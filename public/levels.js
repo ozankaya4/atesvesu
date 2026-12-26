@@ -29,7 +29,12 @@ function build(id, name, hint, par, draw) {
     const top = rowY(row)
     const scale = (value) => (face > 0 ? value : 24 - value) * 50
     const floor = (from, to, at = top) =>
-      level.floors.push({ left: Math.min(scale(from), scale(to)), top: at, width: Math.abs(to - from) * 50 })
+      level.floors.push({
+        left: Math.min(scale(from), scale(to)),
+        top: at,
+        depth: at === 642 ? 44 : 31,
+        width: Math.abs(to - from) * 50,
+      })
     floor(start, end)
     for (const symbol of symbols.split(' ').filter(Boolean)) {
       const [location, extent] = symbol.slice(1).split(':')
@@ -80,8 +85,14 @@ function climb(name, hint, par, turns, ...rows) {
         if (!last) {
           const gap = Math.min(span, 3.5)
           const left = direction > 0 ? edge : span - gap
-          step(index * 2 + 1, left, left + gap, !Number.isInteger(span))
-          start = span - 0.9
+          const lift = !Number.isInteger(span)
+          step(
+            index * 2 + 1,
+            left + (!lift && direction > 0 ? 0.6 : 0),
+            left + gap - (!lift && direction < 0 ? 0.6 : 0),
+            lift,
+          )
+          start = span + (lift ? 0.05 : 0.25)
         }
         direction *= -1
       })
@@ -98,7 +109,7 @@ function parallel(name, hint, par, upper, lower, opposite = false) {
 
 const pad = 'Biriniz düğmede kalsın, diğeriniz karşıdaki kolu açsın.'
 const crate = 'Sandığı itip düğmenin üstünde bırakın.'
-const crystal = 'Önce beyaz elması alın, sonra iki kapıya da ulaşın.'
+const crystal = 'Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.'
 const lift = 'Hareketli taşı bekleyin, yükselince üst kata atlayın.'
 const race = 'Aynı anda yola çıkın, en iyi sürenizi yakalayın.'
 const split = 'Diğer yoldaki geçidi kendi kolunuzla açın.'
@@ -147,12 +158,12 @@ const courses = [
   parallel('Çapraz Koşu', race, 11, 's5 p11:6 *11 r11:85 f18 r18', 'f5 p11:6 *11 b11:85 s18 b18', true),
   (id) =>
     build(id, 'Kayıp İnci', crystal, 40, (lane, step) => {
-      lane(0, 0, 24, 'A1 B22.8 f5 s19 p12:6 *12')
-      step(1, 1, 4)
-      step(1, 20, 23)
-      lane(2, 0, 10, 'R1.5 L0@6')
-      lane(2, 14, 24, 'S22.5 L1@18')
-      lane(3, 8, 16, 'G1@10 d12 G0@14')
+      lane(0, 0, 24, 'A7 B17 f5 s19 p12:6 *12')
+      step(1, 0, 3)
+      step(1, 21, 24)
+      lane(2, 3.8, 8.4, 'R4.6 L0@6')
+      lane(2, 15.6, 20.2, 'S19.4 L1@18')
+      lane(3, 8.7, 15.3, 'G1@10 d12 G0@14')
     }),
   parallel('Yankı', split, 22, 'f5 r5 L0@8 G1@13 p17:2.3 r20', 's5 b5 L1@8 G0@13 p17:2.3 b20', true),
   climb(
@@ -168,17 +179,18 @@ const courses = [
   climb('Ay Taşı', crystal, 48, [-5, 4.5, 5], 's6 p12:2.2', 'L1@8 G1@11 f15', 'p11:7 *11 d11:85', 's8 f15'),
   (id) =>
     build(id, 'İkiz Kuleler', pad, 44, (lane, step) => {
-      lane(0, 0, 24, 'A1 B2.5 P0@5 G0@10 L0@15 p19')
+      lane(0, 0, 24, 'A1 B2.5 P0@5 G0@10 L0@15 p18')
       step(1, 0, 3)
       step(1, 21, 24)
-      lane(2, 0, 9, 'r4 s6')
-      lane(2, 15, 24, 'b20 f17')
-      step(3, 8, 11)
-      step(3, 13, 16)
-      lane(4, 4, 20, 'P1@6 G1@12 L1@18')
-      step(5, 4, 7)
-      step(5, 17, 20)
-      lane(6, 7, 17, 'R8 r11 b13 S16')
+      lane(2, 3.8, 9.5, 'r4.8 s6.7:1.6')
+      lane(2, 14.5, 20.2, 'b19.2 f17.3:1.6')
+      step(3, 9.5, 11.5)
+      step(3, 12.5, 14.5)
+      lane(4, 3, 8.7, 'r6')
+      lane(4, 15.3, 21, 'b18')
+      step(5, 0, 3)
+      step(5, 21, 24)
+      lane(6, 3.8, 20.2, 'P1@6 S9 G1@12 R15 L1@18')
     }),
   climb(
     'Ağır Kapı',
@@ -211,14 +223,15 @@ const courses = [
   parallel('Boşluk', race, 12, 'p6:6 *6 r6:85 p16:7 *16 r16:85', 'p6:7 *6 b6:85 p16:6 *16 b16:85'),
   (id) =>
     build(id, 'Gizli Bahçe', crystal, 42, (lane, step) => {
-      lane(0, 0, 24, 'A11 B13 p5:2.5 p19:2.5')
+      lane(0, 0, 24, 'A11 B13 p5.8:2.1 p18.2:2.1')
       step(1, 0, 3, true)
       step(1, 21, 24, true)
-      lane(2, 0, 9, 'L0@2 f6')
-      lane(2, 15, 24, 'L1@22 s18')
-      step(3, 8, 10)
-      step(3, 14, 16)
-      lane(4, 3, 21, 'R4 G1@7 d12 G0@17 S20')
+      lane(2, 3.1, 9.5, 'L0@4 f7')
+      lane(2, 14.5, 20.9, 'L1@20 s17')
+      step(3, 9.5, 11.5)
+      step(3, 12.5, 14.5)
+      lane(4, 3, 8.7, 'R4 G1@6.8 d8')
+      lane(4, 15.3, 21, 'G0@17.2 S20')
     }),
   climb(
     'Sarmaşıklar',
@@ -260,13 +273,13 @@ const courses = [
   parallel('Ters Akıntı', race, 12, 's4:2.5 p10:2.4 r13 s17:2.7 r20', 'f4:2.5 p10:2.4 b13 f17:2.7 b20', true),
   (id) =>
     build(id, 'Alacakaranlık', crystal, 50, (lane, step) => {
-      lane(0, 0, 24, 'A1 B23 f5 s19 p12:5 *12 d12:85')
+      lane(0, 0, 24, 'A4 B20 f6 s18 p12:5 *12 d12:85')
       step(1, 0, 3)
       step(1, 21, 24)
-      lane(2, 0, 24, 'p5 L0@8 G1@10 G0@14 L1@16 p19')
+      lane(2, 3.8, 20.2, 'p6:1.6 L0@8 G1@10 G0@14 L1@16 p18:1.6')
       step(3, 10.5, 13.5, true)
-      lane(4, 2, 11, 'R3 f7')
-      lane(4, 13, 22, 'S21 s17')
+      lane(4, 2, 10.4, 'R3 f7')
+      lane(4, 13.6, 22, 'S21 s17')
     }),
   parallel('İkiz Akıntı', race, 13, 'p4 r7 f10:3 p16:7 *16 r16:85', 'p4 b7 s10:3 p16:7 *16 b16:85'),
   climb(
@@ -294,7 +307,7 @@ const courses = [
     [-3.5, 4, 3.5],
     'p6:2.5 P0@10 G0@15 L0@18',
     's7:2.4 f12:2.4 p17:2.4',
-    'p12:7.25 *12 d12:146',
+    'p12:7.25 *12 d12:109',
     'C6:11 P1@11 G1@15 p18',
   ),
   parallel(
@@ -319,14 +332,16 @@ const courses = [
     build(id, 'Gök Kubbe', crystal, 58, (lane, step) => {
       lane(0, 0, 24, 'A1 B23 L0@3 p6:2.4 G1@10 G0@14 p18:2.4 L1@21')
       step(1, 10.5, 13.5, true)
-      lane(2, 2, 22, 'p6 f16')
-      step(3, 1, 4)
-      step(3, 20, 23)
-      lane(4, 0, 10, 'R1 L2@4 s7')
-      lane(4, 14, 24, 'S23 L3@20 f17')
-      step(5, 8, 11)
-      step(5, 13, 16)
-      lane(6, 8, 16, 'G3@10 d12 G2@14')
+      lane(2, 2.9, 10.4, 'p6:2')
+      lane(2, 13.6, 21.1, 'f18:2')
+      step(3, 0, 3)
+      step(3, 21, 24)
+      lane(4, 3.8, 9.5, 'L2@5.7 s7.4:1.4')
+      lane(4, 14.5, 20.2, 'L3@18.3 f16.6:1.4')
+      step(5, 9.5, 11)
+      step(5, 13, 14.5)
+      lane(6, 4, 8.7, 'R4.6 d5.65 G3@7')
+      lane(6, 15.3, 20, 'G2@17 d18.35 S19.4')
     }),
   climb(
     'Güneş Saati',
@@ -352,14 +367,15 @@ const courses = [
     build(id, 'Güneşin Tacı', crystal, 68, (lane, step) => {
       lane(0, 0, 24, 'A1 B23 C3:6 P0@6 G1@9 G0@15 P1@18 C21:18')
       step(1, 10.5, 13.5, true)
-      lane(2, 1, 23, 'L2@2 p6:2.7 s16:2.6 L3@22')
+      lane(2, 2.9, 10.4, 'L2@3.6 p6.6:2.2')
+      lane(2, 13.6, 21.1, 'p17.4:2.2 L3@20.4')
       step(3, 0, 3)
       step(3, 21, 24)
-      lane(4, 0, 11, 'G3@4 f7:2.6 r7')
-      lane(4, 13, 24, 'G2@20 p17:2.6 b15')
-      step(5, 9, 11)
-      step(5, 13, 15)
-      lane(6, 6, 18, 'R7 d12 S17')
+      lane(4, 3.8, 8, 'G3@5 f6.7:1.8 r6.7')
+      lane(4, 16, 20.2, 'G2@19 s17.3:1.8 b17.3')
+      step(5, 8, 10)
+      step(5, 14, 16)
+      lane(6, 10.7, 13.3, 'R11.2 d12 S12.8')
     }),
 ]
 export const levels = courses.map((create, index) => create(index + 1))

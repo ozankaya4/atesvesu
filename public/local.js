@@ -1,4 +1,4 @@
-import { begin, advance, leftKey, rightKey, jumpKey, stepMs } from './physics.js'
+import { begin, advance, elapsed, leftKey, rightKey, jumpKey, stepMs } from './physics.js'
 import { levels } from './levels.js'
 import { combine, unlocked } from './tree.js'
 
@@ -64,7 +64,7 @@ export function advanceLocal(room, keyboard, now) {
       break
     }
     if (game.rank) {
-      room.scores = combine(room.scores, { [level]: { ticks: game.ticks, rank: game.rank } })
+      room.scores = combine(room.scores, { [level]: { ticks: elapsed(game), rank: game.rank } })
       room.mode = 'won'
       break
     }

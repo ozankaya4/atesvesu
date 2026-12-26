@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { WebSocketServer, WebSocket } from 'ws'
 import { levels } from './public/levels.js'
 import { cleanScores, combine, unlocked } from './public/tree.js'
-import { advance, begin, stepMs } from './public/physics.js'
+import { advance, begin, stepMs, elapsed } from './public/physics.js'
 
 const token = () => randomBytes(24).toString('base64url')
 const mime = {
@@ -191,7 +191,7 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
       return
     }
     const { room } = seat
-    if (room.deadline || room.mode === 'wait') return
+    if (room.deadline || room.mode === 'wait' || (room.mode === 'game' && room.game.finishedAt)) return
     room.active = Date.now()
     if (type === 'input' && room.mode === 'game' && !room.paused) {
       if (
@@ -277,7 +277,7 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
       )
       for (const seat of players) seat.tap = 0
       if (game.rank) {
-        const record = { ticks: game.ticks, rank: game.rank }
+        const record = { ticks: elapsed(game), rank: game.rank }
         room.scores = combine(room.scores, { [level]: record })
         room.mode = 'won'
         snapshot(room)

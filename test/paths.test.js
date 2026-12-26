@@ -3,13 +3,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { levels, rowY } from '../public/levels.js'
-import { begin, advance } from '../public/physics.js'
+import { begin, advance, actorHeight, actorRadius, finishDuration } from '../public/physics.js'
 
 for (const level of levels)
   test('two-player solution ' + level.id + ' · ' + level.name, () => {
     const state = begin(level)
     function tick(role, keys) {
       advance(level, state, role ? [0, keys] : [keys, 0])
+      for (const actor of state.players) {
+        const overlap = level.floors.find(
+          (floor) =>
+            actor.left + actorRadius > floor.left + 0.01 &&
+            actor.left - actorRadius < floor.left + floor.width - 0.01 &&
+            actor.top > floor.top + 0.01 &&
+            actor.top - actorHeight < floor.top + floor.depth - 0.01,
+        )
+        if (overlap) throw Error('inside stone at ' + position(actor) + ' ' + JSON.stringify(overlap))
+      }
       if (state.dead >= 0) throw Error('lost ' + position(state.players[state.dead]))
     }
     const position = (actor) =>
@@ -19,10 +29,12 @@ for (const level of levels)
       const target = point * 50
       let last = actor.left
       for (let duration = 0; duration < 600; duration++) {
-        if (state.rank) return
+        if (state.rank || state.finishedAt) return
         const distance = target - actor.left
         const dir = Math.sign(distance)
-        const walking = Math.abs(distance) > 2.4
+        const braking =
+          actor.horizontal * dir > 0 ? Math.abs(actor.horizontal) ** 2 / (actor.grounded ? 1.74 : 1.12) : 0
+        const walking = Math.abs(distance) > braking + 2.5
         let keys = walking ? (dir > 0 ? 2 : 1) : 0
         if (
           !actor.grounded &&
@@ -37,7 +49,18 @@ for (const level of levels)
         )
           keys = 0
         if (actor.grounded) {
-          if (!walking && !hop) return
+          if (
+            !hop &&
+            ((Math.abs(distance) < 3 && Math.abs(actor.horizontal) < 1.8) ||
+              (Math.abs(distance) < 8 &&
+                state.crates.some(
+                  (crate) =>
+                    actor.top === crate.top &&
+                    Math.abs(crate.limit - crate.left) < 10 &&
+                    Math.abs(actor.left - crate.left) < 42,
+                )))
+          )
+            return
           const danger = level.pools.find(
             (pool) =>
               pool.role !== role &&
@@ -49,10 +72,13 @@ for (const level of levels)
             (pool) =>
               actor.top === pool.top - 41 &&
               Math.abs(actor.left - pool.left - pool.width / 2) < 64 &&
-              (actor.left - pool.left - pool.width / 2) * dir > (actor.top < 160 ? 48 : 16),
+              (actor.left - pool.left - pool.width / 2) * dir > (actor.top < 160 ? 48 : 44),
           )
           const stuck =
-            last === actor.left && duration > 1 && !level.pools.some((pool) => actor.top === pool.top - 41)
+            walking &&
+            last === actor.left &&
+            duration > 1 &&
+            !level.pools.some((pool) => actor.top === pool.top - 41)
           if (hop || rock || danger || stuck) keys |= 4
           hop = false
         }
@@ -69,7 +95,7 @@ for (const level of levels)
     function rise(role, base, from, to, landing, lift) {
       go(role, from)
       if (lift) {
-        while (state.ticks % 240 !== 220) tick(role, 0)
+        while (!state.finishedAt && state.ticks % 240 !== 220) tick(role, 0)
         go(role, to)
         for (let frame = 0; frame < 285 && state.players[role].top > base - 105; frame++) tick(role, 0)
       } else go(role, to, true)
@@ -100,6 +126,10 @@ for (const level of levels)
           go(1, pad.left / 50 - dir * 1.25)
           go(1, pad.left / 50 + dir * 1.25, true)
         }
+        if (level.id === 31 && index === 3) {
+          go(0, 14)
+          go(1, 14)
+        }
         if (!floors[index + 1]) {
           exits()
           break
@@ -114,8 +144,8 @@ for (const level of levels)
             role,
             top,
             entry - dir * 0.4,
-            entry + dir * (elevator ? 0.75 : 1.25),
-            entry - dir * 0.25,
+            entry + dir * (elevator ? 0.45 : 1.25),
+            entry - dir * (elevator ? 1.1 : 1.0),
             elevator,
           )
           assert.equal(state.players[role].top, top - 158, 'missed step ' + position(state.players[role]))
@@ -125,6 +155,18 @@ for (const level of levels)
     function parallel() {
       const same = level.spawns[1].left === 50
       const far = (point) => (same ? point : 24 - point)
+      if (level.id === 6) {
+        go(0, 7.35)
+        go(1, far(7.35))
+      }
+      if (level.id === 25) {
+        go(0, 7.2)
+        go(1, far(6.5))
+        go(0, 12.1)
+        go(1, far(12.2))
+        go(0, 17.4)
+        go(1, far(17.4))
+      }
       if (level.id === 8) {
         go(0, 8)
         go(1, far(8))
@@ -145,56 +187,54 @@ for (const level of levels)
       }
       exits()
     }
+    function pair(action) {
+      for (const role of [0, 1]) action(role, (point) => (role ? 24 - point : point))
+    }
+    function outside(role, side) {
+      go(role, side(3.42))
+      go(role, side(1.9), true)
+      go(role, side(4.5), true)
+    }
+    function inside(role, side) {
+      go(role, side(9.1))
+      go(role, side(10.45), true)
+      go(role, side(8), true)
+    }
     switch (level.id) {
       case 7:
-        go(0, 2, true)
-        go(0, 6, true)
-        go(1, 22, true)
-        go(1, 18, true)
-        go(0, 8.5)
+        pair((role, side) => {
+          outside(role, side)
+          go(role, side(6))
+        })
+        go(0, 8)
         go(0, 12, true)
-        go(0, 6)
         exits()
         break
       case 11:
         go(0, 5)
         go(1, 15)
-        go(1, 22)
-        go(0, 1)
-        for (const role of [0, 1]) {
-          const side = (point) => (role ? 24 - point : point)
-          go(role, side(2), true)
-          go(role, side(4), true)
-          go(role, side(8.5))
-          go(role, side(10), true)
-          go(role, side(6), true)
-          go(role, side(6), true)
-          go(role, side(8), true)
-        }
+        pair((role, side) => {
+          outside(role, side)
+          inside(role, side)
+          outside(role, side)
+        })
+        go(0, 6)
+        go(1, 18)
         exits()
         break
       case 16:
-        for (const role of [0, 1]) {
-          const side = (point) => (role ? 24 - point : point)
-          rise(role, rowY(0), side(3.5), side(2), side(2), true)
-          go(role, side(8.5))
-          go(role, side(9), true)
-          go(role, side(12), true)
-        }
+        pair((role, side) => rise(role, rowY(0), side(3.5), side(2), side(4), true))
+        pair(inside)
         exits()
         break
       case 22:
         go(0, 12)
-        go(0, 7.8, true)
-        go(0, 2)
-        go(0, 2, true)
-        if (state.players[0].top === rowY(1)) go(0, 2, true)
-        go(0, 8)
-        go(1, 21)
-        go(1, 22, true)
-        go(1, 22, true)
-        go(1, 16)
-        for (const role of [0, 1]) rise(role, rowY(2), role ? 14 : 10, 12, role ? 14 : 10, true)
+        go(0, 8, true)
+        pair((role, side) => {
+          outside(role, side)
+          go(role, side(8))
+        })
+        pair((role, side) => rise(role, rowY(2), side(10), 12, side(9.4), true))
         exits()
         break
       case 29:
@@ -206,22 +246,23 @@ for (const level of levels)
           go(0, 3)
           go(1, 21)
         }
-        for (const role of [0, 1]) {
-          const side = (point) => (role ? 24 - point : point)
-          rise(role, rowY(0), side(10), side(12), side(10), true)
-          go(role, side(2))
-        }
-        for (const role of [0, 1]) {
-          const side = (point) => (role ? 24 - point : point)
-          go(role, side(2), true)
-          go(role, side(2), true)
-          if (level.id === 29) go(role, side(4))
-        }
-        for (const role of [0, 1]) {
-          const side = (point) => (role ? 24 - point : point)
-          go(role, side(9.25))
-          if (state.players[role].top === rowY(4)) go(role, side(9.3), true)
-          go(role, side(12), true)
+        pair((role, side) => {
+          rise(role, rowY(0), side(10), 12, side(9.65), true)
+          go(role, side(3.44))
+        })
+        pair(outside)
+        if (level.id === 29) {
+          pair((role, side) => go(role, side(5.7)))
+          pair((role, side) => {
+            inside(role, side)
+            go(role, side(5))
+          })
+        } else {
+          pair((role, side) => {
+            go(role, side(7.6))
+            go(role, side(9), true)
+            go(role, side(12), true)
+          })
         }
         exits()
         break
@@ -229,5 +270,6 @@ for (const level of levels)
         if (level.spawns[0].top !== level.spawns[1].top) parallel()
         else fold()
     }
+    for (let frame = 0; state.finishedAt && !state.rank && frame < finishDuration; frame++) tick(0, 0)
     assert.ok(state.rank, 'unfinished ' + state.players.map(position) + ' gems ' + state.found)
   })

@@ -1,6 +1,6 @@
 import { levels } from './levels.js'
 import { nodes, unlocked } from './tree.js'
-import { formatTime } from './physics.js'
+import { formatTime, elapsed } from './physics.js'
 
 export const icon = (name) =>
   '<svg class="icon" aria-hidden="true"><use href="/art/icons.svg#' + name + '"/></svg>'
@@ -57,8 +57,8 @@ export function options(wasd, sound, fireWasd, mode) {
 export function help() {
   return `<h2>Nasıl oynanır?</h2>
   <p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>
-  <p>Kendi rengindeki taşları topla. Kolları açmak için yanlarından geç. Bir düğmeyi basılı tutmak için üstünde dur veya üzerine sandık it.</p>
-  <p>İkiniz kendi kapınızda buluşunca bölüm biter ve bağlı yollar açılır. Elmas biçimli bölümlerde beyaz elması da almalısınız.</p>
+  <p>Kendi rengindeki taşları topla. Kolu itmek için yanından geç. Geri kapatmak için ters yönden it. Bir düğmeyi basılı tutmak için üstünde dur veya üzerine sandık it.</p>
+  <p>İkiniz kendi kapınızda buluşunca bölüm biter ve bağlı yollar açılır. Elmas biçimli bölümlerde beyaz elmasları da almalısınız.</p>
   <p class="small">Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. Çevrimiçi oyunda sarı ok seni gösterir. İlerleme bu tarayıcıda saklanır.</p>
   ${button('close', 'Anladım', 'check')}`
 }
@@ -138,7 +138,7 @@ export function result(room) {
   const complete = Object.keys(scores).length === nodes.length
   return `<section class="panel"><h2>${complete ? 'Tapınak tamamlandı!' : 'Bölüm tamamlandı!'}</h2>
     <h3>${level}. ${levels[level - 1].name}</h3>
-    <div class="row">${icon('clock')}${formatTime(game.ticks)} ${icon('gem')}${game.found.toString(2).replaceAll('0', '').length}/${count} ${icon('trophy')}${game.rank}</div>
+    <div class="row">${icon('clock')}${formatTime(elapsed(game))} ${icon('gem')}${game.found.toString(2).replaceAll('0', '').length}/${count} ${icon('trophy')}${game.rank}</div>
     ${complete ? '<p>32 bölümü birlikte geçtiniz!</p>' : next.length > 1 ? '<p>Haritada bir sonraki yolunuzu seçin.</p>' : ''}
     ${next.length === 1 ? button('select' + next[0].id, 'Sonraki Bölüm', 'chevron-right') : ''}
     ${button('map', 'Bölümler', 'map', next.length === 1 ? 'big alt' : 'big')}

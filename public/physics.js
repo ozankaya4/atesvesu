@@ -3,7 +3,14 @@ import { width, height } from './levels.js'
 export const leftKey = 1,
   rightKey = 2,
   jumpKey = 4
-export const speed = 4.65
+export const speed = 4.95
+export const actorHeight = 45
+export const actorRadius = 12
+export const finishDuration = 54
+export const gateLength = 138
+const gravity = 0.315
+const approach = (value, goal, amount) => value + clamp(goal - value, -amount, amount)
+export const elapsed = (state) => state.finishedAt || state.ticks
 export const stepMs = 1000 / 60
 export const formatTime = (ticks) =>
   [Math.floor(ticks / 3600), Math.floor(ticks / 60) % 60]
@@ -19,11 +26,21 @@ export function begin(level) {
     dead: -1,
     rank: '',
     found: 0,
+    finishedAt: 0,
     latches: 0,
+    touching: 0,
+    levers: level.pads.map(() => 0),
+    switches: level.pads.map(() => 0),
+    gates: level.gates.map(() => 0),
     active: 0,
     players: level.spawns.map((start) => ({
       ...start,
       velocity: 0,
+      horizontal: 0,
+      bump: 0,
+      shove: 0,
+      landing: 0,
+      door: 0,
       grounded: true,
       walk: 0,
       ready: false,
@@ -41,58 +58,149 @@ export function liftTop(base, ticks) {
 }
 
 function switches(level, state) {
-  let active = 0
-  for (const pad of level.pads) {
-    const bit = 1 << pad.channel
-    if (state.players.some((player) => near(player, pad, 26))) {
-      if (pad.lever) state.latches |= bit
-      active |= bit
+  let pressed = 0,
+    touching = 0
+  for (const [index, pad] of level.pads.entries()) {
+    const channel = 1 << pad.channel
+    const contact = 1 << index
+    const player = state.players.find((body) =>
+      pad.lever
+        ? Math.abs(body.left - pad.left) < 27 && body.top <= pad.top + 2 && body.top >= pad.top - 32
+        : near(body, pad, 27),
+    )
+    if (pad.lever) {
+      if (player) {
+        touching |= contact
+        // Pushing in the same direction twice leaves the handle in place.
+        // This lets the second player follow without shutting the passage.
+        if (!(state.touching & contact)) {
+          const push = Math.sign(pad.left - player.left) || player.face
+          if (state.levers[index] !== push) {
+            state.latches ^= channel
+            state.levers[index] = push
+            player.shove = 12
+          }
+        }
+      }
+      state.switches[index] = approach(state.switches[index], state.levers[index], 0.105)
+    } else {
+      const held = player || state.crates.some((crate) => near(crate, pad, 18))
+      if (held) pressed |= channel
+      state.switches[index] = approach(state.switches[index], held ? 1 : 0, 0.16)
     }
-    if (!pad.lever && state.crates.some((crate) => near(crate, pad, 18))) active |= bit
   }
-  state.active = active | state.latches
+  state.touching = touching
+  state.active = pressed | state.latches
+  for (const [index, gate] of level.gates.entries()) {
+    const open = state.active & (1 << gate.channel)
+    const occupied =
+      state.gates[index] > 0 &&
+      state.players.some(
+        (body) =>
+          Math.abs(body.left - gate.left) < 28 &&
+          body.top <= gate.top + 1 &&
+          body.top > gate.top - gateLength,
+      )
+    state.gates[index] = approach(state.gates[index], open || occupied ? 1 : 0, 1 / 26)
+  }
 }
 
 function motion(level, state, player, keys) {
   const direction = Number(!!(keys & rightKey)) - Number(!!(keys & leftKey))
   const jumping = !!(keys & jumpKey)
+  for (const effect of ['bump', 'shove', 'landing']) player[effect] = Math.max(0, player[effect] - 1)
   if (jumping && !player.held) player.buffer = 7
   player.held = jumping
   if (player.grounded) player.grace = 6
+  const ground = player.grounded
   if (player.grace > 0 && player.buffer > 0) {
-    player.velocity = -10.7
+    player.velocity = -8.45
     player.grace = player.buffer = 0
     player.grounded = false
   }
   player.grace = Math.max(0, player.grace - 1)
   player.buffer = Math.max(0, player.buffer - 1)
+
+  const turning = direction * player.horizontal < 0
+  const acceleration = direction
+    ? turning
+      ? ground
+        ? 0.85
+        : 0.52
+      : ground
+        ? 0.19
+        : 0.16
+    : ground
+      ? 0.87
+      : 0.56
+  if (ground && direction && !player.horizontal) player.horizontal = direction * 1.25
+  player.horizontal = approach(player.horizontal, direction * speed, acceleration)
   if (direction) player.face = direction
-  player.walk = direction
-  let target = clamp(player.left + direction * speed, 16, width - 16)
-  for (const gate of level.gates) {
-    if (state.active & (1 << gate.channel) || player.top <= gate.top - 145 || player.top > gate.top + 1)
-      continue
-    if (Math.abs(target - gate.left) < 28) target = gate.left + (player.left < gate.left ? -28 : 28)
+  const start = player.left
+  let target = clamp(start + player.horizontal, 16, width - 16)
+  function wall(left, right, top, bottom) {
+    if (top >= bottom || player.top <= top || player.top - actorHeight >= bottom) return
+    if (start <= left - actorRadius && target > left - actorRadius) target = left - actorRadius
+    else if (start >= right + actorRadius && target < right + actorRadius) target = right + actorRadius
+  }
+  for (const floor of level.floors) {
+    wall(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth)
+  }
+  for (const [index, gate] of level.gates.entries()) {
+    const bottom = gate.top - state.gates[index] * gateLength
+    wall(gate.left - 16, gate.left + 16, gate.top - gateLength, bottom)
   }
   for (const crate of state.crates) {
     if (player.top <= crate.top - 46 || player.top > crate.top + 1 || Math.abs(target - crate.left) >= 38)
       continue
-    const side = player.left < crate.left ? 1 : -1
+    const side = start < crate.left ? 1 : -1
     if (side === direction && Math.sign(crate.limit - crate.left) === direction && player.grounded) {
-      crate.left += direction * Math.min(Math.abs(crate.limit - crate.left), speed * 0.58)
+      crate.left +=
+        direction * Math.min(Math.abs(crate.limit - crate.left), Math.abs(player.horizontal), speed * 0.58)
     }
     target = crate.left - side * 38
   }
+  if (Math.abs(target - start) < Math.abs(player.horizontal) - 0.001) player.horizontal = target - start
   player.left = target
-  player.velocity = Math.min(14, player.velocity + 0.48)
+  player.walk = Math.sign(player.horizontal)
+  player.velocity = Math.min(14, player.velocity + gravity)
   let next = player.top + player.velocity
-  if (next < 52) {
-    next = 52
-    player.velocity = 0
-  }
   let landed = false
+  if (player.velocity < 0) {
+    // Sweep the head through this tick's vertical displacement so even a
+    // fast jump stops at the first underside, not inside the platform.
+    let ceiling = 0
+    function underside(left, width, bottom, previous = bottom) {
+      if (target + actorRadius <= left || target - actorRadius >= left + width) return
+      if (player.top - actorHeight >= previous - 0.01 && next - actorHeight < bottom)
+        ceiling = Math.max(ceiling, bottom)
+    }
+    for (const floor of level.floors) {
+      underside(floor.left, floor.width, floor.top + floor.depth)
+    }
+    for (const lift of level.lifts)
+      underside(
+        lift.left,
+        lift.width,
+        liftTop(lift.top, state.ticks) + 18,
+        liftTop(lift.top, state.ticks - 1) + 18,
+      )
+    for (const [index, gate] of level.gates.entries())
+      underside(gate.left - 16, 32, gate.top - state.gates[index] * gateLength)
+    if (next < ceiling + actorHeight) {
+      next = ceiling + actorHeight
+      player.velocity = 0
+      player.bump = 11
+    }
+  }
   function catchOn(left, span, top, previous = top) {
-    if (target < left - 9 || target > left + span + 9 || player.top > previous + 0.01 || next < top) return
+    if (
+      target <= left - actorRadius ||
+      target >= left + span + actorRadius ||
+      player.top > previous + 0.01 ||
+      next < top
+    )
+      return
     next = top
     landed = true
   }
@@ -111,7 +219,10 @@ function motion(level, state, player, keys) {
     }
     if (player.velocity >= 0) catchOn(lift.left, lift.width, top, previous)
   }
-  if (landed) player.velocity = 0
+  if (landed) {
+    if (!player.grounded && player.velocity > 3) player.landing = 7
+    player.velocity = 0
+  }
   player.grounded = landed
   player.top = next
 }
@@ -120,6 +231,16 @@ function motion(level, state, player, keys) {
 export function advance(level, state, inputs) {
   if (state.rank || state.dead !== -1) return
   state.ticks++
+  if (state.finishedAt) {
+    const passed = state.ticks - state.finishedAt
+    for (const player of state.players) player.door = approach(player.door, passed < 37 ? 1 : 0, 1 / 16)
+    if (passed >= finishDuration) {
+      const fast = state.finishedAt <= level.par * 60
+      const full = state.found === (1 << level.gems.length) - 1
+      state.rank = fast && full ? 'A' : (level.kind === 'race' ? fast : full) ? 'B' : 'C'
+    }
+    return
+  }
   switches(level, state)
   for (const [role, player] of state.players.entries()) {
     motion(level, state, player, inputs[role])
@@ -143,19 +264,22 @@ export function advance(level, state, inputs) {
         state.found |= 1 << index
     }
     player.ready = near(player, level.exits[role], 30) && player.grounded
+    player.door = approach(player.door, player.ready ? 1 : 0, 1 / 19)
   }
   if (
     state.players.every((player) => player.ready) &&
     level.gems.every((gem, index) => gem.role !== 2 || state.found & (1 << index))
   ) {
-    const fast = state.ticks <= level.par * 60
-    const full = state.found === (1 << level.gems.length) - 1
-    state.rank = fast && full ? 'A' : (level.kind === 'race' ? fast : full) ? 'B' : 'C'
+    state.finishedAt = state.ticks
+    for (const player of state.players) {
+      player.horizontal = player.walk = 0
+    }
   }
 }
 
 // Reuse local movement for short input prediction while waiting for server snapshots.
 export function predict(level, state, role, keys) {
+  if (state.finishedAt) return
   state.ticks++
   motion(level, state, state.players[role], keys)
 }

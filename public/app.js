@@ -1,7 +1,7 @@
 import * as view from './views.js'
 import { levels } from './levels.js'
 import { cleanScores, combine, unlocked } from './tree.js'
-import { formatTime, predict, stepMs } from './physics.js'
+import { formatTime, elapsed, predict, stepMs } from './physics.js'
 import { render, dust } from './render.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
@@ -122,6 +122,7 @@ function playLocal(id) {
   if (next) showRoom(next)
 }
 function command(data) {
+  if (room?.mode === 'game' && room.game.finishedAt) return
   if (!room?.local) return send(data)
   if (data.type === 'level') return playLocal(data.id)
   if (data.type === 'restart') return playLocal(room.level)
@@ -294,7 +295,7 @@ function updateFrame(game, ack) {
   updateHud(game)
 }
 function updateHud(game) {
-  const clock = formatTime(game.ticks)
+  const clock = formatTime(elapsed(game))
   const gems = game.found.toString(2).replaceAll('0', '').length + '/' + levels[room.level - 1].gems.length
   if (lastHud !== clock + gems) {
     find('#time').textContent = clock
@@ -334,7 +335,7 @@ function loop(stamp) {
       ? 'lost'
       : game.ticks === 0 && stamp < readyAt
         ? 'start'
-        : game.players.every((player) => player.ready) && level.kind === 'gem'
+        : !game.finishedAt && game.players.every((player) => player.ready) && level.kind === 'gem'
           ? 'gem'
           : ''
   if (lastCue === cue) return
@@ -344,7 +345,7 @@ function loop(stamp) {
       ? (room.local ? view.keyboardPair(fireWasd) : '<h2>' + roleName(role) + ' sensin</h2>') + level.hint
       : cue === 'lost'
         ? roleName(game.dead) + ' düştü. Yeniden başlıyorsunuz…'
-        : 'Önce beyaz elması alın!'
+        : 'Eksik beyaz elmas var!'
   notice.innerHTML = cue ? '<div class="banner">' + text + '</div>' : ''
 }
 
