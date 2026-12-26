@@ -145,7 +145,7 @@ for (const level of levels)
             top,
             entry - dir * 0.4,
             entry + dir * (elevator ? 0.45 : 1.25),
-            entry - dir * (elevator ? 1.1 : 1.0),
+            entry - dir * (elevator ? 1.1 : 1.55),
             elevator,
           )
           assert.equal(state.players[role].top, top - 158, 'missed step ' + position(state.players[role]))

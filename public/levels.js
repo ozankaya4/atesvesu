@@ -25,14 +25,14 @@ function build(id, name, hint, par, draw) {
     spawns: [],
     exits: [],
   }
-  function lane(row, start, end, symbols = '', face = 1) {
+  function lane(row, start, end, symbols = '', face = 1, depth = 31) {
     const top = rowY(row)
     const scale = (value) => (face > 0 ? value : 24 - value) * 50
     const floor = (from, to, at = top) =>
       level.floors.push({
         left: Math.min(scale(from), scale(to)),
         top: at,
-        depth: at === 642 ? 44 : 31,
+        depth: at === 642 ? 44 : depth,
         width: Math.abs(to - from) * 50,
       })
     floor(start, end)
@@ -56,9 +56,9 @@ function build(id, name, hint, par, draw) {
       else throw Error(symbol)
     }
   }
-  function step(row, from, to, lift = false) {
+  function step(row, from, to, lift = false, depth = 31) {
     if (lift) level.lifts.push({ left: from * 50, width: (to - from) * 50, top: rowY(row - 1) })
-    else lane(row, from, to)
+    else lane(row, from, to, '', 1, depth)
   }
   draw(lane, step)
   return level
@@ -88,9 +88,10 @@ function climb(name, hint, par, turns, ...rows) {
           const lift = !Number.isInteger(span)
           step(
             index * 2 + 1,
-            left + (!lift && direction > 0 ? 0.6 : 0),
-            left + gap - (!lift && direction < 0 ? 0.6 : 0),
+            left + (!lift && direction > 0 ? 1 : 0),
+            left + gap - (!lift && direction < 0 ? 1 : 0),
             lift,
+            79,
           )
           start = span + (lift ? 0.05 : 0.25)
         }
