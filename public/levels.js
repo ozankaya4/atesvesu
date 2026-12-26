@@ -1,7 +1,7 @@
 import {nodes} from './tree.js'
 
 export const width = 1200, height = 680
-export const rowY = row => 642 - 89 * row
+export const rowY = row => 642 - 79 * row
 
 // A course is drawn on a 24-column grid, from bottom to top.
 // f,s,p = lava, water, poison (centre:width); r,b,d = ruby, sapphire, crystal.
@@ -27,7 +27,7 @@ function build(id, name, hint, par, draw) {
       else if ('PL'.includes(code)) level.pads.push({...point,channel,lever:code==='L'})
       else if (code==='G') level.gates.push({...point,channel})
       else if (code==='C') level.crates.push({...point,limit:scale(size)})
-      else if (code==='*') floor(pos-size/2,pos+size/2,top-76)
+      else if (code==='*') floor(pos-size*.63,pos+size*.63,top-41)
       else if (code==='A'||code==='B') level.spawns[code==='A'?0:1] = {...point,face}
       else if (code==='R'||code==='S') level.exits[code==='R'?0:1] = point
       else throw Error(symbol)
@@ -88,7 +88,7 @@ const courses = [
     'r4 C6:10 P0@10 G0@14 b17','s7 b7 f13 r13','p8 P1@12 G1@16 L1@18','s9 r13 b17'),
   climb('Dönen Sular',lift,55,[-4.5,5,3.5],
     'p6 b9 s12 r17','f8 r8 p14:2.4','P0@6 G0@11 L0@15 b18','s8 b8 f16 r16'),
-  parallel('Çapraz Koşu',race,11,'s5 p11:6 *11 r11:112 f18 r18','f5 p11:6 *11 b11:112 s18 b18',true),
+  parallel('Çapraz Koşu',race,11,'s5 p11:6 *11 r11:85 f18 r18','f5 p11:6 *11 b11:85 s18 b18',true),
   id=>build(id,'Kayıp İnci',crystal,40,(lane,step)=>{
     lane(0,0,24,'A1 B22.8 f5 s19 p12:6 *12')
     step(1,1,4); step(1,20,23)
@@ -97,9 +97,9 @@ const courses = [
   }),
   parallel('Yankı',split,22,'f5 r5 L0@8 G1@13 p17:2.3 r20','s5 b5 L1@8 G0@13 p17:2.3 b20',true),
   climb('Taş Köprü','Ortadaki taşları kullanarak zehirli gölü geçin.',54,[3,3,4],
-    'p10:7 *10 r10:115 b16','P0@5 G0@10 L0@14 p18','p12:7 *12 b12:115','f7 r7 s14 b14'),
+    'p10:7 *10 r10:85 b16','P0@5 G0@10 L0@14 p18','p12:7 *12 b12:85','f7 r7 s14 b14'),
   climb('Ay Taşı',crystal,48,[-5,4.5,5],
-    's6 p12:2.2','L1@8 G1@11 f15','p11:7 *11 d11:120','s8 f15'),
+    's6 p12:2.2','L1@8 G1@11 f15','p11:7 *11 d11:85','s8 f15'),
   id=>build(id,'İkiz Kuleler',pad,44,(lane,step)=>{
     lane(0,0,24,'A1 B2.5 P0@5 G0@10 L0@15 p19')
     step(1,0,3);step(1,21,24)
@@ -113,8 +113,8 @@ const courses = [
     'p5 C8:13 P0@13 G0@17','f8 r8 s15 b15','C6:10 P1@10 G1@14 p18:2.2','b7 p12:2.4 r17'),
   parallel('Karşı Ağırlık','İki sandık da düğmede kalmalı.',23,'C3:7 P0@7 G1@10 r13 p17:2.5 r20','f4 C7:10 P1@10 G0@13 b15 p19:2.5',true),
   climb('Derin Kuyu',crystal,55,[5.5,3,5.5],
-    'p6:2.5 s13','P1@8 G1@12 L1@15 d18','f7:2.5 s14:2.5','p12:8 *12'),
-  parallel('Boşluk',race,12,'p6:6 *6 r6:125 p16:7 *16 r16:120','p6:7 *6 b6:115 p16:6 *16 b16:120'),
+    'p6:2.5 s13','P1@8 G1@12 L1@15 d18','f7:2.5 s14:2.5','p12:7.25 *12'),
+  parallel('Boşluk',race,12,'p6:6 *6 r6:85 p16:7 *16 r16:85','p6:7 *6 b6:85 p16:6 *16 b16:85'),
   id=>build(id,'Gizli Bahçe',crystal,42,(lane,step)=>{
     lane(0,0,24,'A11 B13 p5:2.5 p19:2.5')
     step(1,0,3,true);step(1,21,24,true)
@@ -123,31 +123,31 @@ const courses = [
     lane(4,3,21,'R4 G1@7 d12 G0@17 S20')
   }),
   climb('Sarmaşıklar',pad,53,[5,4,3],
-    'P0@5 G0@9 L0@12 s16 b16','p12:7 *12 r12:118','f7 r7 P1@11 G1@16 L1@19','s9 b9 p15:2.5'),
+    'P0@5 G0@9 L0@12 s16 b16','p12:7 *12 r12:85','f7 r7 P1@11 G1@16 L1@19','s9 b9 p15:2.5'),
   parallel('Sırayla','Üstteki düğmeyi basılı tutun, alt koldan yolu açın.',25,
     's5 r8 P0@10 G1@14 f18 r18','f5 G0@9 L0@12 L1@14 p17:2.4 b20'),
   climb('Kızıl Çark',lift,60,[-3.5,4.5,3.5],
-    'f6 r6 p11:2.6 s17 b17','p10:6 *10 b10:125 r16','P0@6 G0@10 L0@13 p17:2.4','p8:2.6 f13 r13 s18 b18'),
+    'f6 r6 p11:2.6 s17 b17','p10:6 *10 b10:85 r16','P0@6 G0@10 L0@13 p17:2.4','p8:2.6 f13 r13 s18 b18'),
   climb('Buz Sığınağı',crystal,58,[3,3.5,4],
-    's6 C9:13 P0@13 G0@17','p7:2.4 f14:2.4','P1@5 G1@9 L1@13 s17','p13:8 *13 d13:120'),
+    's6 C9:13 P0@13 G0@17','p7:2.4 f14:2.4','P1@5 G1@9 L1@13 s17','p13:7.25 *13 d13:85'),
   parallel('Ters Akıntı',race,12,'s4:2.5 p10:2.4 r13 s17:2.7 r20','f4:2.5 p10:2.4 b13 f17:2.7 b20',true),
   id=>build(id,'Alacakaranlık',crystal,50,(lane,step)=>{
-    lane(0,0,24,'A1 B23 f5 s19 p12:5 *12 d12:115')
+    lane(0,0,24,'A1 B23 f5 s19 p12:5 *12 d12:85')
     step(1,0,3);step(1,21,24)
     lane(2,0,24,'p5 L0@8 G1@10 G0@14 L1@16 p19')
     step(3,10.5,13.5,true)
     lane(4,2,11,'R3 f7');lane(4,13,22,'S21 s17')
   }),
-  parallel('İkiz Akıntı',race,13,'p4 r7 f10:3 p16:7 *16 r16:114','p4 b7 s10:3 p16:7 *16 b16:114'),
+  parallel('İkiz Akıntı',race,13,'p4 r7 f10:3 p16:7 *16 r16:85','p4 b7 s10:3 p16:7 *16 b16:85'),
   climb('Asma Geçit',crate,56,[4,4,3.5],
-    'p9:7 *9 b9:120 r16','C6:10 P0@10 G0@14 s17','s7 b7 f13 r13 p18','C6:11 P1@11 G1@15 b17 r19'),
+    'p9:7 *9 b9:85 r16','C6:10 P0@10 G0@14 s17','s7 b7 f13 r13 p18','C6:11 P1@11 G1@15 b17 r19'),
   parallel('Son Sürat',race,12,'p4:2.6 s9:2.6 r12 p15:2.6 r18 s20','f4 p9:2.6 b12 f15:2.6 b18 p20:2.6',true),
   climb('Karanlık Kristal',crystal,60,[-3.5,4,3.5],
-    'p6:2.5 P0@10 G0@15 L0@18','s7:2.4 f12:2.4 p17:2.4','p12:8 *12 d12:170','C6:11 P1@11 G1@15 p18'),
+    'p6:2.5 P0@10 G0@15 L0@18','s7:2.4 f12:2.4 p17:2.4','p12:7.25 *12 d12:146','C6:11 P1@11 G1@15 p18'),
   parallel('Üst Geçit','Alttaki sandığı yerleştirin, üstteki kolu açın.',29,
-    's5 G0@9 L1@12 p17:6 *17 r17:115','C3:7 P0@7 f11:2.5 G1@15 b17 p20',true),
+    's5 G0@9 L1@12 p17:6 *17 r17:85','C3:7 P0@7 f11:2.5 G1@15 b17 p20',true),
   climb('Volkanın Kalbi',pad,60,[3.5,3,3],
-    'p7:2.7 f12 r12 s17 b17','p6 P0@10 G0@14 L0@17','C5:9 P1@9 G1@13 p17:2.5','b5 p12:8 *12 r12:120'),
+    'p7:2.7 f12 r12 s17 b17','p6 P0@10 G0@14 L0@17','C5:9 P1@9 G1@13 p17:2.5','b5 p12:7.25 *12 r12:85'),
   id=>build(id,'Gök Kubbe',crystal,58,(lane,step)=>{
     lane(0,0,24,'A1 B23 L0@3 p6:2.4 G1@10 G0@14 p18:2.4 L1@21')
     step(1,10.5,13.5,true)
@@ -158,7 +158,7 @@ const courses = [
     lane(6,8,16,'G3@10 d12 G2@14')
   }),
   climb('Güneş Saati',lift,64,[-4,3.5,4.5],
-    'C4:8 P0@8 G0@11 s15 b15','P1@6 G1@10 L1@13 f17 r17','p11:8 *11 r11:115 b17','s8:2.6 b8 f13:2.6 r13 p18:2.5'),
+    'C4:8 P0@8 G0@11 s15 b15','P1@6 G1@10 L1@13 f17 r17','p11:7.25 *11 r11:85 b17','s8:2.6 b8 f13:2.6 r13 p18:2.5'),
   climb('Son Mühür','Üç mührü birlikte çözün.',65,[3.5,3.5,3],
     'p5:2.5 P0@9 G0@13 L0@16 r19','p7:2.5 C10:14 P1@14 G1@17 b19','f7 r7 P2@10 G2@14 L2@17','p7:2.5 s12 b12 p17:2.5'),
   id=>build(id,'Güneşin Tacı',crystal,68,(lane,step)=>{
