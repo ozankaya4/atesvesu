@@ -1,3 +1,4 @@
+import { playTogether } from './keyboard.js'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -29,6 +30,7 @@ for (const page of [host, guest]) {
   })
 }
 try {
+  await playTogether(browser, origin)
   await host.goto(origin)
   await click(host, 'options')
   await click(host, 'arrows')

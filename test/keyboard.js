@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict'
+
+// Complete the first course on a single keyboard using browser key events.
+// Advance the browser clock in short steps to avoid relying on machine speed.
+export async function playTogether(browser, origin) {
+  const page = await browser.newPage()
+  const faults = []
+  page.on('pageerror', (error) => faults.push(error.message))
+  page.on('websocket', () => faults.push('Unexpected online connection'))
+  const click = (action) => page.locator('[data-action="' + action + '"]:visible').click({ timeout: 4000 })
+  const bindings = async () => page.locator('dialog .keyboard-pair .keyset').allTextContents()
+  const advance = async (duration) => {
+    while (duration > 0) {
+      const step = Math.min(duration, 50)
+      await page.clock.fastForward(step)
+      duration -= step
+    }
+  }
+  const down = async (...codes) => {
+    for (const code of codes) await page.keyboard.down(code)
+  }
+  const up = async (...codes) => {
+    for (const code of codes) await page.keyboard.up(code)
+  }
+  const jump = async (...codes) => {
+    await down(...codes)
+    await up(...codes)
+  }
+  const pause = async () => {
+    await page.keyboard.press('Escape')
+    await page.locator('dialog[open]').waitFor({ timeout: 2500 })
+  }
+  try {
+    const base = new Date('2026-12-26T10:00:00Z')
+    await page.clock.install({ time: base })
+    await page.goto(origin)
+    await click('options')
+    assert.deepEqual(await bindings(), ['←↑→', 'AWD'])
+    await click('close')
+    await click('local')
+    await page.clock.pauseAt(new Date(base.valueOf() + 30000))
+    await down('ArrowRight', 'KeyD')
+    await advance(250)
+    await jump('KeyW')
+    await advance(1330)
+    await jump('ArrowUp')
+    await advance(610)
+    await jump('KeyW')
+    await advance(270)
+    await jump('ArrowUp')
+    await advance(790)
+    await up('KeyD')
+    await advance(250)
+    await up('ArrowRight')
+    assert.equal(await page.locator('#found').innerText(), '2/6')
+    await jump('ArrowUp', 'KeyW')
+    await advance(760)
+    await jump('ArrowUp', 'KeyW')
+    await advance(250)
+    await down('ArrowLeft', 'KeyA')
+    await advance(3050)
+    await up('ArrowLeft', 'KeyA')
+    assert.equal(await page.locator('#found').innerText(), '4/6')
+    await jump('ArrowUp', 'KeyW')
+    await advance(760)
+    await down('ArrowRight', 'KeyD')
+    await jump('ArrowUp', 'KeyW')
+    await advance(810)
+    await jump('ArrowUp')
+    await advance(1040)
+    await jump('KeyW')
+    await advance(1280)
+    await up('ArrowRight')
+    await advance(350)
+    await up('KeyD')
+    assert.match(await page.locator('#main').innerText(), /Bölüm tamamlandı!/)
+    await page.clock.resume()
+    await click('select2')
+    await pause()
+    await click('options')
+    await click('swap')
+    assert.deepEqual(await bindings(), ['AWD', '←↑→'])
+    await click('close')
+    await click('continue')
+    await click('restart')
+    await page.reload()
+    await click('options')
+    assert.deepEqual(await bindings(), ['AWD', '←↑→'])
+    assert.equal(await page.locator('[data-action=wasd].on').count(), 1)
+    await click('close')
+    await click('map')
+    assert.equal(await page.locator('.stone:enabled').count(), 2)
+    await click('stone1')
+    await click('local1')
+    await down('ArrowRight')
+    await page.locator('#notice .banner').filter({ hasText: 'Su düştü' }).waitFor({ timeout: 3000 })
+    await up('ArrowRight')
+    assert.deepEqual(faults, [])
+    console.log(
+      'Passed: same keyboard clear, next level, key swap, reload, independent online preference and no socket',
+    )
+  } finally {
+    await page.close()
+  }
+}
