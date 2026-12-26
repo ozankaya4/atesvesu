@@ -16,7 +16,7 @@ function save(name,value,storage=localStorage) {
 let scores=cleanScores(load('scores',{})),sound=load('sound',true),wasd=load('wasd',true)
 let role=0,selected=levels.find(level=>unlocked(level.id,scores)&&!scores[level.id])?.id||1
 let screen,room,socket,rejoin,attempt=0,localKeys=0,sequence=0,audio,toastTimer
-let frame,previous,frameAt,localAt,readyAt=0,lastCue='',sent=[],lastHud='',modal=''
+let frame,previous,frameAt,localAt,readyAt=0,lastCue='',sent=[],lastHud='',modal='',mapSource='menu'
 const held=new Set(),pointers=new Map()
 function toast(message){
   clearTimeout(toastTimer)
@@ -47,7 +47,7 @@ function modalView(type,content) {
   dialog.innerHTML=content
   if(!dialog.open)dialog.showModal()
 }
-function close() {modal='';dialog.close()}
+function close() {modal='';dialog.close();dialog.replaceChildren()}
 function display(name,content='') {
   screen=name
   document.body.className=name==='map'?'map':name==='menu'||name==='play'?'':'dim'
@@ -62,7 +62,10 @@ function home(){
   display('menu',view.menu(sound))
 }
 function invitation(){display('invite',view.invitePanel(role,selected))}
-function showTree(){display('map',view.tree(room?.scores||scores,!!room))}
+function showTree(){
+  if(!room)mapSource=screen
+  display('map',view.tree(room?.scores||scores,!!room))
+}
 function waitScreen(){
   display('wait',view.waiting(role,location.origin+'/#'+room.invite,room.level))
 }
@@ -120,7 +123,7 @@ function connect(packet) {
 }
 function openRoom(packet) {
   forget()
-  attempt=0
+  attempt=transit=0
   pending('Bağlanılıyor…')
   connect(packet)
 }
@@ -156,11 +159,12 @@ function showRoom(message) {
   if(room.paused) pauseMenu()
 }
 function pauseMenu(){
-  modalView('pause',`<h2>Oyun duraklatıldı</h2>
+  modalView('pause',`<h2>Oyun duraklatıldı</h2><p>${levels[room.level-1].hint}</p>
     ${button('continue','Devam Et','play')}
     ${button('options','Ayarlar','settings','big alt')}
     <div class="row">${button('map','Bölümler','map','minor')}${button('askQuit','Ayrıl','house','minor')}</div>`)
 }
+let transit=0
 function updateFrame(game,ack) {
   if (frame && game.found!==frame.found) tone([880,1320],.085)
   if (frame && game.active!==frame.active) tone([290,410])
@@ -168,13 +172,21 @@ function updateFrame(game,ack) {
   room.game=game
   frame=structuredClone(game)
   frameAt=localAt=performance.now()
+  const confirmed=sent.find(item=>item.number===ack)
+  if(confirmed && previous) {
+    const elapsed=frameAt-confirmed.stamp
+    if(elapsed<400) {
+      const estimate=Math.max(0,elapsed-25)
+      transit=transit?transit*.7+estimate*.3:estimate
+    }
+  }
   sent=sent.filter(item=>item.number>ack)
   // Replay changes still in flight, but never let speculative movement decide a result.
-  if (game.dead<0 && !room.paused && sent.length) {
-    const start=Math.max(frameAt-150,sent[0].stamp)
+  if (game.ticks>0 && game.dead<0 && !room.paused) {
+    const start=Math.max(frameAt-160,Math.min(frameAt-transit,sent[0]?.stamp??frameAt))
     for(let stamp=start;stamp<frameAt;stamp+=stepMs) {
       const item=sent.findLast(input=>input.stamp<=stamp)
-      if (item) predict(levels[room.level-1],frame,role,item.keys)
+      predict(levels[room.level-1],frame,role,item?.keys??confirmed?.keys??localKeys)
     }
   }
   const clock=formatTime(game.ticks)
@@ -209,7 +221,7 @@ function loop(stamp) {
 
 function configure(){modalView('options',view.options(wasd,sound))}
 const actions={
-  home,back:()=>invitation(),invite:invitation,role0:()=>{role=0;invitation()},role1:()=>{role=1;invitation()},
+  home,back:()=>mapSource==='menu'?home():invitation(),invite:invitation,role0:()=>{role=0;invitation()},role1:()=>{role=1;invitation()},
   map:()=>room?send({type:'map'}):showTree(),
   help:()=>modalView('help',view.help()),options:configure,
   sound:()=>{sound=!sound;save('sound',sound);if(sound){enableAudio();tone([587,784])}if(modal==='options') configure();if(screen==='menu')main.innerHTML=view.menu(sound)},
@@ -230,7 +242,7 @@ const actions={
   restart:()=>send({type:'restart'}),
   pause:()=>send({type:'pause',value:true}),
   continue:()=>send({type:'pause',value:false}),
-  askQuit:()=>modalView('quit','<h2>Odadan ayrılsın mı?</h2><p>Bu oda ikiniz için de kapanacak. Bitirdiğiniz bölümler kayıtlı kalacak.</p>'+button('quit','Ayrıl','house')+button('close','Vazgeç','arrow-left','minor')),
+  askQuit:()=>modalView('quit','<h2>Odadan ayrılmak istiyor musun?</h2><p>Bu oda ikiniz için de kapanacak. Bitirdiğiniz bölümler kayıtlı kalacak.</p>'+button('quit','Ayrıl','house')+button('close','Vazgeç','arrow-left','minor')),
   close:()=>{
     if(room?.paused && modal!=='pause')pauseMenu()
     else if (modal==='pause')actions.continue()
