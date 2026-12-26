@@ -1,0 +1,81 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {once} from 'node:events'
+import WebSocket from 'ws'
+import {createGame} from '../server.js'
+import {setTimeout as wait} from 'node:timers/promises'
+
+async function connect(context) {
+  const app=createGame({grace:2000})
+  context.after(()=>app.close())
+  app.http.listen(0,'127.0.0.1')
+  await once(app.http,'listening')
+  const address='127.0.0.1:'+app.http.address().port
+  return async packet=>{
+    const socket=new WebSocket('ws://'+address+'/play',{origin:'http://'+address})
+    const received=[]
+    socket.on('message',message=>received.push(JSON.parse(message)))
+    await once(socket,'open')
+    const send=data=>socket.send(JSON.stringify(data))
+    send(packet)
+    return {send,socket,received,async get(type,predicate=()=>true){
+      const end=Date.now()+4200
+      while (Date.now()<end) {
+        const index=received.findIndex(msg=>msg.type===type && predicate(msg))
+        if (index>=0) return received.splice(index,1)[0]
+        await wait(10)
+      }
+      throw Error('Missing '+type)
+    }}
+  }
+}
+
+test('invite roles, queue isolation, closed seats, reconnect, synced pause, locked map',async context=>{
+  const player=await connect(context)
+  const host=await player({type:'create',role:1,level:1})
+  const seat=await host.get('seat')
+  assert.equal(seat.role,1)
+  const {invite}=await host.get('room')
+  const queued=await player({type:'match'})
+  await queued.get('queued')
+  const guest=await player({type:'join',invite})
+  assert.equal((await guest.get('seat')).role,0)
+  assert.equal((await host.get('room')).mode,'game')
+  assert.equal((await guest.get('room')).mode,'game')
+  const third=await player({type:'join',invite})
+  assert.equal((await third.get('ended')).reason,'invalid')
+  host.socket.terminate()
+  assert.ok((await guest.get('room')).missing)
+  const back=await player({type:'resume',key:seat.key})
+  assert.equal((await back.get('seat')).role,1)
+  assert.equal((await back.get('room')).missing,false)
+  await guest.get('room')
+  guest.send({type:'pause',value:true})
+  assert.ok((await back.get('room')).paused)
+  back.send({type:'pause',value:false})
+  assert.equal((await back.get('room')).paused,false)
+  back.send({type:'input',keys:2,number:1})
+  const frame=await guest.get('frame')
+  assert.equal(frame.acks[1],1)
+  assert.ok(frame.game.players[1].left>123)
+  back.send({type:'map'})
+  assert.equal((await back.get('room')).mode,'map')
+  back.send({type:'level',id:32})
+  back.send({type:'level',id:1})
+  assert.equal((await back.get('room')).level,1)
+  guest.send({type:'leave'})
+  assert.equal((await back.get('ended')).reason,'left')
+  const last=await player({type:'match'})
+  assert.notEqual((await last.get('seat')).role,(await queued.get('seat')).role)
+})
+test('cancellation invalidates links and filters locked levels',async context=>{
+  const player=await connect(context)
+  const invalid=await player({type:'create',role:0,level:32})
+  assert.equal((await invalid.get('ended')).reason,'locked')
+  const guest=await player({type:'create',role:0,level:1})
+  const {invite}=await guest.get('room')
+  guest.send({type:'leave'})
+  await guest.get('ended')
+  const late=await player({type:'join',invite})
+  assert.equal((await late.get('ended')).reason,'invalid')
+})
