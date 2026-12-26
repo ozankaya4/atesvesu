@@ -116,7 +116,7 @@ function motion(level, state, player, keys) {
   player.top = next
 }
 
-// Only the server awards gems, decides loss and records completions.
+// Authoritative simulation for the server and same-keyboard mode.
 export function advance(level, state, inputs) {
   if (state.rank || state.dead !== -1) return
   state.ticks++

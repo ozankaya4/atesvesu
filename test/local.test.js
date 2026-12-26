@@ -1,0 +1,47 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { SharedKeyboard, startLocal, advanceLocal } from '../public/local.js'
+import { levels } from '../public/levels.js'
+import { unlocked } from '../public/tree.js'
+
+test('simultaneous independent movement and short jump taps on both layouts', () => {
+  const keyboard = new SharedKeyboard()
+  for (const swapped of [false, true]) {
+    const room = startLocal(1, {}, 0)
+    const initial = room.game.players.map((player) => ({ ...player }))
+    keyboard.update(['KeyA', 'KeyW', 'ArrowRight', 'ArrowUp'], swapped)
+    keyboard.update(['KeyA', 'ArrowRight'], swapped)
+    advanceLocal(room, keyboard, 20)
+    for (const [role, player] of room.game.players.entries()) {
+      assert.equal(player.walk, role === Number(swapped) ? 1 : -1)
+      assert.ok(player.top < initial[role].top)
+    }
+    keyboard.update(['KeyA'], swapped)
+    assert.deepEqual(keyboard.read(), swapped ? [1, 0] : [0, 1])
+    keyboard.clear()
+    assert.deepEqual(keyboard.read(), [0, 0])
+  }
+})
+test('a local death restarts both characters and pause freezes the game', () => {
+  const keyboard = new SharedKeyboard()
+  const room = startLocal(1, {}, 0)
+  room.paused = true
+  advanceLocal(room, keyboard, 100)
+  assert.equal(room.game.ticks, 0)
+  room.paused = false
+  keyboard.update(['KeyD'], false)
+  for (let now = 200; now <= 900; now += 100) advanceLocal(room, keyboard, now)
+  assert.equal(room.game.dead, 1)
+  assert.equal(advanceLocal(room, keyboard, room.retryAt - 1), room)
+  const retry = advanceLocal(room, keyboard, room.retryAt)
+  assert.deepEqual(retry.game, startLocal(1, {}, 0).game)
+})
+test('local progress respects locked levels and advances the shared map', () => {
+  assert.equal(startLocal(2, {}, 0), null)
+  const room = startLocal(1, {}, 0)
+  for (const [role, exit] of levels[0].exits.entries()) Object.assign(room.game.players[role], exit)
+  advanceLocal(room, new SharedKeyboard(), 20)
+  assert.equal(room.mode, 'won')
+  assert.ok(unlocked(2, room.scores))
+  assert.ok(!unlocked(3, room.scores))
+})
