@@ -189,6 +189,28 @@ const scenarios = {
       await host.close()
     }
   },
+  'the clock and buttons stay above the scene in every desktop window': async () => {
+    const page = await open()
+    await click(page, 'local')
+    await visible(page, '#game')
+    for (const [width, height] of [
+      [700, 500],
+      [1024, 768],
+      [1280, 600],
+      [1366, 650],
+      [1440, 900],
+      [1920, 950],
+    ]) {
+      await page.setViewportSize({ width, height })
+      const low = await page.evaluate(() => {
+        const scene = document.querySelector('#game').getBoundingClientRect()
+        const parts = [...document.querySelectorAll('#hud .meter, #hud button')]
+        const free = Math.min(scene.left, innerHeight - scene.bottom, innerWidth - scene.right)
+        return [Math.max(...parts.map((part) => part.getBoundingClientRect().bottom)) - scene.top, -free]
+      })
+      assert.ok(Math.max(...low) <= 1, width + ' by ' + height + ': ' + low)
+    }
+  },
   'a jump over a slow line neither leaps ahead nor falls back': async () => {
     const [host] = await pair({ delay: 60, watch: true })
     await wait(2200)

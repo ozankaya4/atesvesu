@@ -913,3 +913,13 @@ body.map main {
 body:not(.map):not(.dim) #main:not([hidden]) ~ #update {
   display: block;
 }
+/* Without touch buttons beside it, the scene leaves the strip above it to the clock. */
+@media (orientation: landscape) and (pointer: fine) {
+  #playfield {
+    --bar: calc(2 * max(9px, 1.3vmin) + 2.5 * clamp(13px, 2.1vmin, 21px));
+    padding-top: var(--bar);
+  }
+  #game {
+    width: min(100vw, (100dvh - var(--bar)) * 1.7647);
+  }
+}
