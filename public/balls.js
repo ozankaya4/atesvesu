@@ -21,7 +21,7 @@ const rollingDrag = 0.004
 // A pressed plate forms a shallow dish that holds a slow ball.
 const plateDrag = 0.06
 const bevelPull = 0.018
-// Nobody can follow a ball into poison. A slow one floats to the nearer bank instead of staying there.
+// Nobody can follow a ball into poison. A slow one floats on the way it was going, from rest to the nearer bank.
 const currentSpeed = 0.5
 const currentPull = 0.01
 // It also frees a ball that stops on the very edge, where the bank slopes away.
@@ -421,7 +421,9 @@ function current(level, ball) {
       ball.left > left - currentReach &&
       ball.left < left + width + currentReach,
   )
-  if (pool) ball.horizontal += ball.left < pool.left + pool.width / 2 ? -currentPull : currentPull
+  if (!pool) return
+  const nearer = ball.left < pool.left + pool.width / 2 ? -1 : 1
+  ball.horizontal += (Math.sign(ball.horizontal) || nearer) * currentPull
 }
 
 export function moveBalls(level, state, scene, gravity, width, height) {

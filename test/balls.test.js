@@ -792,6 +792,19 @@ test('a ball that comes to rest in poison drifts to the nearer bank', () => {
     assert.equal(ball.left, 500)
   }
 })
+test('a slow ball crosses poison the way it was rolling', () => {
+  const level = scene({ pools: [{ left: 400, top: 640, width: 280, role: 2 }] })
+  for (const speed of [0.1, 0.3, 0.6, 0.9])
+    for (const [left, direction] of [
+      [405, 1],
+      [675, -1],
+    ]) {
+      const { state, ball } = start(scene({ balls: [{ left, top: 640 }] }), rolling(speed * direction))
+      run(level, state, 1200)
+      assert.ok(direction > 0 ? ball.left > 680 : ball.left < 400, speed + ' ended at ' + ball.left)
+      assert.equal(ball.horizontal, 0)
+    }
+})
 test('a ball never rests on the edge between poison and a bank that slopes away', () => {
   for (let left = 398; left <= 404; left += 0.25) {
     const level = scene({
