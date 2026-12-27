@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { advance, begin, predict, speed } from '../public/physics.js'
-import { workshops, levels } from '../public/levels.js'
+import { workshops } from '../public/levels.js'
+import { levels } from './first-levels.js'
 import { startLocal } from '../public/local.js'
 
 const [ice, balance, chain] = workshops

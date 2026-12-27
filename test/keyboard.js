@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { levels } from './first-levels.js'
 
-// Complete the first course on a single keyboard using browser key events.
+// Complete a simple first course on a single keyboard using browser key events.
 // Advance the browser clock in short steps to avoid relying on machine speed.
 export async function playTogether(browser, origin) {
   const page = await browser.newPage()
@@ -33,6 +34,10 @@ export async function playTogether(browser, origin) {
   try {
     const base = new Date('2026-12-26T10:00:00Z')
     await page.clock.install({ time: base })
+    await page.route('**/campaign.json', async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: [levels[0]] })
+    })
     await page.goto(origin)
     await click('options')
     assert.deepEqual(await bindings(), ['←↑→', 'AWD'])

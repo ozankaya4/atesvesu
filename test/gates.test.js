@@ -1,7 +1,7 @@
 // Gates of their own length, also hanging beside a wall, and the fifth signal colour.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levels } from '../public/levels.js'
+import { levels } from './first-levels.js'
 import { begin, advance, gateLength as gameLength } from '../public/physics.js'
 import { normalize, validate, gateLength, channels } from '../admin/model.js'
 import { bounds, handles, resize } from '../admin/geometry.js'

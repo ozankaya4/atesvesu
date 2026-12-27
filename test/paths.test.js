@@ -2,7 +2,8 @@
 // Targets are in tile coordinates and apply to ordinary game frames.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levels, rowY } from '../public/levels.js'
+import { rowY } from '../public/levels.js'
+import { levels } from './first-levels.js'
 import { begin, advance, actorHeight, actorRadius, finishDuration, plateRise } from '../public/physics.js'
 
 for (const level of levels)

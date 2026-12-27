@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levels } from '../public/levels.js'
+import { levels } from './first-levels.js'
 import {
   advance,
   begin,

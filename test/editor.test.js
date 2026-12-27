@@ -12,6 +12,7 @@ import { ballRadius, collections, normalize, validate, platformDepth } from '../
 import { magnet, hits, handles, resize } from '../admin/geometry.js'
 import { ballRadius as gameRadius, platformDepth as gameDepth } from '../public/machines.js'
 import { levels } from '../public/levels.js'
+import { levels as simple } from './first-levels.js'
 
 test('all original levels round trip and are valid for editing', () => {
   for (const level of levels) {
@@ -274,8 +275,8 @@ test('sliding platforms are checked at both ends and dragged by their front edge
   const slide = { left: 600, top: 300, width: 130, travel: 200, channel: 2, sideways: true }
   const check = (platform) => {
     const level = normalize(
-      { ...levels[0], pads: [...levels[0].pads, pad], platforms: [platform] },
-      levels[0],
+      { ...simple[0], pads: [...simple[0].pads, pad], platforms: [platform] },
+      simple[0],
     )
     return [level.platforms[0], validate(level).map((issue) => issue.message)]
   }
@@ -309,11 +310,11 @@ test('linked platforms and ramps are cleaned and checked', () => {
   assert.equal(ballRadius, gameRadius)
   const level = normalize(
     {
-      ...levels[0],
+      ...simple[0],
       ramps: [{ left: 10, top: 100, width: 40, end: 170, extra: 1 }],
       platforms: [{ left: 600, top: 300, width: 130, travel: 78, channel: 2 }],
     },
-    levels[0],
+    simple[0],
   )
   assert.deepEqual(level.ramps, [{ left: 10, top: 100, width: 40, end: 170, ceiling: false }])
   const found = () => validate(level).map((issue) => issue.message)
@@ -325,6 +326,6 @@ test('linked platforms and ramps are cleaned and checked', () => {
   level.platforms[0].travel = 380
   assert.ok(found().some((message) => message.startsWith('Platformun hareketi')))
   assert.throws(() =>
-    normalize({ ...level, platforms: [{ ...level.platforms[0], channel: 0.5 }] }, levels[0]),
+    normalize({ ...level, platforms: [{ ...level.platforms[0], channel: 0.5 }] }, simple[0]),
   )
 })
