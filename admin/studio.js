@@ -464,6 +464,9 @@ function inspect() {
       if (k === 'fans')
         panel +=
           '<p>Hava yükseldikçe yavaşlar. Karakter bu yükseklikte süzülür, kutu biraz daha aşağıda kalır. Üstteki zemin havayı keser.</p>'
+      if (k === 'balls')
+        panel +=
+          '<p>Yamaçtan kendiliğinden yuvarlanır, düz yerde itince uzun süre gider. Çukurdaki düğmenin üstünde kalıp onu basılı tutar.</p>'
       if (k === 'ramps')
         panel += o.ceiling
           ? '<p>Eğimin üstü doludur. Zeminin alt kenarına yerleştir.</p>'
@@ -631,7 +634,7 @@ function buildPalette() {
     ['Yapılar', 0, 19, 20, 1, 2],
     ['Havuzlar', 3, 4, 5],
     ['Bağlantılar', 6, 7, 8, 21],
-    ['Hareketli', 9, 10, 11, 22, 23],
+    ['Hareketli', 24, 9, 10, 11, 22, 23],
     ['Taşlar', 12, 13, 14],
     ['Başlangıç ve çıkış', 15, 16, 17, 18],
   ]

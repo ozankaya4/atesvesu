@@ -22,8 +22,9 @@
 - **Platform** aynı renkteki kol veya düğme çalışınca hareket değeri kadar gider, bırakılınca döner. Altındaki veya tavana sıkışacak biri varsa bekler.
 - **Salıncak** zincirin ucunda sallanan bir tahtadır. Ağırlığın durduğun yöne eğer, koşmaya başlaman geriye iter. Zıplarken salıncağın hızı da sana geçer.
 - **Fan** üstündekini rüzgârla kaldırır. Süzülme yüksekliğinde itme ağırlığa eşitlenir. Araya giren zemin veya kutu rüzgârı keser, kutular daha alçakta süzülür.
+- **Top** ağır bir taş küredir. Rampadan kendiliğinden yuvarlanır, düz zeminde yandan itince giderek hızlanır ve bırakınca uzun süre yuvarlanır. Çukurdaki düğmenin üstünde durup onu basılı tutar. Tam tepesinde durabilir ve oradan zıplayabilirsin, kenarına basarsan kayarsın.
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir.
-- **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir.
+- **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu, top ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir.
 
 ## Bölüm editörü
 

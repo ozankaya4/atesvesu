@@ -1,4 +1,4 @@
-import { collections, platformDepth } from './model.js'
+import { ballRadius, collections, platformDepth } from './model.js'
 export const palette = [
   ['floors', 'Zemin', { width: 180, depth: 30 }],
   ['slopes', 'Yamaç', { width: 140, end: 90 }],
@@ -20,6 +20,7 @@ export const palette = [
   ['platforms', 'Platform', { width: 130, travel: 78, channel: 0 }],
   ['swings', 'Salıncak', { width: 115, drop: 110, start: 0 }],
   ['fans', 'Fan', { width: 104, reach: 240 }],
+  ['balls', 'Top', {}],
 ]
 export const sloped = (k) => k === 'slopes' || k === 'ramps'
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
@@ -50,6 +51,8 @@ export function bounds({ k, o }) {
       return [x, y, w, platformDepth]
     case 'crates':
       return [x - 23, y - 46, 46, 46]
+    case 'balls':
+      return [x - ballRadius, y - 2 * ballRadius, 2 * ballRadius, 2 * ballRadius]
     case 'pads':
       return o.lever ? [x - 37, y - 47, 74, 50] : [x - 38, y - 19, 76, 21]
     case 'gates':
