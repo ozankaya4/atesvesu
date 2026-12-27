@@ -758,7 +758,8 @@ function grab(e, detail) {
   e.currentTarget.setPointerCapture(e.pointerId)
 }
 stage.addEventListener('pointerdown', (e) => {
-  if (game || gesture || e.button === 2) return
+  // macOS emits contextmenu between the primary pointerdown and pointerup.
+  if (game || gesture || e.button === 2 || (e.button === 0 && e.ctrlKey)) return
   const p = local(e)
   if (mode === 'pan' || space || e.button === 1) return grab(e, { pan: { ...offset } })
   if (!inside(p)) return pick(null)
@@ -1519,6 +1520,11 @@ document.addEventListener('keydown', (e) => {
     return
   }
   const cmd = e.metaKey || e.ctrlKey
+  if (!cmd && !e.altKey && ['-', '−', '+', '='].includes(e.key)) {
+    e.preventDefault()
+    act(e.key === '-' || e.key === '−' ? 'less' : 'more')
+    return
+  }
   if (cmd && ['KeyC', 'KeyV', 'KeyX'].includes(code)) {
     e.preventDefault()
     if (code !== 'KeyV' && !copy()) return
@@ -1546,8 +1552,6 @@ document.addEventListener('keydown', (e) => {
           Delete: 'remove',
           Backspace: 'remove',
           Digit0: 'fit',
-          Minus: 'less',
-          Equal: 'more',
           Tab: 'focus',
         }
   )[code]

@@ -454,13 +454,11 @@ check(16, 'Kopyalama hedef adı ve süreyi, kaynağın ipucunu taşır', async (
 })
 check(22, 'Bozuk nesne anlaşılır Türkçe hata verir', async () => {
   await action('file')
-  await page
-    .locator('#import')
-    .setInputFiles({
-      name: 'bozuk.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({ ...draft, gems: [null] })),
-    })
+  await page.locator('#import').setInputFiles({
+    name: 'bozuk.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...draft, gems: [null] })),
+  })
   await page.locator('#toast').waitFor()
   assert.match(await page.locator('#toast').innerText(), /nesne|taş|dosya/i)
   assert.equal(saves.length, 0)
@@ -569,6 +567,43 @@ check(11, 'Yeniden deneme sürerken yapılan değişiklik de kaydedilir', async 
   await saved()
   assert.equal(draft.name, 'Güncel')
   assert.equal(calls, 3)
+})
+check(28, 'Mac Ctrl+tık sürükleme yapmadan deneme menüsünü açar', async () => {
+  const overlay = page.locator('#overlay')
+  async function ctrlClick() {
+    if (await page.evaluate(() => navigator.platform.startsWith('Mac'))) {
+      await overlay.click({ modifiers: ['Control'], position: { x: 170, y: 99 } })
+    } else {
+      const [clientX, clientY] = await point(260, 165)
+      const options = { ctrlKey: true, button: 0, clientX, clientY }
+      await overlay.dispatchEvent('pointerdown', options)
+      await overlay.dispatchEvent('contextmenu', options)
+    }
+    await control('here0').waitFor()
+  }
+  await ctrlClick()
+  await action('close')
+  await tile(2).click()
+  await ctrlClick()
+  assert.equal(await page.locator('.tile.active').count(), 1)
+  await action('close')
+  await scene(260, 165, { button: 'right' })
+  await control('here1').waitFor()
+  assert.equal(saves.length, 0)
+})
+check(31, 'Eksi ve artı fiziksel konumdan bağımsız çalışır', async () => {
+  for (const [key, code, expected] of [
+    ['-', 'Equal', '80%'],
+    ['-', 'Minus', '80%'],
+    ['*', 'Minus', '100%'],
+    ['+', 'Digit4', '125%'],
+    ['=', 'Equal', '125%'],
+    ['-', 'NumpadSubtract', '80%'],
+  ]) {
+    await action('fit')
+    await page.locator('body').dispatchEvent('keydown', { key, code })
+    assert.equal(await page.locator('#scale').innerText(), expected)
+  }
 })
 try {
   for (const level of levels) assert.deepEqual(validate(normalize(level, level)), [])
