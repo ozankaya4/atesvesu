@@ -1,5 +1,5 @@
 import { dragon } from './dragon.js'
-import { platformDepth } from './machines.js'
+import { platformDepth, basketTop, swingBar } from './machines.js'
 import {
   liftTop,
   speed,
@@ -252,6 +252,32 @@ function iceBrackets({ left, top, end, width }) {
     box(edge - 8, foot - 10, 16, 13, fade(foot - 10, 13, '#efcd7e', '#bd8842', '#816137'), 3, '#172829', 2)
   }
 }
+// Under a low ceiling the gate slides up into a slot in the stone.
+function gateRoom(level, gate) {
+  const rooms = level.floors
+    .filter(
+      (floor) => gate.left > floor.left && gate.left < floor.left + floor.width && floor.top < gate.top - 40,
+    )
+    .map((floor) => gate.top - floor.top - floor.depth)
+    .filter((room) => room > 40)
+  return Math.min(gateLength, ...rooms)
+}
+function fanHousing({ left, top, width }) {
+  const middle = left + width / 2
+  box(
+    left,
+    top - 5,
+    width,
+    17,
+    fade(top - 5, 17, '#6d8583', '#3b5150', '#1d2c2c'),
+    [5, 5, 3, 3],
+    '#0c1a1a',
+    3,
+  )
+  box(left + 3, top - 5, width - 6, 3, '#d2e6da', 1)
+  box(left + 8, top, width - 16, 8, '#0b1a1c', 3, '#94794a', 1.5)
+  box(middle - 11, top - 7, 22, 22, fade(top - 7, 22, '#ffe0a0', '#b6813b', '#6b4522'), 11, '#1a1712', 3)
+}
 function base(level) {
   brush = backdrop.getContext('2d')
   brush.fillStyle = '#082b2a'
@@ -262,15 +288,28 @@ function base(level) {
   for (const shaft of level.platforms || []) platformRails(shaft)
   // Thick walls go first so the ledges that run into them keep their edges.
   for (const floor of [...level.floors].sort((first, second) => second.depth - first.depth))
-    brick(floor.left, floor.top, floor.width, floor.depth, (position) =>
-      level.floors.some(
-        (upper) =>
-          Math.abs(upper.top + upper.depth - floor.top) < 0.5 &&
-          position > upper.left &&
-          position < upper.left + upper.width,
-      ),
+    brick(
+      floor.left,
+      floor.top,
+      floor.width,
+      floor.depth,
+      (position) =>
+        level.floors.some(
+          (upper) =>
+            Math.abs(upper.top + upper.depth - floor.top) < 0.5 &&
+            position > upper.left &&
+            position < upper.left + upper.width,
+        ) ||
+        (level.ramps || []).some(
+          (ramp) =>
+            !ramp.ceiling &&
+            Math.abs(Math.max(ramp.top, ramp.end) - floor.top) < 0.5 &&
+            position > ramp.left &&
+            position < ramp.left + ramp.width,
+        ),
     )
   for (const ramp of level.ramps || []) rampStone(ramp)
+  for (const fan of level.fans || []) fanHousing(fan)
   for (const lift of level.lifts) {
     for (const offset of [15, lift.width - 15]) {
       const position = lift.left + offset
@@ -293,8 +332,9 @@ function base(level) {
     brush.restore()
   }
   for (const gate of level.gates) {
-    box(gate.left - 23, gate.top - 151, 46, 16, '#665f3b', 4, '#221e19')
-    box(gate.left - 20, gate.top - 149, 40, 4, metal[gate.channel], 2)
+    const upper = gate.top - gateRoom(level, gate) - 13
+    box(gate.left - 23, upper, 46, 16, '#665f3b', 4, '#221e19')
+    box(gate.left - 20, upper + 2, 40, 4, metal[gate.channel], 2)
   }
   brush = context
   cached = level
@@ -751,12 +791,28 @@ function machinery(level, state) {
     brush.restore()
     spindle(center, top + 8, 23, angle)
   })
+  level.swings?.forEach((hanger, index) => {
+    const { angle } = state.swings[index]
+    const { center, top, width, drop } = hanger
+    const bar = swingBar(hanger, angle)
+    const endX = center + drop * Math.sin(angle)
+    const endY = top + drop * Math.cos(angle)
+    chain(center, top, endX, endY - 4)
+    spindle(center, top, 13, -angle)
+    brush.save()
+    brush.translate(endX, endY)
+    brush.rotate(Math.atan(bar.grade))
+    deck(-width / 2, 0, width)
+    box(-9, -3, 18, 18, fade(-3, 18, '#ffe79c', '#ba712c', '#75411b'), 9, '#201e1a', 2.5)
+    box(-3, 3, 6, 6, '#3a2a1a', 3)
+    brush.restore()
+  })
   state.pulleys.forEach(({ travel, loads }, i) => {
-    const { centers, top, width, axle } = level.pulleys[i]
+    const { centers, width, axle } = level.pulleys[i]
     chain(centers[0] + 23, axle - 23, centers[1] - 23, axle - 23, -travel)
     centers.forEach((x, side) => {
       const sign = side ? -1 : 1
-      const y = top + sign * travel
+      const y = basketTop(level.pulleys[i], side, travel)
       const pivot = x + sign * 23
       chain(x, axle, x, y - 77, sign * travel)
       spindle(pivot, axle, 23, -travel / 23)
@@ -786,19 +842,20 @@ function mechanisms(level, state) {
     const offset = gateLength * state.gates[index]
     brush.save()
     brush.beginPath()
-    brush.rect(left - 20, top - gateLength, 40, gateLength)
+    const room = gateRoom(level, gate)
+    brush.rect(left - 20, top - room, 40, room)
     brush.clip()
     if (offset) {
-      light(left, top - gateLength, 38, metal[channel] + '8a')
+      light(left, top - room, 38, metal[channel] + '8a')
       box(left - 16, top - 2, 32, 3, metal[channel], 2)
     }
     for (let segment = 0; segment < 6; segment++) {
       const row = top - 23 - segment * 23 - offset
-      if (row + 23 < top - gateLength) break
+      if (row + 23 < top - room) break
       box(left - 15, row, 30, 22, fade(row, 22, '#98835e', '#4c5146', '#202923'), 3, '#0a1715')
       box(left - 10, row + 4, 20, 3, metal[channel], 1)
     }
-    if (offset > 0 && offset < gateLength) {
+    if (offset > 0 && offset < room) {
       light(left, top - offset, 30, metal[channel] + '90')
       box(left - 15, top - offset - 3, 30, 3, '#fff5b5')
     }
@@ -863,6 +920,56 @@ function platform({ left, top, width, channel }, offset, active) {
   box(left + 12, upper + 10, width - 24, 4, active ? '#fffbe0' : color, 2, color, 1.5)
   for (const edge of [left + 2, left + width - 8])
     box(edge, upper + 5, 6, platformDepth - 8, '#8d7a50', 1, '#211d15', 1)
+}
+
+// The blades flicker in the grille while streaks climb the jet and slow down with it.
+function breeze(level, { left, top, width, reach }, time) {
+  const middle = left + width / 2
+  for (let blade = 0; blade < 5; blade++) {
+    const turn = Math.sin(time * 21 + (blade * Math.PI) / 2.5)
+    box(middle + turn * (width / 2 - 14) - 5, top + 2, 10, 4, turn > 0 ? '#8fb3ad' : '#55736f', 2)
+  }
+  const blocked = level.floors
+    .filter(
+      (floor) => floor.left < middle && floor.left + floor.width > middle && floor.top + floor.depth < top,
+    )
+    .map((floor) => top - floor.top - floor.depth)
+  const height = Math.min(reach * 1.12, ...blocked)
+  brush.save()
+  // Thin slices that fade towards both edges, so the jet has no visible border.
+  const slices = 14
+  for (let slice = 0; slice < slices; slice++) {
+    const strength = Math.sin((Math.PI * (slice + 0.5)) / slices)
+    const haze = brush.createLinearGradient(0, top, 0, top - height)
+    haze.addColorStop(0, 'rgba(201,255,240,' + 0.2 * strength + ')')
+    haze.addColorStop(0.7, 'rgba(201,255,240,' + 0.07 * strength + ')')
+    haze.addColorStop(1, 'transparent')
+    brush.fillStyle = haze
+    brush.fillRect(left + (slice * width) / slices, top - height, width / slices, height)
+  }
+  brush.lineCap = 'round'
+  const count = Math.round(width / 9)
+  for (let streak = 0; streak < count; streak++) {
+    const phase = (time * (0.42 + ((streak * 7) % 5) * 0.05) + streak * 0.383) % 1
+    const climb = 1 - (1 - phase) ** 1.6
+    const lower = top - 8 - climb * (height - 12)
+    const long = 10 + 22 * (1 - phase)
+    const column = left + 10 + ((streak * 37) % (width - 20))
+    const sway = 3 * Math.sin(time * 5 + streak * 2 + phase * 7)
+    brush.globalAlpha = 0.5 * Math.sin(Math.PI * Math.min(1, phase * 1.05))
+    brush.strokeStyle = streak % 3 ? '#d8fff4' : '#ffffff'
+    brush.lineWidth = 1.4 + (streak % 3) * 0.5
+    brush.beginPath()
+    brush.moveTo(column, lower)
+    brush.quadraticCurveTo(
+      column + sway,
+      lower - long / 2,
+      column + sway * 0.3,
+      Math.max(top - height, lower - long),
+    )
+    brush.stroke()
+  }
+  brush.restore()
 }
 
 // Time keeps running for the short retry window after simulation has stopped.
@@ -948,6 +1055,7 @@ export function render(level, state, me, time, effects) {
   }
   level.pools.forEach((spot) => pool(spot, time))
   level.exits.forEach((spot, role) => door(spot, role, state.players[role].door, time))
+  for (const fan of level.fans || []) breeze(level, fan, time)
   mechanisms(level, state)
   for (const [index, pad] of level.pads.entries()) {
     if (pad.lever)
