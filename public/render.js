@@ -582,7 +582,14 @@ function lever({ left, top, channel }, angle, ticks, active) {
   box(-3, -5, 6, 6, active ? '#fff' : '#271d11', 3)
   brush.restore()
 }
-function buttonPad({ left, top, channel }, stroke, load) {
+// A button in a narrow pit ends at the walls beside it.
+function padRoom(level, { left, top }) {
+  const walls = level.floors.filter((floor) => floor.top < top - 5 && floor.top + floor.depth > top - 5)
+  const before = walls.map((floor) => left - floor.left - floor.width).filter((room) => room >= 0)
+  const after = walls.map((floor) => floor.left - left).filter((room) => room >= 0)
+  return [Math.min(plateEdge + 2, ...before), Math.min(plateEdge + 2, ...after)]
+}
+function buttonPad({ left, top, channel }, stroke, load, [before, after]) {
   const color = metal[channel]
   const height = plateRise(0, stroke)
   const y = top - height
@@ -597,6 +604,9 @@ function buttonPad({ left, top, channel }, stroke, load) {
   const rim = plateEdge
   poly(
     [
+  brush.beginPath()
+  brush.rect(-before, y - 4, before + after, height + 12)
+  brush.clip()
       [-rim, top],
       [-face, y],
       [face, y],
@@ -866,7 +876,8 @@ function mechanisms(level, state) {
     const color = metal[channel]
     if (state.active & (1 << channel)) light(left, top - 10, 45, color + '70')
     if (pad.lever) continue
-    buttonPad(pad, state.switches[index], state.loads[index] / (plateDwell + plateTravel))
+    const load = state.loads[index] / (plateDwell + plateTravel)
+    buttonPad(pad, state.switches[index], load, padRoom(level, pad))
   }
   for (const { left, top: base, rise, angle } of state.crates) {
     const top = base - rise
