@@ -22,8 +22,9 @@
 - **Platform** aynı renkteki kol veya düğme çalışınca hareket değeri kadar gider, bırakılınca döner. Altındaki veya tavana sıkışacak biri varsa bekler. **Hareket yönü** ayarı “Sağa ve sola” olan platform yana kayar, taşın içinden geçer, üstündekini taşır ve önünde duran biri varsa bekler. Duvara gelen yolcu duvarın önünde kalır.
 - **Salıncak** zincirin ucunda sallanan bir tahtadır. Ağırlığın durduğun yöne eğer, koşmaya başlaman geriye iter. Zıplarken salıncağın hızı da sana geçer.
 - **Fan** üstündekini rüzgârla kaldırır. Süzülme yüksekliğinde itme ağırlığa eşitlenir. Araya giren zemin veya kutu rüzgârı keser, kutular daha alçakta süzülür.
+- **Top** ağır bir taş küredir. Rampadan kendiliğinden yuvarlanır, düz zeminde yandan itince giderek hızlanır ve bırakınca uzun süre yuvarlanır. Çukurdaki düğmenin üstünde durup onu basılı tutar. Tam tepesinde durabilir ve oradan zıplayabilirsin, kenarına basarsan kayarsın.
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir.
-- **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir.
+- **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu, top ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir.
 
 ## Bölüm editörü
 
@@ -31,7 +32,7 @@ Ana menüde sol üstteki **Bölüm Editörü** düğmesiyle giriş yapabilirsin.
 
 1. Sol üstten bir bölüm seç. **Dosya** menüsünden yeni sahne oluşturabilir, başka bir bölümün taslağını kopyalayabilir veya JSON dosyası yükleyebilirsin.
 2. Nesneyi soldan sahneye sürükle. Sağ panelden konumunu ve ölçülerini düzenle. Oklar 1 piksel, Shift ile oklar 10 piksel taşır. Alt tuşu hizalamayı geçici olarak kapatır. Shift ile birden fazla nesneyi seçebilirsin.
-3. Düğme veya kolla açacağı geçide aynı bağlantı rengini ver. Bağlantı simgesi eşleşmeleri gösterir. Platformu da aynı renkle bağla, gideceği yeri kesik çizgili gölgesinden sürükle. Yana kayan platformun hedefini ön alt köşesinden çek. Yamaç ve rampa uçlarını, zemin kenarlarını ve terazinin kefelerini tutup taşıyabilirsin.
+3. Düğme veya kolla açacağı geçide aynı bağlantı rengini ver. Bağlantı simgesi eşleşmeleri gösterir. Alçak bir kapı aralığı için geçidin üst ucunu aşağı çek. Kısalan geçit bir duvara yaslanıp havada da asılı durabilir. Platformu da aynı renkle bağla, gideceği yeri kesik çizgili gölgesinden sürükle. Yana kayan platformun hedefini ön alt köşesinden çek. Yamaç ve rampa uçlarını, zemin kenarlarını ve terazinin kefelerini tutup taşıyabilirsin.
 4. **Dene** veya P ile iki karakteri aynı klavyede kontrol et. Sağ tıkla veya Mac’te Ctrl+tıkla istediğin noktadan başlat. Eksi ve artı tuşlarıyla uzaklaş ve yakınlaş. R yeniden başlatır. Esc ile taslağa dön. Yerleşim kontrolü bölümün bitirilebildiğini garanti etmez.
 5. Taslak otomatik kaydedilir. Geçmişten kayıt noktası ekleyebilir veya önceki sürümleri taslağa alabilirsin. **Yayımla** onayı yeni oyunlara uygulanır. Eski sekmelerde güncellemeyi görmek için sayfayı yenile. **Dosya → Yayını geri al** ilk tasarımı geri yükler.
 

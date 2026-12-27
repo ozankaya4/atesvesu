@@ -1,9 +1,9 @@
 import { dragon } from './dragon.js'
-import { platformDepth, basketTop, deckAt, swingBar } from './machines.js'
+import { platformDepth, ballRadius, basketTop, deckAt, swingBar } from './machines.js'
 import {
   liftTop,
   speed,
-  gateLength,
+  gateSpan,
   leverStrike,
   leverDuration,
   actorHeight,
@@ -23,7 +23,7 @@ const image = (path) => {
 const hall = image('hall.webp')
 const tone = ['#ff6030', '#20daff', '#91f147']
 const glow = ['#ffd14b', '#adffff', '#efff56']
-const metal = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493']
+const metal = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493', '#6f9dff']
 const context = document.querySelector('#game').getContext('2d')
 let brush = context
 const backdrop = document.createElement('canvas')
@@ -369,7 +369,20 @@ function gateRoom(level, gate) {
     )
     .map((floor) => gate.top - floor.top - floor.depth)
     .filter((room) => room > 40)
-  return Math.min(gateLength, ...rooms)
+  return Math.min(gateSpan(gate), ...rooms)
+}
+// A gate without stone above it keeps its frame inside its own opening.
+function gateFrame(level, gate) {
+  const upper = gate.top - gateRoom(level, gate)
+  const held = level.floors.some(
+    ({ left, top, width, depth }) =>
+      gate.left > left && gate.left < left + width && upper - 8 > top && upper - 8 < top + depth,
+  )
+  return held || !gate.length ? { upper: upper - 13, half: 23 } : { upper, half: 16, loose: true }
+}
+function gateLintel(gate, { upper, half }) {
+  box(gate.left - half, upper, 2 * half, 16, '#665f3b', 4, '#221e19')
+  box(gate.left - half + 3, upper + 2, 2 * half - 6, 4, metal[gate.channel], 2)
 }
 function fanHousing({ left, top, width }) {
   const middle = left + width / 2
@@ -439,9 +452,8 @@ function base(level) {
     brush.restore()
   }
   for (const gate of level.gates) {
-    const upper = gate.top - gateRoom(level, gate) - 13
-    box(gate.left - 23, upper, 46, 16, '#665f3b', 4, '#221e19')
-    box(gate.left - 20, upper + 2, 40, 4, metal[gate.channel], 2)
+    const frame = gateFrame(level, gate)
+    if (!frame.loose) gateLintel(gate, frame)
   }
   brush = context
   cached = level
@@ -689,12 +701,22 @@ function lever({ left, top, channel }, angle, ticks, active) {
   box(-3, -5, 6, 6, active ? '#fff' : '#271d11', 3)
   brush.restore()
 }
-function buttonPad({ left, top, channel }, stroke, load) {
+// A button in a narrow pit ends at the walls beside it.
+function padRoom(level, { left, top }) {
+  const walls = level.floors.filter((floor) => floor.top < top - 5 && floor.top + floor.depth > top - 5)
+  const before = walls.map((floor) => left - floor.left - floor.width).filter((room) => room >= 0)
+  const after = walls.map((floor) => floor.left - left).filter((room) => room >= 0)
+  return [Math.min(plateEdge + 2, ...before), Math.min(plateEdge + 2, ...after)]
+}
+function buttonPad({ left, top, channel }, stroke, load, [before, after]) {
   const color = metal[channel]
   const height = plateRise(0, stroke)
   const y = top - height
   brush.save()
   brush.translate(left, 0)
+  brush.beginPath()
+  brush.rect(-before, y - 4, before + after, height + 12)
+  brush.clip()
   box(-plateEdge, top - 3, plateEdge * 2, 6, '#775a2e', 2, '#121b15')
   for (const sign of [-1, 1]) {
     box(sign * 12 - 3, y, 6, height, '#a8894d', 2, '#231e16')
@@ -946,17 +968,25 @@ function mechanisms(level, state) {
   machinery(level, state)
   for (const [index, gate] of level.gates.entries()) {
     const { left, top, channel } = gate
-    const offset = gateLength * state.gates[index]
+    const span = gateSpan(gate)
+    const offset = span * state.gates[index]
     brush.save()
     brush.beginPath()
     const room = gateRoom(level, gate)
     brush.rect(left - 20, top - room, 40, room)
     brush.clip()
+    const frame = gateFrame(level, gate)
+    // Nothing holds this frame up once the gate is open, so it goes together with it.
+    if (frame.loose && offset < span) {
+      brush.globalAlpha = 1 - state.gates[index]
+      gateLintel(gate, frame)
+      brush.globalAlpha = 1
+    }
     if (offset) {
-      light(left, top - room, 38, metal[channel] + '8a')
+      if (!frame.loose) light(left, top - room, 38, metal[channel] + '8a')
       box(left - 16, top - 2, 32, 3, metal[channel], 2)
     }
-    for (let segment = 0; segment < 6; segment++) {
+    for (let segment = 0; segment < span / 23; segment++) {
       const row = top - 23 - segment * 23 - offset
       if (row + 23 < top - room) break
       box(left - 15, row, 30, 22, fade(row, 22, '#98835e', '#4c5146', '#202923'), 3, '#0a1715')
@@ -973,7 +1003,8 @@ function mechanisms(level, state) {
     const color = metal[channel]
     if (state.active & (1 << channel)) light(left, top - 10, 45, color + '70')
     if (pad.lever) continue
-    buttonPad(pad, state.switches[index], state.loads[index] / (plateDwell + plateTravel))
+    const load = state.loads[index] / (plateDwell + plateTravel)
+    buttonPad(pad, state.switches[index], load, padRoom(level, pad))
   }
   for (const { left, top: base, rise, angle } of state.crates) {
     const top = base - rise
@@ -1006,6 +1037,90 @@ function mechanisms(level, state) {
     for (let offset = 14; offset < lift.width - 5; offset += 21)
       box(lift.left + offset, top + 9, 6, 6, '#eca426', 2)
   }
+}
+
+// A round temple stone with a chiselled sun. The carving turns, the light on it stays above.
+function stoneBall({ left, top, angle, grade = 0, grounded }) {
+  const tilt = Math.atan(grade)
+  brush.save()
+  brush.translate(left, top - ballRadius)
+  if (grounded) {
+    brush.save()
+    brush.rotate(tilt)
+    brush.beginPath()
+    brush.ellipse(0, ballRadius + 0.5, 14, 3, 0, 0, Math.PI * 2)
+    brush.fillStyle = '#04110f80'
+    brush.fill()
+    brush.restore()
+  }
+  const disc = (radius, fill, stroke, weight) => {
+    brush.beginPath()
+    brush.arc(0, 0, radius, 0, Math.PI * 2)
+    if (fill) {
+      brush.fillStyle = fill
+      brush.fill()
+    }
+    if (stroke) {
+      brush.strokeStyle = stroke
+      brush.lineWidth = weight
+      brush.stroke()
+    }
+  }
+  brush.save()
+  brush.rotate(angle)
+  disc(ballRadius - 1, '#97946a')
+  disc(ballRadius - 3, null, '#c9bd84', 1)
+  disc(ballRadius - 4.2, '#757650', '#2f3d31', 1.4)
+  for (let ray = 0; ray < 8; ray++) {
+    brush.rotate(Math.PI / 4)
+    poly(
+      [
+        [-1.9, -5.2],
+        [0, ray % 2 ? -9 : -10.8],
+        [1.9, -5.2],
+      ],
+      '#dccb8b',
+    )
+  }
+  disc(3.7, '#dccb8b', '#3a4636', 1.3)
+  // Moss and a chipped edge tell one side of the stone from the other.
+  brush.beginPath()
+  brush.arc(0, 0, ballRadius - 2.6, -0.35, 0.75)
+  brush.strokeStyle = '#7fa83a'
+  brush.lineWidth = 3.4
+  brush.stroke()
+  poly(
+    [
+      [-15, 3],
+      [-10.6, 5.2],
+      [-12.8, 8.6],
+    ],
+    '#3d4a3a',
+  )
+  brush.restore()
+  const shade = brush.createRadialGradient(-5, -7, 2, 0, 0, ballRadius)
+  shade.addColorStop(0, '#fff6cf66')
+  shade.addColorStop(0.45, '#fff6cf00')
+  shade.addColorStop(0.62, '#0c211c00')
+  shade.addColorStop(1, '#0c211c9c')
+  disc(ballRadius - 1, shade, '#0f211c', 2)
+  brush.restore()
+}
+// A few grains leap aside where a ball comes down hard.
+function dustPuff({ left, top, born, force }, time) {
+  const age = (time - born) / 0.5
+  if (age < 0 || age >= 1) return
+  brush.save()
+  brush.globalAlpha = 0.75 * (1 - age) ** 1.5
+  for (let grain = 0; grain < 10; grain++) {
+    const side = grain % 2 ? 1 : -1
+    const reach = (10 + ((grain * 7) % 13)) * (0.5 + force)
+    const spread = side * (9 + reach * (1 - (1 - age) ** 2))
+    const lift = (5 + ((grain * 5) % 9)) * force * Math.sin(Math.PI * Math.min(1, age * 1.15))
+    const size = (2 + (grain % 3)) * (1 - age * 0.5)
+    box(left + spread - size, top - lift - size * 1.6, size * 2, size * 1.6, '#cfc295', size)
+  }
+  brush.restore()
 }
 
 function platform(shaft, offset, active) {
@@ -1228,11 +1343,14 @@ export function render(level, state, me, time, effects) {
     dragon(brush, actor, role, time, false, contact)
     brush.restore()
   }
+  // In front of the characters, or a pushing snout would cover the ball.
+  for (const ball of state.balls || []) stoneBall(ball)
   if (state.dead >= 0) defeat(state.players[state.dead], state.dead, time - effects.deathAt, time)
   for (const actor of state.players) {
     if (actor.pool >= 0 && actor.depth > 0) surface(level.pools[actor.pool], actor, time)
   }
   for (const spray of effects.splashes) splash(spray, time)
+  for (const puff of effects.dust || []) dustPuff(puff, time)
 }
 
 export function dust() {

@@ -7,11 +7,14 @@ import {
   along,
   ride,
   ceilings,
+  crown,
+  ballRadius,
   rampUnderside,
   platformDepth,
   actorHeight,
   actorRadius,
 } from './machines.js'
+import { clearance, hasRoom, moveBalls, placeBalls, playerClearance, standsOn } from './balls.js'
 import { width, height } from './levels.js'
 
 export const leftKey = 1,
@@ -24,6 +27,8 @@ export { actorHeight, actorRadius }
 export const closeAfter = 37
 export const finishDuration = closeAfter + 17
 export const gateLength = 138
+// A gate in a low doorway has its own length.
+export const gateSpan = (gate) => gate.length ?? gateLength
 export const leverDuration = 36
 export const leverStrike = 28
 export const leverCatch = 21
@@ -32,10 +37,14 @@ export const plateFace = 16
 export const plateHeight = 16
 export const plateDwell = 6
 export const plateTravel = 12
+// A heavy ball already pushes the plate down from the bevel.
+const ballPress = 27
 const plateBottom = plateDwell + plateTravel
 const directionOf = (keys) => Number(!!(keys & rightKey)) - Number(!!(keys & leftKey))
 export const poolDepth = 14
 const gravity = 0.07
+// The part of a player's extra speed that a pushed ball takes over in one tick.
+const ballShare = 0.5
 const edgeSlide = 24
 const approach = (value, goal, amount) => value + clamp(goal - value, -amount, amount)
 export const elapsed = (state) => state.finishedAt || state.ticks
@@ -95,6 +104,7 @@ export function begin(level) {
       angle: 0,
       spin: 0,
     })),
+    balls: placeBalls(level),
   }
 }
 
@@ -161,7 +171,10 @@ export function plateRise(distance, depression) {
   const amount = clamp((plateEdge - Math.abs(distance)) / (plateEdge - plateFace), 0, 1)
   return (plateHeight - 12 * depression) * amount
 }
-const onPlate = (body, pad) => body.top <= pad.top + 0.01 && body.top >= pad.top - plateHeight - 0.01
+// A second ball on top squeezes the lower one a hair off the plate.
+const ballSlack = 0.5
+const onPlate = (body, pad, slack = 0.01) =>
+  body.top <= pad.top + 0.01 && body.top >= pad.top - plateHeight - slack
 function switches(level, state) {
   let pressed = 0
   for (const [index, pad] of level.pads.entries()) {
@@ -172,7 +185,12 @@ function switches(level, state) {
     const loaded =
       state.players.some(
         (body) => body.grounded && onPlate(body, pad) && Math.abs(body.left - pad.left) <= plateFace,
-      ) || state.crates.some((crate) => crate.grounded && near(crate, pad, 18))
+      ) ||
+      state.crates.some((crate) => crate.grounded && near(crate, pad, 18)) ||
+      state.balls.some(
+        (ball) =>
+          ball.grounded && onPlate(ball, pad, ballSlack) && Math.abs(ball.left - pad.left) <= ballPress,
+      )
     // A short dwell at the top, then a sprung stroke. Only the last part
     // of the stroke closes the contact. Brushing the bevel never does.
     const load = (state.loads[index] = clamp(state.loads[index] + (loaded ? 1 : -2), 0, plateBottom))
@@ -185,12 +203,18 @@ function switches(level, state) {
     const open = state.active & (1 << gate.channel)
     const occupied =
       state.gates[index] > 0 &&
-      [...state.players, ...state.crates].some(
+      ([...state.players, ...state.crates].some(
         (body) =>
           Math.abs(body.left - gate.left) < (body.rise === undefined ? 28 : 39) &&
           body.top <= gate.top + 1 &&
-          body.top > gate.top - gateLength,
-      )
+          body.top > gate.top - gateSpan(gate),
+      ) ||
+        state.balls.some(
+          (ball) =>
+            Math.abs(ball.left - gate.left) < ballRadius + 16 &&
+            ball.top <= gate.top + 1 &&
+            ball.top > gate.top - gateSpan(gate),
+        ))
     state.gates[index] = approach(state.gates[index], open || occupied ? 1 : 0, 1 / 26)
   }
 }
@@ -378,11 +402,24 @@ function moveCrates(level, state, tracks) {
       else block(-Infinity, ramp.left + ramp.width, end, top)
     }
     level.gates.forEach((gate, i) =>
-      block(gate.left - 16, gate.left + 16, gate.top - gateLength, gate.top - state.gates[i] * gateLength),
+      block(
+        gate.left - 16,
+        gate.left + 16,
+        gate.top - gateSpan(gate),
+        gate.top - state.gates[i] * gateSpan(gate),
+      ),
     )
     for (const other of state.crates)
       if (other !== box)
         block(other.left - 23, other.left + 23, other.top - other.rise - 46, other.top - other.rise)
+    for (const ball of state.balls) {
+      const side = Math.sign(ball.left - x)
+      const reach = clearance(ball, feet - 46, feet, 23)
+      if (!reach || (ball.left - target) * side >= reach) continue
+      ball.horizontal += side * Math.max(0, (box.horizontal - ball.horizontal) * side) * 0.5
+      const limit = ball.left - side * reach
+      target = side > 0 ? Math.min(target, Math.max(x, limit)) : Math.max(target, Math.min(x, limit))
+    }
     for (const actor of state.players)
       // Someone walking ahead of the crate gives way, unless a wall already holds them.
       if (directionOf(actor.keys) !== Math.sign(target - x) || Math.abs(actor.horizontal) < 0.01)
@@ -434,6 +471,11 @@ function moveCrates(level, state, tracks) {
       if (other !== box && Math.abs(target - other.left) < 45.99)
         land(other.top - other.rise - 46, other.oldY - 46)
     for (const actor of state.players) if (Math.abs(actor.left - target) < 34) land(actor.top - actorHeight)
+    for (const ball of state.balls)
+      if (Math.abs(target - ball.left) < 23 + ballRadius) {
+        const top = crown(ball.top, target - ball.left, 23)
+        if (top > feet - 3) land(top, Math.max(top, feet))
+      }
     for (const [index, pad] of level.pads.entries()) {
       if (pad.lever || Math.abs(target - pad.left) > plateEdge) continue
       const amount = plateRise(target - pad.left, state.switches[index])
@@ -481,18 +523,48 @@ function moveCrates(level, state, tracks) {
   }
 }
 
-// Level decks that move up during this tick.
-function rising(level, state, tracks) {
-  const lifts = level.lifts.map(({ left, width, top }) => ({
+const liftDecks = (level, ticks) =>
+  level.lifts.map(({ left, width, top }) => ({
     left,
     width,
-    top: liftTop(top, state.ticks),
-    previous: liftTop(top, state.ticks - 1),
+    top: liftTop(top, ticks),
+    previous: liftTop(top, ticks - 1),
+    grade: 0,
+    oldGrade: 0,
   }))
+// The moving parts of a level as the balls meet them during this tick.
+const surroundings = (level, state, tracks, before) => ({
+  tracks: [...tracks, ...liftDecks(level, state.ticks)],
+  gates: level.gates.map((gate, index) => ({
+    left: gate.left,
+    top: gate.top - gateSpan(gate),
+    bottom: gate.top - state.gates[index] * gateSpan(gate),
+  })),
+  plates: level.pads.flatMap(({ left, top, lever }, index) =>
+    lever
+      ? []
+      : [
+          {
+            left,
+            top,
+            height: (offset) => plateRise(offset, state.switches[index]),
+            before: (offset) => plateRise(offset, before[index]),
+          },
+        ],
+  ),
+})
+
+// Level decks that move up during this tick.
+function rising(level, state, tracks) {
   const baskets = tracks.filter((track) => !track.fixed && !track.pivot)
-  return [...lifts, ...baskets].filter((deck) => deck.top < deck.previous)
+  return [...liftDecks(level, state.ticks), ...baskets].filter((deck) => deck.top < deck.previous)
 }
 
+const slipOff = (offset) =>
+  (Math.sign(offset) * 1.4 * Math.max(0, Math.abs(offset) - actorRadius)) / ballRadius
+// Farther out than this, a ball is too steep to stand on.
+const foothold = 21
+const steepSlip = 3
 function motion(level, state, role, keys, tracks) {
   const player = state.players[role]
   const direction = directionOf(keys)
@@ -519,6 +591,12 @@ function motion(level, state, role, keys, tracks) {
     )
   const tilt = riding?.oldGrade || 0
   const icy = riding?.ice
+  // Feet slide along in front of a heavy ball instead of stopping it dead.
+  const rolledOver = state.balls.some((ball) => {
+    const offset = player.left - ball.left
+    const reach = playerClearance(ball, player.top)
+    return reach && Math.abs(offset) < reach + 1 && ball.horizontal * Math.sign(offset) > 0.3
+  })
   if (icy) {
     const downhill = (gravity * tilt) / (1 + tilt * tilt)
     const uphill = direction * tilt < 0
@@ -529,7 +607,7 @@ function motion(level, state, role, keys, tracks) {
   } else {
     const turning = direction * player.horizontal < 0
     let acceleration = ground ? 0.047 + (0.035 * Math.abs(player.horizontal)) / speed : 0.058
-    if (!direction) acceleration = ground ? 0.38 : 0.21
+    if (!direction) acceleration = ground ? (rolledOver ? 0.1 : 0.38) : 0.21
     else if (turning) acceleration = ground ? 0.39 : 0.21
     if (ground && direction && !player.horizontal) player.horizontal = direction * 0.135
     player.horizontal = approach(player.horizontal, direction * speed, acceleration)
@@ -549,7 +627,11 @@ function motion(level, state, role, keys, tracks) {
   const carrier =
     player.grounded &&
     state.crates.find((c) => Math.abs(start - c.oldX) < 34 && Math.abs(player.top - c.oldY + 46) < 0.01)
-  const carry = carrier ? carrier.left - carrier.oldX : (player.grounded && riding?.shift?.(start)) || 0
+  const perches = state.balls.filter((ball) => standsOn(ball, player, ball.oldX, ball.oldY))
+  // Past the crown the feet slide down the side of a ball.
+  const slide = perches.reduce((sum, ball) => sum + slipOff(start - ball.left), 0)
+  const carry =
+    slide + (carrier ? carrier.left - carrier.oldX : (player.grounded && riding?.shift?.(start)) || 0)
   let target = clamp(start + player.horizontal + carry, 16, width - 16)
   function wall(left, right, top, bottom) {
     if (riding?.fixed && joins(riding, left, right, top)) return
@@ -617,8 +699,8 @@ function motion(level, state, role, keys, tracks) {
     }
   }
   for (const [index, gate] of level.gates.entries()) {
-    const bottom = gate.top - state.gates[index] * gateLength
-    wall(gate.left - 16, gate.left + 16, gate.top - gateLength, bottom)
+    const bottom = gate.top - state.gates[index] * gateSpan(gate)
+    wall(gate.left - 16, gate.left + 16, gate.top - gateSpan(gate), bottom)
   }
   for (const crate of state.crates) {
     if (
@@ -635,7 +717,48 @@ function motion(level, state, role, keys, tracks) {
       player.face = side
     }
   }
-  // A crate must not press anyone into the stone.
+  const deck =
+    player.grounded &&
+    (riding ||
+      (state.balls.length > 0 &&
+        liftDecks(level, state.ticks).find(
+          (lift) => covers(lift, start) && Math.abs(player.top - lift.previous) < 0.01,
+        )))
+  // From above, the feet settle on the crown. A low one can also be walked over.
+  function mounts(ball, feet) {
+    if (feet >= ball.top - ballRadius) return false
+    const crest = crown(ball.top, target - ball.left)
+    if (feet <= crest) return true
+    const low = feet - ball.top + 2 * ballRadius <= 5
+    return (
+      feet - crest <= 3 &&
+      (!player.grounded || perches.includes(ball) || low || (deck && !deck.fixed)) &&
+      hasRoom(level, target, crest)
+    )
+  }
+  for (const ball of state.balls) {
+    const side = Math.sign(ball.left - start) || 1
+    // One that comes down on the head rolls off by itself.
+    if (ball.top < player.top - actorHeight) continue
+    const wanted = target
+    // On a ramp the feet move up or down on the way, which changes the room they need.
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const feet = deck ? along(deck, target) : player.top
+      const reach = playerClearance(ball, feet)
+      if (!reach || (ball.left - target) * side >= reach - 0.001 || mounts(ball, feet)) break
+      target = ball.left - side * reach
+    }
+    // A ball that arrives in mid-air shoves, it does not throw anyone aside at once.
+    target =
+      side > 0 ? Math.max(target, Math.min(wanted, start - 4)) : Math.min(target, Math.max(wanted, start + 4))
+    if (target === wanted) continue
+    ball.horizontal += side * Math.max(0, (player.horizontal - ball.horizontal) * side) * ballShare
+    if (player.grounded && direction === side) {
+      player.strain = clamp(0.75 - Math.abs(ball.horizontal) * 0.3, 0.1, 0.78)
+      player.face = side
+    }
+  }
+  // A crate or ball must not press anyone into the stone.
   walls()
   target = clamp(target, 16, width - 16)
   if (Math.abs(target - start - carry) < Math.abs(player.horizontal) - 0.001)
@@ -671,7 +794,8 @@ function motion(level, state, role, keys, tracks) {
     for (const ramp of level.ramps || [])
       if (!ramp.ceiling) underside(ramp.left, ramp.width, Math.max(ramp.top, ramp.end))
     for (const [index, gate] of level.gates.entries())
-      if (state.gates[index] < 1) underside(gate.left - 16, 32, gate.top - state.gates[index] * gateLength)
+      if (state.gates[index] < 1)
+        underside(gate.left - 16, 32, gate.top - state.gates[index] * gateSpan(gate))
     for (const crate of state.crates) {
       if (Math.abs(target - crate.left) >= 34 || player.top - actorHeight < crate.oldY - 0.01) continue
       if (next - actorHeight < crate.top - crate.rise && crate.top - crate.rise >= ceiling) {
@@ -681,6 +805,18 @@ function motion(level, state, role, keys, tracks) {
         crate.spin = (crate.left - target) * 0.0018
         crate.grounded = false
       }
+    }
+    for (const ball of state.balls) {
+      const offset = target - ball.left
+      const middle = ball.top - ballRadius
+      const reach = actorRadius + ballRadius
+      if (Math.abs(offset) >= reach || player.top - actorHeight + actorRadius <= middle) continue
+      const bottom = middle + Math.sqrt(reach ** 2 - offset ** 2) - actorRadius
+      if (next - actorHeight >= bottom) continue
+      ceiling = Math.max(ceiling, Math.min(bottom, player.top - actorHeight))
+      ball.velocity = Math.min(ball.velocity, player.velocity * 0.6)
+      ball.horizontal += offset > 0 ? -0.15 : 0.15
+      ball.grounded = false
     }
     if (next < ceiling + actorHeight) {
       next = ceiling + actorHeight
@@ -723,6 +859,46 @@ function motion(level, state, role, keys, tracks) {
       covers(lift, target)
     )
       next = liftTop(lift.top, state.ticks)
+  for (const ball of state.balls) {
+    const offset = target - ball.left
+    if (Math.abs(offset) >= actorRadius + ballRadius || player.top >= ball.top - ballRadius) continue
+    const top = crown(ball.top, offset)
+    const held = perches.includes(ball) && player.grounded
+    if (landed && top >= next) continue
+    const lowest = deck ? Math.max(next, along(deck, target)) : next
+    if (!held && (lowest < top || player.top > top + 3.01)) continue
+    if (player.velocity < 0) {
+      // Brushing over a ball on the way up.
+      if (hasRoom(level, target, top)) next = Math.min(next, top)
+      continue
+    }
+    const side = offset < 0 ? -1 : 1
+    ball.horizontal -= (side * player.velocity * Math.abs(offset)) / 160
+    if (Math.abs(offset) > foothold && !deck) {
+      const kept = target
+      const goal = ball.left + side * playerClearance(ball, next)
+      target = clamp(target + clamp(goal - target, -steepSlip, steepSlip), 16, width - 16)
+      const moved = target
+      const feet = Math.min(next, crown(ball.top, target - ball.left))
+      walls()
+      const free = state.balls.every(
+        (other) => other === ball || Math.abs(target - other.left) >= playerClearance(other, feet),
+      )
+      if (target === moved && free && hasRoom(level, target, feet)) {
+        player.left = target
+        next = feet
+        continue
+      }
+      target = kept
+    }
+    if (top < player.top && !hasRoom(level, target, top)) {
+      next = player.top
+      landed = player.grounded
+      continue
+    }
+    next = top
+    landed = true
+  }
   for (const floor of level.floors) {
     // At a join the centre of the foot transfers the weight, not the outer edge.
     if (
@@ -852,6 +1028,8 @@ export const missingCrystal = (level, state) =>
 // Authoritative simulation for the server and same-keyboard mode.
 export function advance(level, state, inputs) {
   if (state.rank || state.dead !== -1) return
+  // A server that is still running the previous release sends no balls.
+  state.balls ||= []
   state.ticks++
   if (state.finishedAt) {
     const passed = state.ticks - state.finishedAt
@@ -865,9 +1043,12 @@ export function advance(level, state, inputs) {
     return
   }
   for (const [role, player] of state.players.entries()) player.keys = inputs[role]
+  const before = [...state.switches]
   switches(level, state)
   const tracks = moveMachines(level, state, gravity)
   moveCrates(level, state, tracks)
+  if (state.balls.length)
+    moveBalls(level, state, surroundings(level, state, tracks, before), gravity, width, height)
   for (const [role, player] of state.players.entries()) {
     motion(level, state, role, inputs[role], tracks)
     if (player.top > height + 45 || (player.pool >= 0 && level.pools[player.pool].role !== role)) {

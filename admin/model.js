@@ -13,12 +13,16 @@ export const collections = [
   'gates',
   'pads',
   'crates',
+  'balls',
   'exits',
   'gems',
   'spawns',
 ]
 // The same depth as in public/machines.js. The two modules have no import path in common.
 export const platformDepth = 22
+export const ballRadius = 16
+export const gateLength = 138
+export const channels = 5
 const max = {
   floors: 160,
   slopes: 32,
@@ -33,6 +37,7 @@ const max = {
   gates: 24,
   pads: 36,
   crates: 16,
+  balls: 12,
   exits: 2,
   spawns: 2,
   gems: 30,
@@ -79,13 +84,15 @@ function clean(key, o) {
     return { top, center: num(o.center), width: num(o.width, 70, 1180), limit: num(o.limit, 0.025, 0.65) }
   const pos = { left: num(o.left), top }
   if (key === 'spawns') return { ...pos, face: o.face === -1 ? -1 : 1 }
-  if (key === 'exits' || key === 'crates') return pos
+  if (['exits', 'crates', 'balls'].includes(key)) return pos
   if (key === 'gates' || key === 'pads') {
     check(Number.isInteger(o.channel))
-    const signal = { ...pos, channel: num(o.channel, 0, 3) }
-    return key === 'gates'
-      ? signal
-      : { ...signal, lever: o.lever === true, rest: o.lever === true ? (o.rest === -1 ? -1 : 1) : 0 }
+    const signal = { ...pos, channel: num(o.channel, 0, channels - 1) }
+    if (key === 'gates')
+      return (o.length ?? gateLength) === gateLength
+        ? signal
+        : { ...signal, length: num(o.length, 40, gateLength) }
+    return { ...signal, lever: o.lever === true, rest: o.lever === true ? (o.rest === -1 ? -1 : 1) : 0 }
   }
   if (key === 'pools' || key === 'gems') {
     check([0, 1, 2].includes(o.role))
@@ -99,7 +106,7 @@ function clean(key, o) {
   if (key === 'ramps') pos.ceiling = o.ceiling === true
   if (key === 'platforms') {
     check(Number.isInteger(o.channel))
-    pos.channel = num(o.channel, 0, 3)
+    pos.channel = num(o.channel, 0, channels - 1)
     // Only sliding platforms carry the field, so older drafts stay as they were.
     if (o.sideways === true) pos.sideways = true
     const reach = travelLimit(pos)
@@ -146,6 +153,31 @@ export function insideStone(level, left, top) {
         return overlaps(Math.min(ramp.top, ramp.end), Math.max(height(left - 12), height(left + 12)))
       return overlaps(height(left), Math.max(ramp.top, ramp.end))
     })
+  )
+}
+
+// A ball may dip into a slope by the few pixels that its round underside leaves free.
+export function ballInStone(level, left, top) {
+  const middle = top - ballRadius
+  const inside = ballRadius - 6
+  const within = (block, across) => across > block.left && across < block.left + block.width
+  const solid = (across, down) =>
+    level.floors.some(
+      (floor) => within(floor, across) && down > floor.top && down < floor.top + floor.depth,
+    ) ||
+    (level.platforms || []).some(
+      (deck) => within(deck, across) && down > deck.top && down < deck.top + platformDepth,
+    ) ||
+    (level.ramps || []).some((ramp) => {
+      if (!within(ramp, across)) return false
+      const surface = ramp.top + ((ramp.end - ramp.top) * (across - ramp.left)) / ramp.width
+      return ramp.ceiling
+        ? down > Math.min(ramp.top, ramp.end) && down < surface
+        : down > surface && down < Math.max(ramp.top, ramp.end)
+    })
+  if (solid(left, middle)) return true
+  return Array.from({ length: 8 }, (item, index) => (index * Math.PI) / 4).some((angle) =>
+    solid(left + inside * Math.cos(angle), middle + inside * Math.sin(angle)),
   )
 }
 
@@ -227,6 +259,11 @@ export function validate(l) {
         if (!l.pads.some((p) => p.channel === obj.channel))
           add('Platforma aynı renkte bir kol veya düğme bağla.', obj)
       }
+      if (key === 'balls') {
+        if (x < ballRadius || x > 1200 - ballRadius || y < 2 * ballRadius || y > 680)
+          add('Top alanın içinde kalmalı.', obj)
+        else if (ballInStone(l, x, y)) add('Top taşa gömülü. Bir zeminin üstüne yerleştir.', obj)
+      }
       if (key === 'lifts' && y < 151) add('Asansör için üstte 151 piksel bırak.', obj)
       if (key === 'gates' && !l.pads.some((p) => p.channel === obj.channel))
         add('Geçide aynı renkte bir kol veya düğme bağla.', obj)
@@ -239,7 +276,16 @@ export function validate(l) {
         l.floors.some(
           (f) => Math.abs(f.top - y) < 0.01 && px >= f.left - 0.01 && px <= f.left + f.width + 0.01,
         )
+      const hung =
+        key === 'gates' &&
+        l.floors.some(
+          (f) =>
+            (Math.abs(f.left + f.width - x + 16) < 0.01 || Math.abs(f.left - x - 16) < 0.01) &&
+            f.top < y &&
+            f.top + f.depth > y - (obj.length ?? gateLength),
+        )
       if (
+        !(hung && obj.length) &&
         ['pools', 'pads', 'gates', 'fans'].includes(key) &&
         (!floorAt(x) || (['pools', 'fans'].includes(key) && (!floorAt(x + w) || !floorAt(x + w / 2))))
       )

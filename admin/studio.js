@@ -8,6 +8,7 @@ import {
   validate,
   blocksPublishing,
   insideStone,
+  gateLength,
   platformDepth,
   travelLimit,
 } from './model.js'
@@ -46,7 +47,7 @@ const clone = structuredClone,
   paper = $('#paper'),
   overlay = $('#overlay'),
   ctx = overlay.getContext('2d')
-const colors = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493']
+const colors = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493', '#6f9dff']
 const tags = { duo: 'İşbirliği', race: 'Zamana karşı', gem: 'Beyaz elmas' }
 let level,
   meta,
@@ -412,6 +413,7 @@ function inspect() {
           field('drop', 'Zincir boyu', o.drop, 40, 500) +
           field('start', 'Başlangıç açısı (°)', (o.start * 180) / Math.PI, -35.5, 35.5, 0.5, true)
       if (k === 'fans') panel += field('reach', 'Süzülme yüksekliği', o.reach, 40, 640)
+      if (k === 'gates') panel += field('length', 'Yükseklik', o.length ?? gateLength, 40, gateLength)
       if (k === 'platforms') {
         const reach = travelLimit(o)
         panel +=
@@ -486,6 +488,9 @@ function inspect() {
       if (k === 'fans')
         panel +=
           '<p>Hava yükseldikçe yavaşlar. Karakter bu yükseklikte süzülür, kutu biraz daha aşağıda kalır. Üstteki zemin havayı keser.</p>'
+      if (k === 'balls')
+        panel +=
+          '<p>Yamaçtan kendiliğinden yuvarlanır, düz yerde itince uzun süre gider. Çukurdaki düğmenin üstünde kalıp onu basılı tutar.</p>'
       if (k === 'ramps')
         panel += o.ceiling
           ? '<p>Eğimin üstü doludur. Zeminin alt kenarına yerleştir.</p>'
@@ -663,7 +668,7 @@ function buildPalette() {
     ['Yapılar', 0, 19, 20, 1, 2],
     ['Havuzlar', 3, 4, 5],
     ['Bağlantılar', 6, 7, 8, 21],
-    ['Hareketli', 9, 10, 11, 22, 23],
+    ['Hareketli', 24, 9, 10, 11, 22, 23],
     ['Taşlar', 12, 13, 14],
     ['Başlangıç ve çıkış', 15, 16, 17, 18],
   ]
@@ -827,8 +832,10 @@ function outline(e, color, active) {
     }
 }
 // Curve into the middle of a gate, or into the face of a platform.
-function linkEnd({ left, top, width }) {
-  return width ? [left + width / 2, top - 60, left + width / 2, top + 11] : [left, top - 18, left, top - 84]
+function linkEnd({ left, top, width, length = gateLength }) {
+  return width
+    ? [left + width / 2, top - 60, left + width / 2, top + 11]
+    : [left, top - 18, left, top - length * 0.6]
 }
 function draw(redraw = true) {
   if (!level || game) return

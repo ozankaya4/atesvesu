@@ -47,16 +47,16 @@ try {
   await page.fill('[name=password]', password)
   await page.click('button')
   await page.waitForSelector('#overlay')
-  await page.waitForSelector('[data-item="23"]')
+  await page.waitForSelector('[data-item="24"]')
   await action('file')
   await action('empty')
   await action('accept')
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 25; i++) {
     await drag(i, 200 + ((i * 130) % 800), i < 3 ? 200 : i === 10 ? 310 : i === 11 ? 430 : 640)
     await page.waitForSelector('#inspector [data-field]')
     await action('undo')
   }
-  console.log('Owner login, password change, all 24 palette entries, undo passed')
+  console.log('Owner login, password change, all 25 palette entries, undo passed')
   await drag(2, 440, 641)
   assert.equal(await page.inputValue('[data-field="top"]'), '640')
   await input('left', 451)

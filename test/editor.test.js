@@ -8,9 +8,9 @@ import { randomUUID } from 'node:crypto'
 import { createGame } from '../server.js'
 import { DatabaseSync } from 'node:sqlite'
 import { encode, editorStore } from '../editor-server.js'
-import { collections, normalize, validate, platformDepth } from '../admin/model.js'
+import { ballRadius, collections, normalize, validate, platformDepth } from '../admin/model.js'
 import { magnet, hits, handles, resize } from '../admin/geometry.js'
-import { platformDepth as gameDepth } from '../public/machines.js'
+import { ballRadius as gameRadius, platformDepth as gameDepth } from '../public/machines.js'
 import { levels } from '../public/levels.js'
 
 test('all original levels round trip and are valid for editing', () => {
@@ -197,6 +197,33 @@ test('doors and starting points inside ramps and platforms are refused', () => {
   assert.equal(count(ramp(172, 640, 100, 580)), 0)
   assert.equal(count(ramp(20, 500, 200, 560, true)), 0)
 })
+test('balls are cleaned, limited, checked against stone and rest on floors', () => {
+  const messages = (balls, parts = {}) => {
+    const level = normalize({ ...levels[0], ...parts, balls }, levels[0])
+    return validate(level).map((issue) => issue.message)
+  }
+  const inside = 'Top alanın içinde kalmalı.'
+  const buried = 'Top taşa gömülü. Bir zeminin üstüne yerleştir.'
+  const [{ left, top, width }] = levels[0].floors
+  const middle = left + width / 2
+  assert.deepEqual(normalize({ ...levels[0], balls: [{ left: 5, top: 9, spin: 3 }] }, levels[0]).balls, [
+    { left: 5, top: 9 },
+  ])
+  // Drafts from before the balls have no such collection.
+  assert.deepEqual(normalize(levels[0], levels[0]).balls, [])
+  assert.deepEqual(messages([{ left: middle, top }]), [])
+  assert.deepEqual(messages([{ left: 8, top }]), [inside])
+  assert.deepEqual(messages([{ left: middle, top: 20 }]), [inside])
+  assert.deepEqual(messages([{ left: middle, top: top + 14 }]), [buried])
+  const ramps = [{ left: middle - 50, top: top - 100, width: 100, end: top, ceiling: false }]
+  assert.deepEqual(messages([{ left: middle, top: top - 50 }], { ramps }), [])
+  assert.deepEqual(messages([{ left: middle, top: top - 20 }], { ramps }), [buried])
+  const many = Array.from({ length: 13 }, (item, index) => ({ left: 40 + index * 40, top }))
+  assert.throws(() => messages(many), /sınırı/)
+  const ball = { left: middle, top: top - 7 }
+  magnet(levels[0], [{ k: 'balls', o: ball }], 12)
+  assert.equal(ball.top, top)
+})
 test('the magnet hangs sloped ceilings from the underside of a slab', () => {
   const level = { floors: [{ left: 300, top: 300, width: 300, depth: 22 }], lifts: [] }
   for (const top of [314, 318, 325, 331]) {
@@ -279,6 +306,7 @@ test('sliding platforms are checked at both ends and dragged by their front edge
 })
 test('linked platforms and ramps are cleaned and checked', () => {
   assert.equal(platformDepth, gameDepth)
+  assert.equal(ballRadius, gameRadius)
   const level = normalize(
     {
       ...levels[0],

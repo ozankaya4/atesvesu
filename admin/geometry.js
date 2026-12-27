@@ -1,4 +1,4 @@
-import { collections, platformDepth } from './model.js'
+import { ballRadius, collections, gateLength, platformDepth } from './model.js'
 export const palette = [
   ['floors', 'Zemin', { width: 180, depth: 30 }],
   ['slopes', 'Yamaç', { width: 140, end: 90 }],
@@ -20,6 +20,7 @@ export const palette = [
   ['platforms', 'Platform', { width: 130, travel: 78, channel: 0 }],
   ['swings', 'Salıncak', { width: 115, drop: 110, start: 0 }],
   ['fans', 'Fan', { width: 104, reach: 240 }],
+  ['balls', 'Top', {}],
 ]
 export const sloped = (k) => k === 'slopes' || k === 'ramps'
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
@@ -57,10 +58,12 @@ export function bounds({ k, o }) {
       return [x, y, w, platformDepth]
     case 'crates':
       return [x - 23, y - 46, 46, 46]
+    case 'balls':
+      return [x - ballRadius, y - 2 * ballRadius, 2 * ballRadius, 2 * ballRadius]
     case 'pads':
       return o.lever ? [x - 37, y - 47, 74, 50] : [x - 38, y - 19, 76, 21]
     case 'gates':
-      return [x - 23, y - 151, 46, 151]
+      return [x - 23, y - (o.length ?? gateLength) - 13, 46, (o.length ?? gateLength) + 13]
     case 'lifts':
       return [x, y - 151, w, 170]
     case 'seesaws':
@@ -156,6 +159,7 @@ export function handles({ k, o }) {
       [o.center - w / 2, y, 'l'],
       [o.center + w / 2, y, 'r'],
     ]
+  if (k === 'gates') return [[x, y - (o.length ?? gateLength), 'length']]
   if (!w) return []
   const mid = y + (o.depth || 16) / 2
   const h = [
@@ -196,7 +200,8 @@ export function resize(entry, src, key, x, y) {
     const right = x - o.left - o.width
     const across = x > o.left + o.width / 2 ? Math.max(5, right) : Math.min(-5, x - o.left)
     o.travel = fitTravel(o, Math.round(o.sideways ? across : y - platformDepth / 2 - o.top))
-  } else if (key === 'air') o.reach = clamp(Math.round(o.top - y), 40, Math.max(40, Math.min(640, o.top)))
+  } else if (key === 'length') o.length = clamp(Math.round(o.top - y), 40, gateLength)
+  else if (key === 'air') o.reach = clamp(Math.round(o.top - y), 40, Math.max(40, Math.min(640, o.top)))
   else if (k === 'swings') {
     const sine = Math.sin(o.start)
     const cosine = Math.cos(o.start)
