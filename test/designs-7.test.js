@@ -44,8 +44,10 @@ test('design 7 can be finished with every gem', () => {
   until(1, 1, (actor) => actor.top > 600 && actor.grounded)
   go(1, 600)
   leap(1, -1, [540, 582, 592], true)
-  until(1, 1, () => state.latches)
+  // The lever stands in a dead end. Whoever turns round behind it pulls it on the way out.
+  go(1, 440)
   until(1, 2, (actor) => actor.top === 666)
+  assert.equal(state.latches, 16)
   go(1, 620)
   // Under the hanging stone, through the lower door and up to the gem.
   go(1, 1150)
@@ -118,5 +120,57 @@ test('the balls of design 7 fill every pit in whatever order they are pushed', (
     assert.ok(second.left > 610 && second.left < 670 && second.top > 510, name)
     const pits = [first.left, third.left].sort((one, other) => one - other)
     assert.ok(pits[0] < 268 && pits[1] > 300 && pits[1] < 340, name)
+  }
+})
+
+test('the lever of design 7 stays pulled however far the player walks in', () => {
+  const level = design(7)
+  for (const turn of [470, 455, 440, 425, 412]) {
+    const state = begin(level)
+    state.balls = []
+    state.gates = state.gates.map(() => 1)
+    const water = state.players[1]
+    Object.assign(water, { left: 535, top: 592, horizontal: 0, velocity: 0, grounded: true })
+    for (let time = 0; time < 300 && water.left > turn; time++) advance(level, state, [0, 1])
+    for (let time = 0; time < 300 && water.top < 660; time++) advance(level, state, [0, 2])
+    assert.equal(state.latches, 16, 'turned at ' + turn)
+  }
+})
+
+test('Fire has time to press jump on both sides of the poison of design 7', () => {
+  const level = design(7)
+  for (const [start, keys, beyond] of [
+    [800, 2, (left) => left > 990],
+    [1040, 1, (left) => left < 904],
+  ]) {
+    let moments = 0
+    for (let press = 0; press < 90; press++) {
+      const state = begin(level)
+      const fire = state.players[0]
+      Object.assign(fire, { left: start, top: 349, horizontal: 0, velocity: 0, grounded: true })
+      let airborne = false
+      for (let time = 0; time < 260 && state.dead < 0; time++) {
+        advance(level, state, [keys | (time >= press && time < press + 6 ? 4 : 0), 0])
+        airborne ||= time >= press && !fire.grounded
+        if (airborne && fire.grounded) break
+      }
+      if (state.dead < 0 && airborne && beyond(fire.left)) moments++
+    }
+    assert.ok(moments >= 18, moments + ' moments from ' + start)
+  }
+})
+
+test('the outer balls of design 7 never jam when they reach the pits together', () => {
+  const level = design(7)
+  for (let delay = 65; delay <= 115; delay++) {
+    const state = begin(level)
+    Object.assign(state.players[1], { left: 209 + (delay % 13), top: 154 })
+    Object.assign(state.players[0], { left: 999 + (delay % 7), top: 74 })
+    for (let time = 0; time < 1300 && (state.active & 6) !== 6; time++) {
+      const first = time >= delay && state.balls[0].top < 156 ? 2 : 0
+      const third = state.balls[2].top < 76 ? 2 : 0
+      advance(level, state, [third, first])
+    }
+    assert.equal(state.active & 6, 6, 'left ball ' + delay + ' ticks later')
   }
 })
