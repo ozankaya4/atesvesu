@@ -9,6 +9,10 @@ export const actorRadius = 12
 export const closeAfter = 37
 export const finishDuration = closeAfter + 17
 export const gateLength = 138
+export const leverDuration = 26
+export const leverStrike = 19
+export const leverCatch = 13
+export const poolDepth = 14
 const gravity = 0.315
 const approach = (value, goal, amount) => value + clamp(goal - value, -amount, amount)
 export const elapsed = (state) => state.finishedAt || state.ticks
@@ -30,14 +34,18 @@ export function begin(level) {
     finishedAt: 0,
     latches: 0,
     touching: 0,
-    levers: level.pads.map(() => 0),
-    switches: level.pads.map(() => 0),
+    levers: level.pads.map((pad) => pad.rest),
+    switches: level.pads.map((pad) => pad.rest),
+    leverTicks: level.pads.map(() => leverDuration),
     gates: level.gates.map(() => 0),
     active: 0,
     players: level.spawns.map((start) => ({
       ...start,
       velocity: 0,
       horizontal: 0,
+      distance: 0,
+      pool: -1,
+      depth: 0,
       bump: 0,
       shove: 0,
       landing: 0,
@@ -58,6 +66,18 @@ export function liftTop(base, ticks) {
   return base - clamp(Math.min(phase - 30, 210 - phase), 0, 60) * 2.36
 }
 
+// The handle resists at first, falls across the catch, then recoils against the stop.
+export function leverAngle(tick) {
+  if (tick >= leverDuration) return 1
+  if (tick >= leverStrike) {
+    const recoil = (tick - leverStrike) / (leverDuration - leverStrike)
+    return 1 - 0.085 * Math.sin(recoil * Math.PI) * (1 - recoil)
+  }
+  if (tick <= leverCatch) return -1 + (tick / leverCatch) ** 1.9
+  const progress = (tick - leverCatch) / (leverStrike - leverCatch)
+  return 0.82 * progress + 0.18 * progress * progress
+}
+
 function switches(level, state) {
   let pressed = 0,
     touching = 0
@@ -74,16 +94,20 @@ function switches(level, state) {
         touching |= contact
         // Pushing in the same direction twice leaves the handle in place.
         // This lets the second player follow without shutting the passage.
-        if (!(state.touching & contact)) {
-          const push = Math.sign(pad.left - player.left) || player.face
+        if (!(state.touching & contact) && state.leverTicks[index] === leverDuration) {
+          const push = Math.abs(pad.left - player.left) < 10 ? player.face : Math.sign(pad.left - player.left)
           if (state.levers[index] !== push) {
-            state.latches ^= channel
             state.levers[index] = push
-            player.shove = 12
+            state.leverTicks[index] = 0
+            player.shove = 16
           }
         }
       }
-      state.switches[index] = approach(state.switches[index], state.levers[index], 0.105)
+      if (state.leverTicks[index] < leverDuration) {
+        const tick = ++state.leverTicks[index]
+        if (tick === leverCatch) state.latches ^= channel
+        state.switches[index] = state.levers[index] * leverAngle(tick)
+      }
     } else {
       const held = player || state.crates.some((crate) => near(crate, pad, 18))
       if (held) pressed |= channel
@@ -106,7 +130,8 @@ function switches(level, state) {
   }
 }
 
-function motion(level, state, player, keys) {
+function motion(level, state, role, keys) {
+  const player = state.players[role]
   const direction = Number(!!(keys & rightKey)) - Number(!!(keys & leftKey))
   const jumping = !!(keys & jumpKey)
   for (const effect of ['bump', 'shove', 'landing']) player[effect] = Math.max(0, player[effect] - 1)
@@ -123,10 +148,10 @@ function motion(level, state, player, keys) {
   player.buffer = Math.max(0, player.buffer - 1)
 
   const turning = direction * player.horizontal < 0
-  let acceleration = ground ? 0.19 : 0.16
+  let acceleration = ground ? 0.105 + (0.075 * Math.abs(player.horizontal)) / speed : 0.16
   if (!direction) acceleration = ground ? 0.87 : 0.56
   else if (turning) acceleration = ground ? 0.85 : 0.52
-  if (ground && direction && !player.horizontal) player.horizontal = direction * 1.25
+  if (ground && direction && !player.horizontal) player.horizontal = direction * 0.28
   player.horizontal = approach(player.horizontal, direction * speed, acceleration)
   if (direction) player.face = direction
   const start = player.left
@@ -218,6 +243,18 @@ function motion(level, state, player, keys) {
   }
   player.grounded = landed
   player.top = next
+  if (ground && landed) player.distance += Math.abs(target - start)
+  // Contact stays on the surface plane. Depth follows the feet as they wade in and out.
+  player.pool = landed
+    ? level.pools.findIndex(
+        (pool) =>
+          Math.abs(next - pool.top) < 2 && target > pool.left + 3 && target < pool.left + pool.width - 3,
+      )
+    : -1
+  const pool = level.pools[player.pool]
+  const depth =
+    pool?.role === role ? Math.min(poolDepth, target - pool.left, pool.left + pool.width - target) : 0
+  player.depth = approach(player.depth, depth, landed ? 2.7 : 5)
 }
 
 // Authoritative simulation for the server and same-keyboard mode.
@@ -237,18 +274,8 @@ export function advance(level, state, inputs) {
   }
   switches(level, state)
   for (const [role, player] of state.players.entries()) {
-    motion(level, state, player, inputs[role])
-    if (
-      player.top > height + 45 ||
-      level.pools.some(
-        (pool) =>
-          pool.role !== role &&
-          player.grounded &&
-          Math.abs(player.top - pool.top) < 2 &&
-          player.left > pool.left + 3 &&
-          player.left < pool.left + pool.width - 3,
-      )
-    ) {
+    motion(level, state, role, inputs[role])
+    if (player.top > height + 45 || (player.pool >= 0 && level.pools[player.pool].role !== role)) {
       state.dead = role
       return
     }
@@ -275,5 +302,5 @@ export function advance(level, state, inputs) {
 export function predict(level, state, role, keys) {
   if (state.finishedAt) return
   state.ticks++
-  motion(level, state, state.players[role], keys)
+  motion(level, state, role, keys)
 }

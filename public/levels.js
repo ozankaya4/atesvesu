@@ -6,7 +6,7 @@ export const rowY = (row) => 642 - 79 * row
 
 // A course is drawn on a 24-column grid, from bottom to top.
 // f,s,p = lava, water, poison (centre:width); r,b,d = ruby, sapphire, crystal.
-// P = pressure pad, L = lever, G = gate, C = pushable block ending at its pad.
+// P = pressure pad, L = lever (l faces the opposite way), G = gate, C = pushable block ending at its pad.
 // The digit before @ links mechanisms. * = foothold over a long pool.
 function build(id, name, hint, par, draw) {
   const level = {
@@ -47,7 +47,13 @@ function build(id, name, hint, par, draw) {
         level.pools.push({ left: left - size * 25, top, width: size * 50, role: 'fsp'.indexOf(code) })
       else if ('rbd'.includes(code))
         level.gems.push({ left, top: top - (extent ? size : 35), role: 'rbd'.indexOf(code) })
-      else if ('PL'.includes(code)) level.pads.push({ ...point, channel, lever: code === 'L' })
+      else if ('PLl'.includes(code))
+        level.pads.push({
+          ...point,
+          channel,
+          lever: code !== 'P',
+          rest: code === 'P' ? 0 : code === 'L' ? -face : face,
+        })
       else if (code === 'G') level.gates.push({ ...point, channel })
       else if (code === 'C') level.crates.push({ ...point, limit: scale(size) })
       else if (code === '*') floor(pos - size * 0.63, pos + size * 0.63, top - 41)
@@ -163,7 +169,7 @@ const courses = [
       step(1, 0, 3)
       step(1, 21, 24)
       lane(2, 3.8, 8.4, 'R4.6 L0@6')
-      lane(2, 15.6, 20.2, 'S19.4 L1@18')
+      lane(2, 15.6, 20.2, 'S19.4 l1@18')
       lane(3, 8.7, 15.3, 'G1@10 d12 G0@14')
     }),
   parallel('Yankı', split, 22, 'f5 r5 L0@8 G1@13 p17:2.3 r20', 's5 b5 L1@8 G0@13 p17:2.3 b20', true),
@@ -191,7 +197,7 @@ const courses = [
       lane(4, 15.3, 21, 'b18')
       step(5, 0, 3)
       step(5, 21, 24)
-      lane(6, 3.8, 20.2, 'P1@6 S9 G1@12 R15 L1@18')
+      lane(6, 3.8, 20.2, 'P1@6 S9 G1@12 R15 l1@18')
     }),
   climb(
     'Ağır Kapı',
@@ -228,7 +234,7 @@ const courses = [
       step(1, 0, 3, true)
       step(1, 21, 24, true)
       lane(2, 3.1, 9.5, 'L0@4 f7')
-      lane(2, 14.5, 20.9, 'L1@20 s17')
+      lane(2, 14.5, 20.9, 'l1@20 s17')
       step(3, 9.5, 11.5)
       step(3, 12.5, 14.5)
       lane(4, 3, 8.7, 'R4 G1@6.8 d8')
@@ -277,7 +283,7 @@ const courses = [
       lane(0, 0, 24, 'A4 B20 f6 s18 p12:5 *12 d12:85')
       step(1, 0, 3)
       step(1, 21, 24)
-      lane(2, 3.8, 20.2, 'p6:1.6 L0@8 G1@10 G0@14 L1@16 p18:1.6')
+      lane(2, 3.8, 20.2, 'p6:1.6 L0@8 G1@10 G0@14 l1@16 p18:1.6')
       step(3, 10.5, 13.5, true)
       lane(4, 2, 10.4, 'R3 f7')
       lane(4, 13.6, 22, 'S21 s17')
@@ -325,20 +331,20 @@ const courses = [
     60,
     [3.5, 3, 3],
     'p7:2.7 f12 r12 s17 b17',
-    'p6 P0@10 G0@14 L0@17',
+    'p6.4 P0@10 G0@14 L0@17',
     'C5:9 P1@9 G1@13 p17:2.5',
     'b5 p12:7.25 *12 r12:85',
   ),
   (id) =>
     build(id, 'Gök Kubbe', crystal, 58, (lane, step) => {
-      lane(0, 0, 24, 'A1 B23 L0@3 p6:2.4 G1@10 G0@14 p18:2.4 L1@21')
+      lane(0, 0, 24, 'A1 B23 L0@3 p6:2.4 G1@10 G0@14 p18:2.4 l1@21')
       step(1, 10.5, 13.5, true)
       lane(2, 2.9, 10.4, 'p6:2')
       lane(2, 13.6, 21.1, 'f18:2')
       step(3, 0, 3)
       step(3, 21, 24)
       lane(4, 3.8, 9.5, 'L2@5.7 s7.4:1.4')
-      lane(4, 14.5, 20.2, 'L3@18.3 f16.6:1.4')
+      lane(4, 14.5, 20.2, 'l3@18.3 f16.6:1.4')
       step(5, 9.5, 11)
       step(5, 13, 14.5)
       lane(6, 4, 8.7, 'R4.6 d5.65 G3@7')
@@ -368,7 +374,7 @@ const courses = [
     build(id, 'Güneşin Tacı', crystal, 68, (lane, step) => {
       lane(0, 0, 24, 'A1 B23 C3:6 P0@6 G1@9 G0@15 P1@18 C21:18')
       step(1, 10.5, 13.5, true)
-      lane(2, 2.9, 10.4, 'L2@3.6 p6.6:2.2')
+      lane(2, 2.9, 10.4, 'l2@3.6 p6.6:2.2')
       lane(2, 13.6, 21.1, 'p17.4:2.2 L3@20.4')
       step(3, 0, 3)
       step(3, 21, 24)
