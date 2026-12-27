@@ -141,6 +141,54 @@ const scenarios = {
       await host.locator('.banner.defeat').waitFor({ state: 'hidden' })
     }
   },
+  'old results do not count for redrawn levels, and a new one is kept': async () => {
+    const page = await open({
+      script: () => {
+        if (localStorage.getItem('av-scores')) return
+        const record = { ticks: 600, rank: 'A' }
+        localStorage.setItem('av-scores', JSON.stringify({ 1: record, 2: record, 3: record, 4: record }))
+      },
+    })
+    const stored = (name) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), 'av-' + name)
+    assert.deepEqual((await stored('scores'))[1], { ticks: 0, rank: '' })
+    await click(page, 'map')
+    assert.equal(await page.locator('.stone.done').count(), 0)
+    // The way stays open up to the junction and beyond.
+    assert.equal(await page.locator('.stone:enabled').count(), 9)
+    await click(page, 'stone1')
+    assert.doesNotMatch(await page.locator('dialog').innerText(), /En iyi/)
+    await page.evaluate(() => {
+      const scores = JSON.parse(localStorage.getItem('av-scores'))
+      localStorage.setItem('av-scores', JSON.stringify({ ...scores, 1: { ticks: 5000, rank: 'B' } }))
+    })
+    await page.reload()
+    assert.deepEqual((await stored('scores'))[1], { ticks: 5000, rank: 'B' })
+  },
+  'the hint stays readable until the first key': async () => {
+    const page = await open()
+    await click(page, 'local')
+    await page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:02')
+    assert.equal(await page.locator('#notice .banner').count(), 1)
+    await page.keyboard.press('KeyD')
+    await page.locator('#notice .banner').waitFor({ state: 'detached' })
+  },
+  'the clock and buttons stay above the scene on a phone held sideways': async () => {
+    for (const [width, height] of [
+      [740, 340],
+      [844, 390],
+      [932, 430],
+    ]) {
+      const [host] = await pair({ viewport: { width, height }, hasTouch: true, isMobile: true })
+      const low = await host.evaluate(() => {
+        const scene = document.querySelector('#game').getBoundingClientRect()
+        const parts = [...document.querySelectorAll('#hud .meter, #hud button')]
+        return Math.max(...parts.map((part) => part.getBoundingClientRect().bottom)) - scene.top
+      })
+      assert.ok(low <= 1, width + ' by ' + height + ': ' + low)
+      if (process.env.SHOTS) await host.screenshot({ path: process.env.SHOTS + '/phone' + width + '.png' })
+      await host.close()
+    }
+  },
   'a jump over a slow line neither leaps ahead nor falls back': async () => {
     const [host] = await pair({ delay: 60, watch: true })
     await wait(2200)
