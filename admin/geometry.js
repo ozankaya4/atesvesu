@@ -1,0 +1,223 @@
+import { collections } from './model.js'
+export const palette = [
+  ['floors', 'Zemin', { width: 180, depth: 30 }],
+  ['slopes', 'Yamaç', { width: 140, end: 90 }],
+  ['crates', 'Kutu', {}],
+  ...['Lav', 'Su', 'Zehir'].map((name, role) => ['pools', name, { width: 100, role }]),
+  ['pads', 'Kol', { lever: true, channel: 0, rest: -1 }],
+  ['pads', 'Düğme', { lever: false, channel: 0, rest: 0 }],
+  ['gates', 'Geçit', { channel: 0 }],
+  ['lifts', 'Asansör', { width: 130 }],
+  ['seesaws', 'Tahterevalli', { width: 310, limit: 0.275 }],
+  ['pulleys', 'Terazi', { width: 130, travel: 100, start: 0 }],
+  ...['Yakut', 'Safir', 'Elmas'].map((name, role) => ['gems', name, { role }]),
+  ['spawns', 'Ateş', { face: 1 }, 0],
+  ['spawns', 'Su', { face: 1 }, 1],
+  ['exits', 'Ateş kapısı', {}, 0],
+  ['exits', 'Su kapısı', {}, 1],
+]
+export const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
+export function entries(level) {
+  return collections.flatMap((k) => level[k].map((o, i) => ({ k, i, o })))
+}
+export const locked = (k) => k === 'exits' || k === 'spawns'
+export function type({ k, o, i }) {
+  return palette.findIndex(
+    ([key, , base, n]) =>
+      k === key && (n === undefined || n === i) && base.role === o.role && base.lever === o.lever,
+  )
+}
+export function bounds({ k, o }) {
+  const { left: x, top: y, width: w } = o
+  switch (k) {
+    case 'floors':
+      return [x, y, w, o.depth]
+    case 'slopes':
+      return [x, Math.min(y, o.end), w, Math.abs(o.end - y) + 18]
+    case 'crates':
+      return [x - 23, y - 46, 46, 46]
+    case 'pads':
+      return o.lever ? [x - 37, y - 47, 74, 50] : [x - 38, y - 19, 76, 21]
+    case 'gates':
+      return [x - 23, y - 151, 46, 151]
+    case 'lifts':
+      return [x, y - 151, w, 170]
+    case 'seesaws':
+      return [o.center - w / 2, y - 6, w, 32]
+    case 'pulleys':
+      return [
+        o.centers[0] - w / 2,
+        o.axle - 27,
+        o.centers[1] - o.centers[0] + w,
+        y + Math.abs(o.start) - o.axle + 48,
+      ]
+    case 'pools':
+      return [x, y - 8, w, 26]
+    case 'gems':
+      return [x - 15, y - 16, 30, 32]
+    case 'spawns':
+      return [x - 32, y - 58, 64, 60]
+    case 'exits':
+      return [x - 30, y - 83, 60, 83]
+  }
+}
+export function hits(level, x, y, tol) {
+  return entries(level)
+    .reverse()
+    .filter((e) => {
+      const { k, o } = e,
+        [l, t, w, h] = bounds(e)
+      if (x < l - tol || x > l + w + tol || y < t - tol || y > t + h + tol) return false
+      if (k === 'pulleys')
+        return (
+          y < o.axle + 30 ||
+          o.centers.some(
+            (c, i) => Math.abs(x - c) < (y > o.top + (i ? -1 : 1) * o.start - 75 ? o.width / 2 : 15),
+          )
+        )
+      if (k === 'slopes') return Math.abs(y - o.top - ((o.end - o.top) * (x - l)) / w - 8) < 20 + tol
+      return true
+    })
+}
+export function handles({ k, o }) {
+  const { left: x, top: y, width: w } = o
+  if (k === 'slopes')
+    return [
+      [x, y, 'a'],
+      [x + w, o.end, 'b'],
+    ]
+  if (k === 'pulleys')
+    return [
+      [o.centers[0], y + o.start, 'plate0'],
+      [o.centers[1], y - o.start, 'plate1'],
+      [o.centers[0] + 23, o.axle, 'axle'],
+    ]
+  if (k === 'seesaws')
+    return [
+      [o.center - w / 2, y, 'l'],
+      [o.center + w / 2, y, 'r'],
+    ]
+  if (!w) return []
+  const mid = y + (o.depth || 16) / 2
+  const h = [
+    [x, mid, 'l'],
+    [x + w, mid, 'r'],
+  ]
+  if (k === 'floors')
+    h.push(
+      [x + w / 2, y, 't'],
+      [x + w / 2, y + o.depth, 'd'],
+      [x + w, y + o.depth, 'rd'],
+      [x, y, 'lt'],
+      [x + w, y, 'rt'],
+      [x, y + o.depth, 'ld'],
+    )
+  return h
+}
+export function resize(entry, src, key, x, y) {
+  const { k, o } = entry
+  Object.assign(o, structuredClone(src))
+  x = clamp(x, 0, 1200)
+  y = clamp(y, 0, 680)
+  if (key === 'axle') o.axle = clamp(y, 24, Math.max(24, o.top - o.travel - 100))
+  else if (key.startsWith('plate')) {
+    const side = Number(key.at(-1))
+    o.centers[side] = side
+      ? clamp(x, o.centers[0] + o.width, 1200 - o.width / 2)
+      : clamp(x, o.width / 2, o.centers[1] - o.width)
+    o.start = clamp((y - o.top) * (side ? -1 : 1), -o.travel, o.travel)
+  } else if (k === 'seesaws')
+    o.width = clamp(Math.abs(o.center - x) * 2, 70, Math.min(1180, 2 * o.center, 2 * (1200 - o.center)))
+  else {
+    const min = k === 'floors' ? 10 : 20
+    if (key.includes('l') || key === 'a') {
+      o.left = clamp(x, 0, src.left + src.width - min)
+      o.width = src.left + src.width - o.left
+    }
+    if (key.includes('r') || key === 'b') o.width = clamp(x - o.left, min, 1200 - o.left)
+    if (key.includes('d')) o.depth = clamp(y - o.top, 8, 680 - o.top)
+    if (key.includes('t')) {
+      o.top = clamp(y, 0, src.top + src.depth - 8)
+      o.depth = src.top + src.depth - o.top
+    }
+    if (key === 'a') o.top = y
+    if (key === 'b') o.end = y
+  }
+}
+export function create(index, x, y) {
+  const [k, , base, i] = palette[index]
+  const o = { ...base, top: y, left: x }
+  if (k === 'pulleys') {
+    delete o.left
+    x = clamp(x, 235, 965)
+    o.centers = [x - 170, x + 170]
+    o.top = clamp(y, 240, 555)
+    o.axle = o.top - 210
+  } else if (k === 'seesaws') {
+    delete o.left
+    o.center = clamp(x, 155, 1045)
+  } else if (o.width) {
+    o.left = clamp(x - o.width / 2, 0, 1200 - o.width)
+    if (k === 'slopes') {
+      o.top = clamp(y - 45, 0, 590)
+      o.end = o.top + 90
+    }
+  }
+  return { k, o, i }
+}
+export function move(items, dx, dy) {
+  if (!items.length) return
+  for (const e of items) {
+    const [x, y, w, h] = bounds(e)
+    dx = clamp(dx, Math.min(0, -x), Math.max(0, 1200 - x - w))
+    dy = clamp(dy, Math.min(0, -y), Math.max(0, 680 - y - h))
+  }
+  for (const { o } of items) {
+    o.top += dy
+    if (o.end !== undefined) o.end += dy
+    if (o.centers) {
+      o.centers = o.centers.map((x) => x + dx)
+      o.axle += dy
+    } else if (o.center !== undefined) o.center += dx
+    else o.left += dx
+  }
+}
+// Align feet, pressure switches and water to actual surfaces, including fractional tile edges.
+export function magnet(level, group, range) {
+  const item = group[0]
+  const { k, o } = item
+  const [x, , w] = bounds(item)
+  let dx = 0,
+    dy = 0,
+    bestX = range,
+    bestY = range
+  function fitX(delta) {
+    if (Math.abs(delta) < bestX) {
+      bestX = Math.abs(delta)
+      dx = delta
+    }
+  }
+  function fitY(delta) {
+    if (Math.abs(delta) < bestY) {
+      bestY = Math.abs(delta)
+      dy = delta
+    }
+  }
+  for (const f of [...level.floors, ...level.lifts]) {
+    if (group.some((t) => t.o === f)) continue
+    const l = f.left,
+      r = l + f.width
+    if (x + w >= l - range && x <= r + range) {
+      fitY(f.top - o.top)
+      if (k === 'slopes' && o.left + o.width >= l - range && o.left + o.width <= r + range)
+        fitY(f.top - o.end)
+      if (k === 'floors') fitY(f.top - o.depth - o.top)
+    }
+    if (['floors', 'pools', 'slopes', 'lifts'].includes(k))
+      for (const a of [l, r]) {
+        fitX(a - x)
+        fitX(a - x - w)
+      }
+  }
+  move(group, dx, dy)
+}

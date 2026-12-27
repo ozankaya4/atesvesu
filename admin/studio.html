@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Bölüm Editörü · Ateş ve Su</title>
+    <link rel="icon" href="/art/mark.svg" />
+    <link rel="stylesheet" href="/admin/theme.css" />
+    <script type="module" src="/admin/studio.js"></script>
+  </head>
+  <body class="studio">
+    <header>
+      <div class="brand"><img src="/art/logo.svg" alt="Ateş ve Su" /><span>EDİTÖR</span></div>
+      <div id="document">
+        <button data-do="open" id="chapter"></button
+        ><button data-do="save" id="sync" title="Şimdi kaydet · ⌘S">Açılıyor…</button>
+      </div>
+      <div class="spacer"></div>
+      <nav id="editNav">
+        <button data-do="file" data-icon="folder-open">Dosya</button>
+        <button data-do="history" data-icon="history" title="Sürüm geçmişi"></button>
+        <button data-do="publish" data-icon="upload" class="raised">Yayımla</button>
+        <button data-do="play" data-icon="play" class="gold">Dene</button>
+        <button data-do="account" data-icon="settings-2" title="Hesap ve kısayollar"></button>
+      </nav>
+      <nav id="testNav" hidden>
+        <button data-do="pause" data-icon="pause" title="Duraklat"></button>
+        <button data-do="step" data-icon="step-forward" title="Bir kare ilerlet"></button>
+        <button data-do="replay" data-icon="rotate-ccw">Yeniden</button>
+        <button data-do="stop" class="gold" data-icon="pencil">Düzenle</button>
+      </nav>
+    </header>
+    <main id="desk">
+      <aside id="assets">
+        <div class="tabs">
+          <button data-do="palette" class="active">Nesneler</button
+          ><button data-do="layers">Katmanlar</button>
+        </div>
+        <div id="library"></div>
+        <div id="stack" hidden></div>
+      </aside>
+      <section id="center">
+        <div id="tools">
+          <button data-do="left" data-icon="panel-left" title="Nesne paneli"></button>
+          <i></i><button data-do="select" data-icon="mouse-pointer-2" title="Seç · V" class="active"></button>
+          <button data-do="pan" data-icon="hand" title="Gezin · H veya Boşluk"></button>
+          <i></i>
+          <button data-do="undo" data-icon="undo-2" title="Geri al · ⌘Z"></button>
+          <button data-do="redo" data-icon="redo-2" title="Yinele · ⇧⌘Z"></button>
+          <i></i>
+          <button data-do="duplicate" data-icon="copy" title="Çoğalt · ⌘D"></button>
+          <button data-do="remove" data-icon="trash-2" title="Sil · ⌫"></button>
+          <div class="spacer"></div>
+          <button data-do="links" data-icon="link-2" title="Bağlantıları göster"></button>
+          <button
+            data-do="snap"
+            data-icon="magnet"
+            title="Yüzeye hizala · Alt ile devre dışı"
+            class="active"
+          ></button>
+          <button data-do="grid" data-icon="grid-3x3" title="Izgara · G" class="active"></button>
+          <select id="spacing" aria-label="Izgara aralığı">
+            <option value="1">1 px</option>
+            <option value="5">5 px</option>
+            <option value="10" selected>10 px</option>
+            <option value="25">25 px</option>
+            <option value="50">50 px</option>
+          </select>
+          <i></i><button data-do="right" data-icon="panel-right" title="Özellik paneli"></button>
+        </div>
+        <div id="testBar" hidden></div>
+        <div id="stage">
+          <div id="paper">
+            <canvas id="game" width="1200" height="680"></canvas>
+            <canvas id="overlay" width="1200" height="680" aria-label="Bölüm çizim alanı"></canvas>
+          </div>
+          <div id="report" hidden></div>
+        </div>
+        <div id="footer">
+          <span id="point">1200 × 680</span><span id="tip">Sürükle veya seçip sahneye tıkla</span>
+          <div class="spacer"></div>
+          <button data-do="less" data-icon="minus" title="Uzaklaştır"></button
+          ><button data-do="fit" id="scale" title="Sığdır · 0">%100</button>
+          <button data-do="more" data-icon="plus" title="Yaklaştır"></button
+          ><button data-do="focus" data-icon="expand" title="Panelleri gizle · Tab"></button>
+        </div>
+      </section>
+      <aside id="props">
+        <div id="inspector"></div>
+        <button id="checks" data-do="issues"></button>
+      </aside>
+    </main>
+    <input type="file" id="import" accept="application/json,.json" hidden />
+    <dialog></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

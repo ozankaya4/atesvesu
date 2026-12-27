@@ -21,6 +21,18 @@
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir.
 - **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir.
 
+## Bölüm editörü
+
+[Yönetici girişi](https://atesvesu.ozankaya.net/admin) yalnızca ozan hesabına açık. İlk girişte geçici şifreni değiştir. Ana oyunda hesap gerekmez.
+
+1. Sol üstten bir bölüm seç. **Dosya** menüsünden yeni sahne oluşturabilir, başka bir bölümün taslağını kopyalayabilir veya JSON dosyası yükleyebilirsin.
+2. Nesneyi soldan sahneye sürükle. Sağ panelden konumunu ve ölçülerini düzenle. Oklar 1 piksel, Shift ile oklar 10 piksel taşır. Alt tuşu hizalamayı geçici olarak kapatır. Shift ile birden fazla nesneyi seçebilirsin.
+3. Düğme veya kolla açacağı geçide aynı bağlantı rengini ver. Bağlantı simgesi eşleşmeleri gösterir. Yamaç uçlarını, zemin kenarlarını ve terazinin kefelerini tutup taşıyabilirsin.
+4. **Dene** veya P ile iki karakteri aynı klavyede kontrol et. Sağ tıkla istediğin noktadan başlat. R yeniden başlatır. Esc ile taslağa dön. Yerleşim kontrolü bölümün bitirilebildiğini garanti etmez.
+5. Taslak otomatik kaydedilir. Geçmişten kayıt noktası ekleyebilir veya önceki sürümleri taslağa alabilirsin. **Yayımla** onayı yeni oyunlara uygulanır. Eski sekmelerde güncellemeyi görmek için sayfayı yenile. **Dosya → Yayını geri al** ilk tasarımı geri yükler.
+
+Sunucu özel verileri EDITOR_DATA dizinindeki SQLite dosyasına kaydeder. Dizin belirtilmemişse editör kapalıdır. İlk kurulumda yalnızca şifre özeti içeren bootstrap dosyası okunur ve silinir. Veritabanını dağıtım dizininin dışında kalıcı tut. Test ortamında yönetici geçici, bellekteki veritabanında oluşturulur.
+
 ## Oturum ve veri
 
 Hesap veya sohbet yoktur. Aynı klavyede oynarken oda açılmaz. İki mod aynı tarayıcıdaki ilerlemeyi paylaşır. Site verilerini silmek bu cihazdaki ilerlemeyi siler. Davet kodu bağlantının # bölümünde taşınır. Yeniden bağlanma anahtarı her sekme için ayrıdır. Bağlantı kesilirse çevrimiçi oyun 90 saniye bekler. Sunucunun yeniden başlaması etkin odaları sonlandırır. Tarayıcı kayıtları rekabetçi bir puan tablosu için doğrulanmış veri sayılmaz.
@@ -35,6 +47,7 @@ npm test
 npx playwright install chromium
 npm run smoke
 node test/workshop.js
+node test/studio.js
 npm start
 ```
 
