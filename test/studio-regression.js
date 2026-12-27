@@ -605,6 +605,74 @@ check(31, 'Eksi ve artı fiziksel konumdan bağımsız çalışır', async () =>
     assert.equal(await page.locator('#scale').innerText(), expected)
   }
 })
+async function realSlots() {
+  await page.unroute('**/admin/slot/13')
+  await page.unroute('**/admin/save')
+}
+const getSlot = async (id) => (await api.get(root + '/admin/slot/' + id)).json()
+check(
+  29,
+  'Çakışmadan sonra yerel kopyayı koru, başka bölüme geç ve tekrar kaydet',
+  async () => {
+    const other = await context.newPage()
+    try {
+      await other.addInitScript(() => localStorage.setItem('av-editor-slot', '13'))
+      await other.goto(root + '/admin')
+      const otherName = other.locator('[data-field=name]')
+      await otherName.fill('Sunucudaki kayıt')
+      await otherName.press('Tab')
+      await other.locator('#sync').filter({ hasText: 'Kaydedildi' }).waitFor()
+      await set('name', 'Sekmedeki değişiklik')
+      const request = page.waitForResponse((response) => response.url().endsWith('/admin/save'))
+      await action('open')
+      assert.equal((await request).status(), 409)
+      await control('slot12').waitFor()
+      await action('slot12')
+      await control('accept').waitFor()
+      assert.match(await page.locator('dialog').innerText(), /kaydedilmedi/)
+      await action('close')
+      assert.equal(await field('name').inputValue(), 'Sekmedeki değişiklik')
+      await action('open')
+      await action('slot12')
+      const downloaded = page.waitForEvent('download')
+      await action('backup')
+      const file = await downloaded
+      const stream = await file.createReadStream()
+      const chunks = []
+      for await (const chunk of stream) chunks.push(chunk)
+      assert.equal(JSON.parse(Buffer.concat(chunks)).name, 'Sekmedeki değişiklik')
+      await action('accept')
+      await page.locator('#chapter').filter({ hasText: 'Ağır Kapı' }).waitFor()
+      assert.equal((await getSlot(13)).draft.name, 'Sunucudaki kayıt')
+      await set('name', 'Yeni kayıt')
+      await saved()
+      assert.equal((await getSlot(12)).draft.name, 'Yeni kayıt')
+    } finally {
+      await other.close()
+    }
+  },
+  realSlots,
+)
+check(
+  29,
+  'Çakışan bölümün güncel taslağını sayfayı yenilemeden aç',
+  async () => {
+    const slot = await getSlot(13)
+    assert.equal(
+      (await post('save', { id: 13, rev: slot.rev, level: { ...original, name: 'Başka sürüm' } })).status(),
+      200,
+    )
+    await set('name', 'Yerel')
+    await action('save')
+    await page.locator('#sync.bad').waitFor()
+    await action('open')
+    await action('slot13')
+    await action('accept')
+    await page.locator('#chapter').filter({ hasText: 'Başka sürüm' }).waitFor()
+    assert.equal(await field('name').inputValue(), 'Başka sürüm')
+  },
+  realSlots,
+)
 try {
   for (const level of levels) assert.deepEqual(validate(normalize(level, level)), [])
   assert.equal(levels.length, 32)

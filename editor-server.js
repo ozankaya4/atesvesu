@@ -240,7 +240,7 @@ export function editorStore({ directory, bootstrap, origin }) {
     )
       fail(400, 'Geçersiz bölüm.')
     const row = rowFor(id)
-    if (rev !== (row?.rev ?? 0)) fail(409, 'Başka sekmede değişiklik var. JSON indir ve yeniden aç.')
+    if (rev !== (row?.rev ?? 0)) fail(409, 'Başka bir sekme bu bölümü değiştirdi. Bölüm listesinden güncel taslağı açabilirsin.')
     let level
     try {
       level = normalize(data.level, levels[id - 1])

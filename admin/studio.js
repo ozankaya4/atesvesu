@@ -62,6 +62,7 @@ let timer,
   dirty = false,
   version = 0,
   conflict = false,
+  switching = false,
   sessionExpired = false,
   retryDelay = 0,
   feedback = ''
@@ -119,7 +120,11 @@ async function api(path, data) {
     sessionExpired = true
     throw Error('Oturum sona erdi. Taslağı JSON olarak indir.')
   }
-  if (res.status === 409) conflict = true
+  if (res.status === 409) {
+    conflict = true
+    clearTimeout(saveTimer)
+    status()
+  }
   if (res.status === 403 && path === 'save') sessionExpired = true
   const result = await res.json().catch(() => {
     throw Error('Sunucudan yanıt alınamadı.')
@@ -146,13 +151,15 @@ function status() {
       icon('chevron-down'),
   )
   const text =
+    (conflict && 'Sürüm çakıştı') ||
     feedback ||
     (saving ? 'Kaydediliyor…' : dirty ? 'Değiştirildi' : meta.draft ? 'Kaydedildi' : 'Yayındaki sürüm')
   updateMarkup(
     $('#sync'),
     icon(feedback ? 'triangle-alert' : dirty || saving ? 'cloud-upload' : 'cloud-check') + text,
   )
-  $('#sync').classList.toggle('bad', !!feedback)
+  $('#sync').classList.toggle('bad', conflict || !!feedback)
+  $('#sync').title = conflict ? 'Güncel taslağı veya başka bir bölümü aç' : 'Şimdi kaydet · ⌘S'
   const issues = validate(level)
   $('#checks').classList.toggle('warn', !!issues.length)
   updateMarkup(
@@ -169,7 +176,7 @@ async function save(action = 'save') {
   clearTimeout(saveTimer)
   while (saving) await saving
   if (sessionExpired) throw Error('Oturum sona erdi. Taslağı JSON olarak indir.')
-  if (conflict) throw Error('Sürüm çakıştı. JSON indirip sayfayı yenile.')
+  if (conflict) throw Error('Sürüm çakıştı. Bölüm listesinden güncel taslağı açabilirsin.')
   if (!dirty && action === 'save') return
   const ticket = version
   const data = { id: level.id, rev: meta.rev, level: clone(gesture?.old?.data ?? level) }
@@ -198,7 +205,7 @@ async function save(action = 'save') {
   await saving
 }
 function autoSave() {
-  if (dirty && !conflict && !sessionExpired) save().catch((error) => toast(error.message))
+  if (dirty && !switching && !conflict && !sessionExpired) save().catch((error) => toast(error.message))
 }
 function scheduleSave() {
   clearTimeout(saveTimer)
@@ -246,13 +253,22 @@ function edit(fn, merge = false) {
     refresh()
   }
 }
-async function open(id) {
-  await save()
-  const data = await api('slot/' + id)
-  meta = data
-  level = normalize(data.draft || data.published || data.original, data.original)
+async function switchSlot(request) {
+  if (switching) return
+  switching = true
+  $('header').inert = $('#desk').inert = true
   try {
-    localStorage.setItem('av-editor-slot', id)
+    const data = await request()
+    level = normalize(data.draft || data.published || data.original, data.original)
+    meta = data
+  } finally {
+    switching = false
+    $('header').inert = $('#desk').inert = false
+  }
+  clearTimeout(saveTimer)
+  retryDelay = 0
+  try {
+    localStorage.setItem('av-editor-slot', level.id)
   } catch {}
   dirty = false
   feedback = ''
@@ -264,6 +280,33 @@ async function open(id) {
   dialog.close()
   fit()
   refresh()
+}
+async function prepareSwitch() {
+  if (conflict) return
+  try {
+    await save()
+  } catch (error) {
+    // A conflict needs a decision. Any other save failure must keep this slot open.
+    if (!conflict) throw error
+  }
+}
+async function open(id) {
+  await prepareSwitch()
+  const load = () => switchSlot(() => api('slot/' + id))
+  if (!conflict) return load()
+  const same = id === level.id
+  ask(
+    same ? 'Güncel sürüm açılsın mı?' : id + '. bölüm açılsın mı?',
+    'Bu sekmedeki değişiklikler kaydedilmedi. Devam edersen yerel değişiklikler kaybolacak. Sunucudaki taslak korunacak.',
+    same ? 'Güncel sürümü aç' : 'Bölümü aç',
+    load,
+  )
+  dialog
+    .querySelector('footer')
+    .insertAdjacentHTML(
+      'beforebegin',
+      button('backup', 'Yerel kopyayı JSON olarak indir', 'download', 'raised'),
+    )
 }
 function inspect() {
   const e = primary()
@@ -1117,12 +1160,15 @@ const fileActions = {
       },
     ),
   download: () => {
+    fileActions.backup()
+    dialog.close()
+  },
+  backup: () => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(level, null, 2)], { type: 'application/json' }))
     a.download = 'atesvesu-' + level.id + '.json'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-    dialog.close()
   },
   import: () => $('#import').click(),
   original: () => replace(meta.original, 'İlk tasarıma dön'),
@@ -1159,11 +1205,15 @@ function replace(
   })
 }
 async function list(copy = false) {
-  await save()
+  if (copy) await save()
+  else await prepareSwitch()
   const slots = await api('slots')
   modal(
     copy ? 'Başka bölümden kopyala' : 'Bölüm seç',
-    '<input type="search" placeholder="Bölüm ara" aria-label="Bölüm ara"><div class="rows">' +
+    (conflict
+      ? '<p>Başka bir sekme bu bölümü değiştirdi. Güncel sürümü veya başka bir bölümü seçebilirsin.</p>'
+      : '') +
+      '<input type="search" placeholder="Bölüm ara" aria-label="Bölüm ara"><div class="rows">' +
       slots
         .map((s) =>
           button(
@@ -1242,6 +1292,7 @@ const actions = {
   close: () => dialog.close(),
   open: () => list(),
   save: async () => {
+    if (conflict) return list()
     await save('save')
     toast('Değişiklikler kaydedildi.')
   },
@@ -1414,7 +1465,7 @@ const actions = {
 }
 async function act(id) {
   try {
-    if (!id || !level || gesture) return
+    if (!id || !level || switching || gesture) return
     if (Object.hasOwn(actions, id)) return await actions[id]()
     const [, what, n] = id.match(/^([a-z]+)(\d+)$/) || []
     const index = Number(n)
@@ -1469,7 +1520,7 @@ $('#import').onchange = async (event) => {
   }
 }
 document.addEventListener('keydown', (e) => {
-  if (!level || dialog.open || gesture) return
+  if (!level || switching || dialog.open || gesture) return
   if (e.target.id === 'spacing') {
     // Leave native list navigation and numeric type-ahead alone, including macOS popups.
     const shortcut =
