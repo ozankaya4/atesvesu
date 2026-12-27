@@ -1,12 +1,9 @@
 // Plays a level with ordinary key presses. Shared by the tests of the drawn levels.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { levels } from '../public/levels.js'
-import { normalize } from '../admin/model.js'
 import { begin, advance, actorHeight, actorRadius, finishDuration } from '../public/physics.js'
 
-export const design = (id) =>
-  normalize(JSON.parse(readFileSync(new URL('designs/' + id + '.json', import.meta.url))), levels[id - 1])
+export const design = (id) => structuredClone(levels[id - 1])
 
 export function player(level) {
   const state = begin(level)

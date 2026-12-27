@@ -1,4 +1,5 @@
 import { nodes } from './tree.js'
+import { designs } from './designs.js'
 
 export const width = 1200,
   height = 680
@@ -122,56 +123,6 @@ const race = 'Aynı anda yola çıkın, en iyi sürenizi yakalayın.'
 const split = 'Diğer yoldaki geçidi kendi kolunuzla açın.'
 
 const courses = [
-  climb(
-    'İlk Adım',
-    'Kendi renginden geç, diğerinin ve yeşilin üzerinden atla.',
-    42,
-    [4, 4],
-    'f6 r6 s12 b12 p17:1.6',
-    'L0@6 r9 G0@12 b16',
-    'b7 s10 r13 f16',
-  ),
-  climb(
-    'İki Anahtar',
-    pad,
-    48,
-    [-4, 5, 3],
-    's6 b6 f14 r14',
-    'P0@6 G0@10 L0@13 p16:1.8',
-    'f9:2.2 r9 b15',
-    'p10:2 b14 r17',
-  ),
-  parallel('Yarış Başlıyor', race, 10, 'f5 r5 s10:1.7 p16 r20', 's5 b5 f10:1.7 p16 b20'),
-  climb(
-    'Yol Ayrımı',
-    crate,
-    55,
-    [3, 4.5, 5],
-    'r4 C6:10 P0@10 G0@14 b17',
-    's7 b7 f13 r13',
-    'p8 P1@12 G1@16 L1@18',
-    's9 r13 b17',
-  ),
-  climb(
-    'Dönen Sular',
-    lift,
-    55,
-    [-4.5, 5, 3.5],
-    'p6 b9 s12 r17',
-    'f8 r8 p14:2.4',
-    'P0@6 G0@11 L0@15 b18',
-    's8 b8 f16 r16',
-  ),
-  parallel('Çapraz Koşu', race, 11, 's5 p11:6 *11 r11:85 f18 r18', 'f5 p11:6 *11 b11:85 s18 b18', true),
-  (id) =>
-    build(id, 'Kayıp İnci', crystal, 40, (lane, step) => {
-      lane(0, 0, 24, 'A7 B17 f5 s19 p12:6 *12')
-      step(1, 0, 3)
-      step(1, 21, 24)
-      lane(2, 3.8, 8.4, 'R4.6 L0@6')
-      lane(2, 15.6, 20.2, 'S19.4 l1@18')
-      lane(3, 8.7, 15.3, 'G1@10 d12 G0@14')
-    }),
   parallel('Yankı', split, 22, 'f5 r5 L0@8 G1@13 p17:2.3 r20', 's5 b5 L1@8 G0@13 p17:2.3 b20', true),
   climb(
     'Taş Köprü',
@@ -385,7 +336,7 @@ const courses = [
       lane(6, 10.7, 13.3, 'R11.2 d12 S12.8')
     }),
 ]
-export const levels = courses.map((create, index) => create(index + 1))
+export const levels = [...designs, ...courses.map((create, index) => create(designs.length + 1 + index))]
 
 // Free practice rooms never participate in campaign progress or matchmaking.
 const ledge = (left, top, width, depth = 30) => ({ left, top, width, depth })

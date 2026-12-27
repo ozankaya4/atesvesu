@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import WebSocket from 'ws'
 import { createGame } from '../server.js'
+import { levels } from '../public/levels.js'
 import { setTimeout as wait } from 'node:timers/promises'
 
 async function connect(context, options = { grace: 2000 }) {
@@ -62,7 +63,7 @@ test('invite roles, queue isolation, closed seats, reconnect, synced pause, lock
   back.send({ type: 'input', keys: 2, number: 1 })
   const frame = await guest.get('frame')
   assert.equal(frame.acks[1], 1)
-  assert.ok(frame.game.players[1].left > 123)
+  assert.ok(frame.game.players[1].left > levels[0].spawns[1].left)
   back.send({ type: 'map' })
   assert.equal((await back.get('room')).mode, 'map')
   back.send({ type: 'level', id: 32 })
