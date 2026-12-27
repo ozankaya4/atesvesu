@@ -364,6 +364,21 @@ function pauseMenu() {
   )
 }
 let transit = 0
+// How closely the partner is tied to a moving machine, from 0 to 1.
+let coupled = 0
+function nearMachine(level, state, actor) {
+  const close = (middle, width, top) =>
+    Math.abs(actor.left - middle) < width / 2 + 60 && Math.abs(actor.top - top) < 150
+  return (
+    (level.platforms || []).some((deck, index) =>
+      close(deck.left + deck.width / 2, deck.width, deck.top + state.platforms[index].offset),
+    ) ||
+    (level.swings || []).some(({ center, top, width, drop }, index) => {
+      const { angle } = state.swings[index]
+      return close(center + drop * Math.sin(angle), width, top + drop * Math.cos(angle))
+    })
+  )
+}
 function updateFrame(game, ack) {
   // The predicted frame may already hold the gem. Compare confirmed states only.
   if (frame && game.found !== room.game.found) tone([880, 1320], 0.085)
@@ -425,9 +440,14 @@ function loop(stamp) {
     const other = 1 - role
     const players = frame.players.map((actor) => ({ ...actor }))
     // Render riders and their support at the same predicted instant.
-    if (!level.practice && !frame.crates.length && !frame.platforms.length && !frame.swings.length)
-      for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load'])
-        players[other][key] = smooth(previous.players[other][key], game.players[other][key])
+    const beside = nearMachine(level, frame, players[other])
+    // Change over gradually, before the feet reach the machine.
+    coupled = Math.max(0, Math.min(1, coupled + (beside ? 0.08 : -0.08)))
+    if (!level.practice && !frame.crates.length)
+      for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load']) {
+        const past = smooth(previous.players[other][key], game.players[other][key])
+        players[other][key] = past + (players[other][key] - past) * coupled
+      }
     for (const i of [0, 1]) players[i].door = smooth(previous.players[i].door, game.players[i].door)
     const switches = game.switches.map((amount, i) => {
       const pad = level.pads[i]
