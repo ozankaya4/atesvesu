@@ -27,6 +27,8 @@ export { actorHeight, actorRadius }
 export const closeAfter = 37
 export const finishDuration = closeAfter + 17
 export const gateLength = 138
+// A gate in a low doorway has its own length.
+export const gateSpan = (gate) => gate.length ?? gateLength
 export const leverDuration = 36
 export const leverStrike = 28
 export const leverCatch = 21
@@ -205,13 +207,13 @@ function switches(level, state) {
         (body) =>
           Math.abs(body.left - gate.left) < (body.rise === undefined ? 28 : 39) &&
           body.top <= gate.top + 1 &&
-          body.top > gate.top - gateLength,
+          body.top > gate.top - gateSpan(gate),
       ) ||
         state.balls.some(
           (ball) =>
             Math.abs(ball.left - gate.left) < ballRadius + 16 &&
             ball.top <= gate.top + 1 &&
-            ball.top > gate.top - gateLength,
+            ball.top > gate.top - gateSpan(gate),
         ))
     state.gates[index] = approach(state.gates[index], open || occupied ? 1 : 0, 1 / 26)
   }
@@ -356,7 +358,12 @@ function moveCrates(level, state, tracks) {
       else block(-Infinity, ramp.left + ramp.width, end, top)
     }
     level.gates.forEach((gate, i) =>
-      block(gate.left - 16, gate.left + 16, gate.top - gateLength, gate.top - state.gates[i] * gateLength),
+      block(
+        gate.left - 16,
+        gate.left + 16,
+        gate.top - gateSpan(gate),
+        gate.top - state.gates[i] * gateSpan(gate),
+      ),
     )
     for (const other of state.crates)
       if (other !== box)
@@ -472,10 +479,10 @@ const lifted = (level, ticks) =>
 // The moving parts of a level as the balls meet them during this tick.
 const surroundings = (level, state, tracks, before) => ({
   tracks: [...tracks, ...lifted(level, state.ticks)],
-  gates: level.gates.map(({ left, top }, index) => ({
-    left,
-    top: top - gateLength,
-    bottom: top - state.gates[index] * gateLength,
+  gates: level.gates.map((gate, index) => ({
+    left: gate.left,
+    top: gate.top - gateSpan(gate),
+    bottom: gate.top - state.gates[index] * gateSpan(gate),
   })),
   plates: level.pads.flatMap(({ left, top, lever }, index) =>
     lever
@@ -628,8 +635,8 @@ function motion(level, state, role, keys, tracks) {
     }
   }
   for (const [index, gate] of level.gates.entries()) {
-    const bottom = gate.top - state.gates[index] * gateLength
-    wall(gate.left - 16, gate.left + 16, gate.top - gateLength, bottom)
+    const bottom = gate.top - state.gates[index] * gateSpan(gate)
+    wall(gate.left - 16, gate.left + 16, gate.top - gateSpan(gate), bottom)
   }
   for (const crate of state.crates) {
     if (
@@ -723,7 +730,8 @@ function motion(level, state, role, keys, tracks) {
     for (const ramp of level.ramps || [])
       if (!ramp.ceiling) underside(ramp.left, ramp.width, Math.max(ramp.top, ramp.end))
     for (const [index, gate] of level.gates.entries())
-      if (state.gates[index] < 1) underside(gate.left - 16, 32, gate.top - state.gates[index] * gateLength)
+      if (state.gates[index] < 1)
+        underside(gate.left - 16, 32, gate.top - state.gates[index] * gateSpan(gate))
     for (const crate of state.crates) {
       if (Math.abs(target - crate.left) >= 34 || player.top - actorHeight < crate.oldY - 0.01) continue
       if (next - actorHeight < crate.top - crate.rise && crate.top - crate.rise >= ceiling) {

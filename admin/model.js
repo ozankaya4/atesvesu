@@ -21,6 +21,8 @@ export const collections = [
 // The same depth as in public/machines.js. The two modules have no import path in common.
 export const platformDepth = 22
 export const ballRadius = 16
+export const gateLength = 138
+export const channels = 5
 const max = {
   floors: 160,
   slopes: 32,
@@ -84,10 +86,12 @@ function clean(key, o) {
   if (['exits', 'crates', 'balls'].includes(key)) return pos
   if (key === 'gates' || key === 'pads') {
     check(Number.isInteger(o.channel))
-    const signal = { ...pos, channel: num(o.channel, 0, 3) }
-    return key === 'gates'
-      ? signal
-      : { ...signal, lever: o.lever === true, rest: o.lever === true ? (o.rest === -1 ? -1 : 1) : 0 }
+    const signal = { ...pos, channel: num(o.channel, 0, channels - 1) }
+    if (key === 'gates')
+      return (o.length ?? gateLength) === gateLength
+        ? signal
+        : { ...signal, length: num(o.length, 40, gateLength) }
+    return { ...signal, lever: o.lever === true, rest: o.lever === true ? (o.rest === -1 ? -1 : 1) : 0 }
   }
   if (key === 'pools' || key === 'gems') {
     check([0, 1, 2].includes(o.role))
@@ -101,7 +105,7 @@ function clean(key, o) {
   if (key === 'ramps') pos.ceiling = o.ceiling === true
   if (key === 'platforms') {
     check(Number.isInteger(o.channel))
-    pos.channel = num(o.channel, 0, 3)
+    pos.channel = num(o.channel, 0, channels - 1)
     pos.travel = num(o.travel, -600, 600)
   }
   return pos
@@ -258,7 +262,16 @@ export function validate(l) {
         l.floors.some(
           (f) => Math.abs(f.top - y) < 0.01 && px >= f.left - 0.01 && px <= f.left + f.width + 0.01,
         )
+      const hung =
+        key === 'gates' &&
+        l.floors.some(
+          (f) =>
+            (Math.abs(f.left + f.width - x + 16) < 0.01 || Math.abs(f.left - x - 16) < 0.01) &&
+            f.top < y &&
+            f.top + f.depth > y - (obj.length ?? gateLength),
+        )
       if (
+        !(hung && obj.length) &&
         ['pools', 'pads', 'gates', 'fans'].includes(key) &&
         (!floorAt(x) || (['pools', 'fans'].includes(key) && (!floorAt(x + w) || !floorAt(x + w / 2))))
       )

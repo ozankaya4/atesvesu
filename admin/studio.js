@@ -2,7 +2,15 @@ import { begin, advance, stepMs, formatTime, elapsed } from '/physics.js'
 import { moveMachines, along, covers } from '/machines.js'
 import { render, backgroundReady } from '/render.js'
 import { SharedKeyboard } from '/local.js'
-import { collections, normalize, validate, blocksPublishing, insideStone, platformDepth } from './model.js'
+import {
+  collections,
+  normalize,
+  validate,
+  blocksPublishing,
+  insideStone,
+  gateLength,
+  platformDepth,
+} from './model.js'
 import {
   palette,
   clamp,
@@ -37,7 +45,7 @@ const clone = structuredClone,
   paper = $('#paper'),
   overlay = $('#overlay'),
   ctx = overlay.getContext('2d')
-const colors = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493']
+const colors = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493', '#6f9dff']
 const tags = { duo: 'İşbirliği', race: 'Zamana karşı', gem: 'Beyaz elmas' }
 let level,
   meta,
@@ -403,6 +411,7 @@ function inspect() {
           field('drop', 'Zincir boyu', o.drop, 40, 500) +
           field('start', 'Başlangıç açısı (°)', (o.start * 180) / Math.PI, -35.5, 35.5, 0.5, true)
       if (k === 'fans') panel += field('reach', 'Süzülme yüksekliği', o.reach, 40, 640)
+      if (k === 'gates') panel += field('length', 'Yükseklik', o.length ?? gateLength, 40, gateLength)
       if (k === 'platforms') panel += field('travel', 'Hareket', o.travel, -600, 600)
       if (k === 'seesaws')
         panel += field('limit', 'Açı sınırı (°)', (o.limit * 180) / Math.PI, 1.44, 37.24, 0.5, true)
@@ -797,8 +806,10 @@ function outline(e, color, active) {
     }
 }
 // Curve into the middle of a gate, or into the face of a platform.
-function linkEnd({ left, top, width }) {
-  return width ? [left + width / 2, top - 60, left + width / 2, top + 11] : [left, top - 18, left, top - 84]
+function linkEnd({ left, top, width, length = gateLength }) {
+  return width
+    ? [left + width / 2, top - 60, left + width / 2, top + 11]
+    : [left, top - 18, left, top - length * 0.6]
 }
 function draw(redraw = true) {
   if (!level || game) return

@@ -3,7 +3,7 @@ import { platformDepth, ballRadius, basketTop, swingBar } from './machines.js'
 import {
   liftTop,
   speed,
-  gateLength,
+  gateSpan,
   leverStrike,
   leverDuration,
   actorHeight,
@@ -23,7 +23,7 @@ const image = (path) => {
 const hall = image('hall.webp')
 const tone = ['#ff6030', '#20daff', '#91f147']
 const glow = ['#ffd14b', '#adffff', '#efff56']
-const metal = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493']
+const metal = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493', '#6f9dff']
 const context = document.querySelector('#game').getContext('2d')
 let brush = context
 const backdrop = document.createElement('canvas')
@@ -260,7 +260,16 @@ function gateRoom(level, gate) {
     )
     .map((floor) => gate.top - floor.top - floor.depth)
     .filter((room) => room > 40)
-  return Math.min(gateLength, ...rooms)
+  return Math.min(gateSpan(gate), ...rooms)
+}
+// A gate without stone above it keeps its frame inside its own opening.
+function gateFrame(level, gate) {
+  const upper = gate.top - gateRoom(level, gate)
+  const held = level.floors.some(
+    ({ left, top, width, depth }) =>
+      gate.left > left && gate.left < left + width && upper - 8 > top && upper - 8 < top + depth,
+  )
+  return held || !gate.length ? { upper: upper - 13, half: 23 } : { upper, half: 16 }
 }
 function fanHousing({ left, top, width }) {
   const middle = left + width / 2
@@ -332,9 +341,9 @@ function base(level) {
     brush.restore()
   }
   for (const gate of level.gates) {
-    const upper = gate.top - gateRoom(level, gate) - 13
-    box(gate.left - 23, upper, 46, 16, '#665f3b', 4, '#221e19')
-    box(gate.left - 20, upper + 2, 40, 4, metal[gate.channel], 2)
+    const { upper, half } = gateFrame(level, gate)
+    box(gate.left - half, upper, 2 * half, 16, '#665f3b', 4, '#221e19')
+    box(gate.left - half + 3, upper + 2, 2 * half - 6, 4, metal[gate.channel], 2)
   }
   brush = context
   cached = level
@@ -595,6 +604,9 @@ function buttonPad({ left, top, channel }, stroke, load, [before, after]) {
   const y = top - height
   brush.save()
   brush.translate(left, 0)
+  brush.beginPath()
+  brush.rect(-before, y - 4, before + after, height + 12)
+  brush.clip()
   box(-plateEdge, top - 3, plateEdge * 2, 6, '#775a2e', 2, '#121b15')
   for (const sign of [-1, 1]) {
     box(sign * 12 - 3, y, 6, height, '#a8894d', 2, '#231e16')
@@ -604,9 +616,6 @@ function buttonPad({ left, top, channel }, stroke, load, [before, after]) {
   const rim = plateEdge
   poly(
     [
-  brush.beginPath()
-  brush.rect(-before, y - 4, before + after, height + 12)
-  brush.clip()
       [-rim, top],
       [-face, y],
       [face, y],
@@ -849,7 +858,8 @@ function mechanisms(level, state) {
   machinery(level, state)
   for (const [index, gate] of level.gates.entries()) {
     const { left, top, channel } = gate
-    const offset = gateLength * state.gates[index]
+    const span = gateSpan(gate)
+    const offset = span * state.gates[index]
     brush.save()
     brush.beginPath()
     const room = gateRoom(level, gate)
@@ -859,7 +869,7 @@ function mechanisms(level, state) {
       light(left, top - room, 38, metal[channel] + '8a')
       box(left - 16, top - 2, 32, 3, metal[channel], 2)
     }
-    for (let segment = 0; segment < 6; segment++) {
+    for (let segment = 0; segment < span / 23; segment++) {
       const row = top - 23 - segment * 23 - offset
       if (row + 23 < top - room) break
       box(left - 15, row, 30, 22, fade(row, 22, '#98835e', '#4c5146', '#202923'), 3, '#0a1715')

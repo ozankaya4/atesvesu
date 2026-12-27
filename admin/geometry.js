@@ -1,4 +1,4 @@
-import { ballRadius, collections, platformDepth } from './model.js'
+import { ballRadius, collections, gateLength, platformDepth } from './model.js'
 export const palette = [
   ['floors', 'Zemin', { width: 180, depth: 30 }],
   ['slopes', 'Yamaç', { width: 140, end: 90 }],
@@ -56,7 +56,7 @@ export function bounds({ k, o }) {
     case 'pads':
       return o.lever ? [x - 37, y - 47, 74, 50] : [x - 38, y - 19, 76, 21]
     case 'gates':
-      return [x - 23, y - 151, 46, 151]
+      return [x - 23, y - (o.length ?? gateLength) - 13, 46, (o.length ?? gateLength) + 13]
     case 'lifts':
       return [x, y - 151, w, 170]
     case 'seesaws':
@@ -131,6 +131,7 @@ export function handles({ k, o }) {
       [o.center - w / 2, y, 'l'],
       [o.center + w / 2, y, 'r'],
     ]
+  if (k === 'gates') return [[x, y - (o.length ?? gateLength), 'length']]
   if (!w) return []
   const mid = y + (o.depth || 16) / 2
   const h = [
@@ -158,7 +159,8 @@ export function resize(entry, src, key, x, y) {
   if (key === 'goal') {
     const travel = Math.round(y - platformDepth / 2 - o.top)
     o.travel = clamp(travel, Math.min(0, 45 - o.top), 680 - platformDepth - o.top)
-  } else if (key === 'air') o.reach = clamp(Math.round(o.top - y), 40, Math.max(40, Math.min(640, o.top)))
+  } else if (key === 'length') o.length = clamp(Math.round(o.top - y), 40, gateLength)
+  else if (key === 'air') o.reach = clamp(Math.round(o.top - y), 40, Math.max(40, Math.min(640, o.top)))
   else if (key === 'bar') o.drop = clamp(Math.round(y - o.top), 40, Math.max(40, Math.min(500, 655 - o.top)))
   else if (key === 'axle') o.axle = clamp(y, 24, Math.max(24, o.top - o.travel - 100))
   else if (key.startsWith('plate')) {
