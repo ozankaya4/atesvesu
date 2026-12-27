@@ -278,6 +278,92 @@ function pool({ left, top, width, role }, time) {
     if (wave > 0.6) box(column, top - 8 - 16 * (wave - 0.6), 3, 4, glow[role], 2)
   }
 }
+// The far bank is painted before the dragons. The translucent near bank
+// crosses their shins, with a wake that travels out from the contact point.
+function surface(pool, actor, time) {
+  const { left, top, width, role } = pool
+  const color = tone[role]
+  const motion = Math.min(1, Math.abs(actor.horizontal) / 5)
+  brush.save()
+  brush.beginPath()
+  brush.roundRect(left, top - 16, width, 33, [0, 0, 9, 9])
+  brush.clip()
+  const wave = new Path2D()
+  for (let x = 0; x <= width; x += 2) {
+    const dx = left + x - actor.left
+    const distance = Math.abs(dx)
+    const wake = (2 + motion * 2) * Math.sin(distance * 0.27 - time * 14) * Math.exp(-distance / 26)
+    const y = top - 3 + 2 * Math.sin(x / 8 + time * 4) + wake
+    if (!x) wave.moveTo(left, y)
+    else wave.lineTo(left + x, y)
+  }
+  const water = new Path2D(wave)
+  water.lineTo(left + width, top + 18)
+  water.lineTo(left, top + 18)
+  water.closePath()
+  brush.fillStyle = fade(
+    top - 5,
+    22,
+    color + '70',
+    role ? '#008ce0ab' : '#f23912c4',
+    role ? '#0063c0f2' : '#ba2505f2',
+  )
+  brush.fill(water)
+  brush.strokeStyle = glow[role]
+  brush.lineWidth = 3
+  brush.stroke(wave)
+  brush.strokeStyle = '#fffadab0'
+  brush.lineWidth = 1.3
+  for (let i = 0; i < 2; i++) {
+    const progress = (time * 2.3 + i * 0.5) % 1
+    brush.globalAlpha = 1 - progress
+    brush.beginPath()
+    brush.ellipse(
+      actor.left - actor.horizontal * progress * 4,
+      top,
+      9 + progress * 25,
+      2 + progress * 4,
+      0,
+      0,
+      Math.PI,
+    )
+    brush.stroke()
+  }
+  brush.restore()
+}
+
+function splash({ left, top, role, born, out }, time) {
+  const t = (time - born) / 0.43
+  if (t >= 1 || t < 0) return
+  brush.save()
+  brush.translate(left, top - 2)
+  brush.globalAlpha = 1 - t * t
+  const amount = out ? 0.7 : 1
+  for (const sign of [-1, 1]) {
+    const h = Math.sin(Math.PI * Math.min(1, t * 1.7)) * 17 * amount
+    const dx = sign * (3 + t * 27)
+    if (h > 0) {
+      brush.beginPath()
+      brush.moveTo(0, 0)
+      brush.quadraticCurveTo(dx, -3, dx * 1.4, -h)
+      brush.quadraticCurveTo(dx + 3 * sign, 2, dx * 1.8, 2)
+      brush.fillStyle = tone[role]
+      brush.fill()
+      brush.lineWidth = 1.6
+      brush.strokeStyle = glow[role]
+      brush.stroke()
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = sign * (5 + t * (14 + i * 8))
+      const y = t * (t * 110 - amount * (78 + ((i * 17 + (sign + 1) * 7) % 47)))
+      if (y > 5) continue
+      const size = (2.2 + (i % 3)) * (1 - t)
+      box(x - size, y - size, 2 * size, 2.8 * size, tone[role], size, glow[role], 1)
+    }
+  }
+  brush.restore()
+}
+
 function lever({ left, top, channel }, angle, ticks, active) {
   const moving = ticks < leverDuration
   const color = metal[channel]
@@ -370,7 +456,79 @@ function mechanisms(level, state) {
   }
 }
 
-export function render(level, state, me, time) {
+// Time keeps running for the short retry window after simulation has stopped.
+function burst(actor, role, age) {
+  const t = (age - 0.25) / 0.84
+  if (t < 0 || t >= 1) return
+  const color = tone[role]
+  brush.save()
+  brush.translate(actor.left - actor.face * 10, actor.top - 57)
+  brush.globalAlpha = (1 - t) ** 2
+  light(0, 0, 76, color + 'f0')
+  brush.strokeStyle = glow[role]
+  brush.lineWidth = 3 * (1 - t)
+  brush.beginPath()
+  brush.arc(0, 0, 9 + 55 * (1 - (1 - t) ** 3), 0, Math.PI * 2)
+  brush.stroke()
+  brush.globalAlpha = 1 - t * t
+  for (let i = 0; i < 22; i++) {
+    const angle = i * 2.4
+    const radius = (24 + ((i * 17) % 59)) * (2 * t - t * t)
+    const x = Math.cos(angle) * radius
+    const y = Math.sin(angle) * radius + t * (t * (role ? 84 : 42) - 40)
+    const r = (2 + (i % 5)) * (1 - t * 0.8)
+    brush.save()
+    brush.translate(x, y)
+    brush.rotate(angle + 4 * t)
+    if (role) {
+      box(-r, -r, 2 * r, 2 * r, color + 'cb', r, glow[role], 1.3)
+      box(-0.6 * r, -0.6 * r, 0.7 * r, 0.5 * r, '#fff', 1)
+    } else {
+      poly(
+        [
+          [0, -r * 1.7],
+          [r, 0],
+          [0, r],
+          [-r, 0],
+        ],
+        glow[role],
+        color,
+        1.4,
+      )
+    }
+    brush.restore()
+  }
+  brush.restore()
+}
+
+function defeat(actor, role, age, time) {
+  if (actor.top > 680) actor = { ...actor, top: 679 }
+  const spring = Math.min(1, Math.max(0, (age - 0.075) / 0.32))
+  const lift = Math.sin(spring * Math.PI * 0.68)
+  const squish = Math.sin(Math.min(1, age / 0.15) * Math.PI)
+  const fadeOut = ease(Math.max(0, Math.min(1, (age - 0.25) / 0.15)))
+  if (fadeOut < 1) {
+    brush.save()
+    brush.translate(actor.left - actor.face * lift * 10, actor.top - 23 - 34 * lift + 5 * squish)
+    brush.rotate(-actor.face * spring * 0.72)
+    const shrink = 1 - fadeOut * 0.84
+    brush.scale((1 + squish * 0.21) * shrink, (1 - squish * 0.28) * shrink)
+    brush.translate(0, 23)
+    brush.globalAlpha = 1 - fadeOut
+    light(0, -21, 48, tone[role] + 'a0')
+    dragon(
+      brush,
+      { ...actor, horizontal: 0, grounded: age < 0.08, velocity: -5 + spring * 7 },
+      role,
+      time,
+      true,
+    )
+    brush.restore()
+  }
+  burst(actor, role, age)
+}
+
+export function render(level, state, me, time, effects) {
   if (!state) return
   if (cached !== level) base(level)
   brush.drawImage(backdrop, 0, 0)
@@ -387,6 +545,7 @@ export function render(level, state, me, time) {
   })
   for (const role of me === null ? [0, 1] : [1 - me, me]) {
     const actor = state.players[role]
+    if (state.dead === role) continue
     const entering = state.finishedAt
       ? ease(Math.min(1, Math.max(0, (state.ticks - state.finishedAt - 10) / 26)))
       : 0
@@ -396,7 +555,7 @@ export function render(level, state, me, time) {
       actor.left + (level.exits[role].left - actor.left) * entering,
       actor.top + actor.depth - 9 * entering,
     )
-    brush.globalAlpha = state.dead === role ? 0.3 : 1 - entering * entering
+    brush.globalAlpha = 1 - entering * entering
     const scale = 1 - entering * 0.46
     brush.scale(scale, scale)
     light(0, -21, 44, tone[role] + '60')
@@ -427,9 +586,14 @@ export function render(level, state, me, time) {
         )
       }
     }
-    dragon(brush, actor, role, time, state.dead === role)
+    dragon(brush, actor, role, time)
     brush.restore()
   }
+  if (state.dead >= 0) defeat(state.players[state.dead], state.dead, time - effects.deathAt, time)
+  for (const actor of state.players) {
+    if (actor.pool >= 0 && actor.depth > 0) surface(level.pools[actor.pool], actor, time)
+  }
+  for (const spray of effects.splashes) splash(spray, time)
   // Draw handles in front so a player crossing the pivot cannot obscure the throw.
   for (const [index, pad] of level.pads.entries()) {
     if (pad.lever)

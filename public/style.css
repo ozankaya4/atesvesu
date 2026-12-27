@@ -647,6 +647,10 @@ body.map main {
   max-width: 88vw;
   text-align: center;
 }
+.banner.defeat {
+  margin-block: 15vh;
+  padding: 0.65em 1.3em;
+}
 .banner h2 {
   margin-bottom: 0.22em;
 }

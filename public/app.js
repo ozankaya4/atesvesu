@@ -1,7 +1,7 @@
 import * as view from './views.js'
 import { levels } from './levels.js'
 import { cleanScores, combine, unlocked } from './tree.js'
-import { formatTime, elapsed, predict, stepMs, closeAfter } from './physics.js'
+import { formatTime, elapsed, predict, stepMs, closeAfter, leverStrike } from './physics.js'
 import { render, dust } from './render.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
@@ -80,7 +80,21 @@ function enableAudio() {
   audio ??= new AudioContext()
   if (audio.state === 'suspended') audio.resume().catch(() => {})
 }
-function motionCues(game) {
+function motionCues(game, level, time) {
+  const deathAt = game.dead < 0 ? null : (effects?.deathAt ?? time)
+  const splashes = effects ? effects.splashes.filter((drop) => time - drop.born < 0.43) : []
+  const pools = game.players.map((actor) => actor.pool)
+  for (const [role, actor] of game.players.entries()) {
+    const before = effects?.pools[role] ?? -1
+    if (before === actor.pool || (!effects && game.dead !== role)) continue
+    const out = actor.pool < 0
+    const pool = level.pools[out ? before : actor.pool]
+    if (!pool) continue
+    const left = Math.max(pool.left + 8, Math.min(pool.left + pool.width - 8, actor.left))
+    splashes.push({ left, top: pool.top, role: pool.role, born: time, out })
+    if (!out && game.dead < 0) tone(role ? [527, 830, 610] : [185, 236], 0.045)
+  }
+  const strokes = game.leverTicks.slice()
   const [fire, water] = game.players
   const bump = Math.max(fire.bump, water.bump)
   const shove = Math.max(fire.shove, water.shove)
@@ -88,12 +102,14 @@ function motionCues(game) {
   const closing = game.finishedAt && game.ticks - game.finishedAt >= closeAfter
   if (effects) {
     if (bump > effects.bump) tone([153, 92], 0.047)
-    if (shove > effects.shove) tone([217, 395, 290], 0.04)
+    if (shove > effects.shove) tone([165, 120], 0.067)
+    if (strokes.some((tick, i) => tick >= leverStrike && effects.strokes[i] < leverStrike))
+      tone([145, 79, 56], 0.058)
     else if (game.active !== effects.active) tone([290, 410])
     if (doors > effects.doors) tone([440, 659, 880], 0.085)
     if (doors < effects.doors || (closing && !effects.closing)) tone([330, 196], 0.07)
   }
-  effects = { bump, shove, doors, closing, active: game.active }
+  effects = { bump, shove, doors, closing, active: game.active, deathAt, pools, splashes, strokes }
 }
 document.addEventListener('pointerdown', enableAudio)
 function modalView(type, content) {
@@ -114,6 +130,7 @@ function display(name, content = '') {
   main.innerHTML = content
   hud.hidden = field.hidden = name !== 'play'
   notice.innerHTML = ''
+  notice.style.alignItems = ''
   lastCue = ''
   close()
 }
@@ -350,8 +367,8 @@ function loop(stamp) {
     }
     for (const i of [0, 1]) frame.players[i].door = smooth(previous.players[i].door, game.players[i].door)
   }
-  motionCues(game)
-  render(level, frame, room.local ? null : role, stamp / 1000)
+  motionCues(game, level, stamp / 1000)
+  render(level, frame, room.local ? null : role, stamp / 1000, effects)
   const cue =
     game.dead >= 0
       ? 'lost'
@@ -368,7 +385,10 @@ function loop(stamp) {
       : cue === 'lost'
         ? roleName(game.dead) + ' düştü. Yeniden başlıyorsunuz…'
         : 'Eksik beyaz elmas var!'
-  notice.innerHTML = cue ? '<div class="banner">' + text + '</div>' : ''
+  notice.style.alignItems = cue === 'lost' ? (game.players[game.dead].top > 340 ? 'start' : 'end') : ''
+  notice.innerHTML = cue
+    ? '<div class="banner' + (cue === 'lost' ? ' defeat' : '') + '">' + text + '</div>'
+    : ''
 }
 
 function configure() {
