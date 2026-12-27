@@ -1,5 +1,5 @@
 import { dragon } from './dragon.js'
-import { platformDepth, basketTop, swingBar } from './machines.js'
+import { platformDepth, ballRadius, basketTop, swingBar } from './machines.js'
 import {
   liftTop,
   speed,
@@ -890,6 +890,7 @@ function mechanisms(level, state) {
       for (const y of [-42, -8]) box(left + x, top + y, 5, 5, '#ffc66d', 2, '#422409', 1)
     brush.restore()
   }
+  for (const ball of state.balls || []) stoneBall(ball)
   for (const [index, shaft] of (level.platforms || []).entries())
     platform(shaft, state.platforms[index].offset, state.active & (1 << shaft.channel))
   for (const lift of level.lifts) {
@@ -899,6 +900,90 @@ function mechanisms(level, state) {
     for (let offset = 14; offset < lift.width - 5; offset += 21)
       box(lift.left + offset, top + 9, 6, 6, '#eca426', 2)
   }
+}
+
+// A round temple stone with a chiselled sun. The carving turns, the light on it stays above.
+function stoneBall({ left, top, angle, grade = 0, grounded }) {
+  const tilt = Math.atan(grade)
+  brush.save()
+  brush.translate(left, top - ballRadius)
+  if (grounded) {
+    brush.save()
+    brush.rotate(tilt)
+    brush.beginPath()
+    brush.ellipse(0, ballRadius + 0.5, 14, 3, 0, 0, Math.PI * 2)
+    brush.fillStyle = '#04110f80'
+    brush.fill()
+    brush.restore()
+  }
+  const disc = (radius, fill, stroke, weight) => {
+    brush.beginPath()
+    brush.arc(0, 0, radius, 0, Math.PI * 2)
+    if (fill) {
+      brush.fillStyle = fill
+      brush.fill()
+    }
+    if (stroke) {
+      brush.strokeStyle = stroke
+      brush.lineWidth = weight
+      brush.stroke()
+    }
+  }
+  brush.save()
+  brush.rotate(angle)
+  disc(ballRadius - 1, '#97946a')
+  disc(ballRadius - 3, null, '#c9bd84', 1)
+  disc(ballRadius - 4.2, '#757650', '#2f3d31', 1.4)
+  for (let ray = 0; ray < 8; ray++) {
+    brush.rotate(Math.PI / 4)
+    poly(
+      [
+        [-1.9, -5.2],
+        [0, ray % 2 ? -9 : -10.8],
+        [1.9, -5.2],
+      ],
+      '#dccb8b',
+    )
+  }
+  disc(3.7, '#dccb8b', '#3a4636', 1.3)
+  // Moss and a chipped edge tell one side of the stone from the other.
+  brush.beginPath()
+  brush.arc(0, 0, ballRadius - 2.6, -0.35, 0.75)
+  brush.strokeStyle = '#7fa83a'
+  brush.lineWidth = 3.4
+  brush.stroke()
+  poly(
+    [
+      [-15, 3],
+      [-10.6, 5.2],
+      [-12.8, 8.6],
+    ],
+    '#3d4a3a',
+  )
+  brush.restore()
+  const shade = brush.createRadialGradient(-5, -7, 2, 0, 0, ballRadius)
+  shade.addColorStop(0, '#fff6cf66')
+  shade.addColorStop(0.45, '#fff6cf00')
+  shade.addColorStop(0.62, '#0c211c00')
+  shade.addColorStop(1, '#0c211c9c')
+  disc(ballRadius - 1, shade, '#0f211c', 2)
+  brush.restore()
+}
+// A few grains leap aside where a ball comes down hard.
+function dustPuff({ left, top, born, force }, time) {
+  const age = (time - born) / 0.5
+  if (age < 0 || age >= 1) return
+  brush.save()
+  brush.globalAlpha = 0.75 * (1 - age) ** 1.5
+  for (let grain = 0; grain < 10; grain++) {
+    const side = grain % 2 ? 1 : -1
+    const reach = (10 + ((grain * 7) % 13)) * (0.5 + force)
+    const spread = side * (9 + reach * (1 - (1 - age) ** 2))
+    const lift = (5 + ((grain * 5) % 9)) * force * Math.sin(Math.PI * Math.min(1, age * 1.15))
+    const size = (2 + (grain % 3)) * (1 - age * 0.5)
+    box(left + spread - size, top - lift - size * 1.6, size * 2, size * 1.6, '#cfc295', size)
+  }
+  brush.restore()
 }
 
 function platform({ left, top, width, channel }, offset, active) {
@@ -1118,6 +1203,7 @@ export function render(level, state, me, time, effects) {
     if (actor.pool >= 0 && actor.depth > 0) surface(level.pools[actor.pool], actor, time)
   }
   for (const spray of effects.splashes) splash(spray, time)
+  for (const puff of effects.dust || []) dustPuff(puff, time)
 }
 
 export function dust() {

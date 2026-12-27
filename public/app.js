@@ -12,6 +12,7 @@ import {
   plateDwell,
   plateTravel,
 } from './physics.js'
+import { ballRadius } from './machines.js'
 import { render, dust } from './render.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
@@ -122,6 +123,14 @@ function motionCues(game, level, time) {
     splashes.push({ left, top: pool.top, role: pool.role, born: time, out })
     if (!out && game.dead < 0) tone(role ? [527, 830, 610] : [185, 236], 0.045)
   }
+  const puffs = effects ? effects.dust.filter((puff) => time - puff.born < 0.5) : []
+  const falls = (game.balls || []).map((ball) => ({ left: ball.left, top: ball.top, speed: ball.velocity }))
+  for (const [index, { left, top, speed }] of falls.entries()) {
+    const lost = (effects?.falls[index]?.speed || 0) - Math.max(0, speed)
+    if (lost < 2) continue
+    puffs.push({ left, top, born: time, force: Math.min(1, lost / 6) })
+    tone([104, 62], 0.07)
+  }
   const strokes = game.leverTicks.slice()
   const loads = game.loads.slice()
   const [fire, water] = game.players
@@ -141,7 +150,20 @@ function motionCues(game, level, time) {
     if (doors > effects.doors) tone([440, 659, 880], 0.085)
     if (doors < effects.doors || (closing && !effects.closing)) tone([330, 196], 0.07)
   }
-  effects = { bump, shove, doors, closing, active: game.active, deathAt, pools, splashes, strokes, loads }
+  effects = {
+    bump,
+    shove,
+    doors,
+    closing,
+    active: game.active,
+    deathAt,
+    pools,
+    splashes,
+    strokes,
+    loads,
+    dust: puffs,
+    falls,
+  }
 }
 document.addEventListener('pointerdown', enableAudio)
 function modalView(type, content) {
@@ -364,7 +386,7 @@ function pauseMenu() {
   )
 }
 let transit = 0
-// How closely the partner is tied to a moving machine, from 0 to 1.
+// How closely the partner is tied to a moving machine or a ball, from 0 to 1.
 let coupled = 0
 function nearMachine(level, state, actor) {
   const close = (middle, width, top) =>
@@ -376,7 +398,8 @@ function nearMachine(level, state, actor) {
     (level.swings || []).some(({ center, top, width, drop }, index) => {
       const { angle } = state.swings[index]
       return close(center + drop * Math.sin(angle), width, top + drop * Math.cos(angle))
-    })
+    }) ||
+    (state.balls || []).some((ball) => close(ball.left, 2 * ballRadius, ball.top))
   )
 }
 function updateFrame(game, ack) {
