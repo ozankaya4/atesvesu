@@ -1,4 +1,5 @@
-import { liftTop, gateLength, speed, actorHeight } from './physics.js'
+import { dragon } from './dragon.js'
+import { liftTop, gateLength, leverStrike, leverDuration, actorHeight } from './physics.js'
 
 const image = (path) => {
   const sprite = new Image()
@@ -6,7 +7,6 @@ const image = (path) => {
   return sprite
 }
 const hall = image('hall.webp')
-const dragons = [image('fire.svg'), image('water.svg')]
 const tone = ['#ff6030', '#20daff', '#91f147']
 const glow = ['#ffd14b', '#adffff', '#efff56']
 const metal = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493']
@@ -278,10 +278,19 @@ function pool({ left, top, width, role }, time) {
     if (wave > 0.6) box(column, top - 8 - 16 * (wave - 0.6), 3, 4, glow[role], 2)
   }
 }
-function lever({ left, top, channel }, angle, moving, active) {
+function lever({ left, top, channel }, angle, ticks, active) {
+  const moving = ticks < leverDuration
   const color = metal[channel]
   brush.save()
   brush.translate(left, top - 7)
+  brush.beginPath()
+  brush.arc(0, 0, 32, -Math.PI / 2 - 0.89, -Math.PI / 2 + 0.89)
+  brush.lineWidth = 3
+  brush.strokeStyle = '#081a19bc'
+  brush.stroke()
+  for (const side of [-1, 1]) {
+    box(side * 24 - 5, -24, 10, 10, '#43311e', 5, '#ba9761')
+  }
   brush.save()
   brush.rotate(angle * 0.85)
   box(-4, -32, 8, 34, '#a58758', 3, '#101714', 3)
@@ -289,12 +298,14 @@ function lever({ left, top, channel }, angle, moving, active) {
   if (moving || active) light(0, -32, 30, color + 'bd')
   box(-10, -42, 20, 20, fade(-42, 20, '#fffbd2', color, '#70502f'), 10, '#0a1818', 3)
   box(-5, -39, 8, 5, '#ffffe7', 3)
-  if (moving) {
-    brush.beginPath()
-    brush.arc(0, -32, 15, 0, Math.PI * 2)
-    brush.lineWidth = 2
-    brush.strokeStyle = glow[0]
-    brush.stroke()
+  if (ticks >= leverStrike && moving) {
+    const t = (ticks - leverStrike) / (leverDuration - leverStrike)
+    brush.globalAlpha = 1 - t
+    for (const sign of [-1, 1]) {
+      const x = sign * (11 + 8 * t)
+      box(x - 2, -37 - 11 * t, 4, 6, color, 2)
+      box(5 * sign - 1, -47 - 9 * t, 3, 4, '#fff5bd', 1)
+    }
   }
   brush.restore()
   box(-21, -4, 42, 11, '#795a33', [6, 6, 1, 1], '#19221e', 3)
@@ -375,21 +386,16 @@ export function render(level, state, me, time) {
     if (!(state.found & (1 << index))) gem(spot, time)
   })
   for (const role of me === null ? [0, 1] : [1 - me, me]) {
-    const actor = state.players[role],
-      sprite = dragons[role]
-    if (!sprite?.naturalWidth) continue
+    const actor = state.players[role]
     const entering = state.finishedAt
       ? ease(Math.min(1, Math.max(0, (state.ticks - state.finishedAt - 10) / 26)))
       : 0
-    const run = Math.abs(actor.horizontal) / speed
-    const beat = actor.walk ? Math.sin(actor.left * 0.085) : Math.sin(time * 4)
-    const hop = actor.grounded ? Math.abs(beat) * 4 * run : 1
-    const bump = actor.bump / 11,
-      landing = actor.landing / 7,
-      push = actor.shove / 12
-    const impact = Math.max(0.23 * bump, 0.13 * landing, 0.08 * push)
+    const bump = actor.bump / 11
     brush.save()
-    brush.translate(actor.left + (level.exits[role].left - actor.left) * entering, actor.top - 9 * entering)
+    brush.translate(
+      actor.left + (level.exits[role].left - actor.left) * entering,
+      actor.top + actor.depth - 9 * entering,
+    )
     brush.globalAlpha = state.dead === role ? 0.3 : 1 - entering * entering
     const scale = 1 - entering * 0.46
     brush.scale(scale, scale)
@@ -421,21 +427,13 @@ export function render(level, state, me, time) {
         )
       }
     }
-    brush.scale(actor.face * (1 + impact * 0.55), 1 - impact)
-    brush.translate(0, -hop)
-    brush.rotate((actor.grounded ? run * (beat * 0.045 + 0.065) : actor.velocity * 0.009) + 0.14 * push)
-    brush.drawImage(sprite, -34, -51 + beat, 62, 53 - beat)
+    dragon(brush, actor, role, time, state.dead === role)
     brush.restore()
   }
   // Draw handles in front so a player crossing the pivot cannot obscure the throw.
   for (const [index, pad] of level.pads.entries()) {
     if (pad.lever)
-      lever(
-        pad,
-        state.switches[index],
-        Math.abs(state.levers[index] - state.switches[index]) > 0.001,
-        state.latches & (1 << pad.channel),
-      )
+      lever(pad, state.switches[index], state.leverTicks[index], state.latches & (1 << pad.channel))
   }
 }
 

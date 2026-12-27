@@ -153,7 +153,7 @@ function motion(level, state, role, keys) {
   else if (turning) acceleration = ground ? 0.85 : 0.52
   if (ground && direction && !player.horizontal) player.horizontal = direction * 0.28
   player.horizontal = approach(player.horizontal, direction * speed, acceleration)
-  if (direction) player.face = direction
+  if (direction && direction * player.horizontal >= 0) player.face = direction
   const start = player.left
   let target = clamp(start + player.horizontal, 16, width - 16)
   function wall(left, right, top, bottom) {

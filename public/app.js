@@ -343,7 +343,7 @@ function loop(stamp) {
   if (previous) {
     const portion = Math.min(1, Math.max(0, (stamp - frameAt) / 50))
     const smooth = (before, now) => before + (now - before) * portion
-    for (const key of ['top', 'left'])
+    for (const key of ['top', 'left', 'distance', 'depth', 'horizontal'])
       remote[key] = smooth(previous.players[other][key], game.players[other][key])
     for (const key of ['switches', 'gates']) {
       for (let i = 0; i < frame[key].length; i++) frame[key][i] = smooth(previous[key][i], game[key][i])
