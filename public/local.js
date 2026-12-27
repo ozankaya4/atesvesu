@@ -1,5 +1,5 @@
 import { begin, advance, elapsed, leftKey, rightKey, jumpKey, stepMs } from './physics.js'
-import { levels } from './levels.js'
+import { course } from './levels.js'
 import { combine, unlocked } from './tree.js'
 
 const letters = { KeyA: leftKey, KeyD: rightKey, KeyW: jumpKey }
@@ -36,13 +36,13 @@ export class SharedKeyboard {
 }
 
 export function startLocal(id, scores, now) {
-  if (!Number.isInteger(id) || !unlocked(id, scores)) return null
+  if (!Number.isInteger(id) || (!course(id)?.practice && !unlocked(id, scores))) return null
   return {
     local: true,
     mode: 'game',
     level: id,
     scores,
-    game: begin(levels[id - 1]),
+    game: begin(course(id)),
     paused: false,
     clock: now,
     retryAt: 0,
@@ -58,7 +58,7 @@ export function advanceLocal(room, keyboard, now) {
   room.clock = Math.max(room.clock, now - 100)
   while (room.clock + stepMs <= now) {
     room.clock += stepMs
-    advance(levels[level - 1], game, keyboard.read())
+    advance(course(level), game, keyboard.read())
     if (game.dead >= 0) {
       room.retryAt = now + 1150
       break

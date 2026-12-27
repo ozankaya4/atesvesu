@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer, WebSocket } from 'ws'
-import { levels } from './public/levels.js'
+import { levels, course } from './public/levels.js'
 import { cleanScores, combine, unlocked } from './public/tree.js'
 import { advance, begin, stepMs, elapsed } from './public/physics.js'
 
@@ -99,10 +99,10 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
       }
   }
   function start(room, id) {
-    if (!Number.isInteger(id) || !unlocked(id, room.scores)) return
+    if (!Number.isInteger(id) || (!course(id)?.practice && !unlocked(id, room.scores))) return
     room.level = id
     room.mode = 'game'
-    room.game = begin(levels[id - 1])
+    room.game = begin(course(id))
     room.paused = false
     room.until = Date.now() + 1700
     for (const seat of room.players) seat.input = seat.tap = 0
@@ -167,7 +167,7 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
         if (
           ![0, 1].includes(packet.role) ||
           !Number.isInteger(packet.level) ||
-          !unlocked(packet.level, scores)
+          (!course(packet.level)?.practice && !unlocked(packet.level, scores))
         )
           return decline(client, 'locked')
         const room = make(client, packet.role, scores, packet.level)
@@ -271,7 +271,7 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
         continue
       }
       advance(
-        levels[level - 1],
+        course(level),
         game,
         players.map((seat) => seat.input | seat.tap),
       )

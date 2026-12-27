@@ -517,7 +517,157 @@ function contactPose(level, state, actor, role) {
   }
   return null
 }
+function spindle(x, y, r, angle = 0) {
+  brush.save()
+  brush.translate(x, y)
+  brush.rotate(angle)
+  const rim = '#201e1a'
+  for (let i = 0; i < 12; i++) {
+    brush.rotate(Math.PI / 6)
+    box(-r * 0.14, -r - 3, r * 0.28, 8, '#c88c35', 2, rim)
+  }
+  box(-r, -r, r * 2, r * 2, fade(-r, r * 2, '#ffe79c', '#ba712c', '#75411b'), r, rim, 3)
+  box(-r * 0.73, -r * 0.73, r * 1.46, r * 1.46, '#294440', r, '#693917')
+  for (let i = 0; i < 6; i++) {
+    brush.rotate(Math.PI / 3)
+    box(-2, -r * 0.73, 4, r * 0.7, '#cb9647', 1)
+  }
+  box(-7, -7, 14, 14, '#ffe697', 7, rim)
+  box(-3, -3, 6, 6, '#ae6c30', 3)
+  brush.restore()
+}
+
+function chain(x, y, endX, endY, offset = 0) {
+  const length = Math.hypot(endX - x, endY - y)
+  brush.save()
+  brush.translate(x, y)
+  brush.rotate(Math.atan2(y - endY, x - endX) + Math.PI / 2)
+  box(-2, 0, 4, length, '#11191b')
+  for (let step = ((offset % 13) + 13) % 13; step < length; step += 13) {
+    box(-4, step - 6, 8, 12, '#475860', 4, '#11191b', 2)
+    box(-3, step - 5, 2, 7, '#cad9cf', 1)
+    box(-1, step - 2, 3, 6, '#17201e', 1)
+    box(-1, step + 2, 2, 7, '#c4b078', 1)
+  }
+  brush.restore()
+}
+function deck(x, y, w) {
+  box(x, y, w, 20, fade(y, 20, '#e4a449', '#734326', '#352420'), 4, '#151e18', 3)
+  box(x + 1, y, w - 2, 5, '#ffe792', 2)
+  for (let i = 12; i < w - 4; i += 28) box(x + i, y + 9, 6, 6, '#b7b18a', 3, '#382c19')
+  for (const end of [x + 2, x + w - 18])
+    box(end, y + 1, 16, 18, fade(y, 18, '#e6f5dd', '#799494', '#32484a'), 3, '#171e1f')
+}
+
+function machinery(level, state) {
+  for (const { left, top, width, end } of level.slopes || []) {
+    const dx = Math.hypot(width, end - top)
+    poly(
+      [
+        [left, top],
+        [left + width, end],
+        [left + width, 680],
+        [left, 680],
+      ],
+      fade(Math.min(top, end), 240, '#216379', '#0c4047', '#09292d'),
+      '#0a2025',
+    )
+    brush.save()
+    brush.translate(left, top)
+    brush.rotate(Math.atan2(end - top, width))
+    box(0, 0, dx, 26, fade(0, 26, '#d9ffff', '#4ab3c7', '#256387'), 4, '#102a34', 3)
+    for (let x = 4; x < dx - 31; x += 33) {
+      poly(
+        [
+          [x, 3],
+          [x + 28, 3],
+          [x + 9, 23],
+          [x - 3, 23],
+        ],
+        '#ccffff55',
+      )
+      poly(
+        [
+          [x + 9, 23],
+          [x + 28, 3],
+          [x + 31, 23],
+        ],
+        '#063c654d',
+      )
+      poly(
+        [
+          [x, 27],
+          [x + 13, 26],
+          [x + 6, 40 + (x % 9)],
+        ],
+        '#55b6bf',
+      )
+    }
+    box(0, 0, dx, 4, '#edffff', 2)
+    brush.restore()
+  }
+  state.seesaws.forEach(({ angle }, i) => {
+    const { center, top, width } = level.seesaws[i]
+    const base = top + 211
+    poly(
+      [
+        [center - 69, base],
+        [center - 13, top],
+        [center + 13, top],
+        [center + 69, base],
+      ],
+      fade(top, 212, '#c99644', '#6b4b30', '#302824'),
+      '#101d19',
+      4,
+    )
+    poly(
+      [
+        [center - 37, base],
+        [center, top + 61],
+        [center + 37, base],
+      ],
+      '#123537',
+      '#e6ad57',
+    )
+    box(center - 79, base - 14, 158, 15, '#93643b', 4, '#121d1b', 3)
+    brush.save()
+    brush.translate(center, top)
+    brush.rotate(angle)
+    const span = width / Math.cos(angle)
+    deck(-span / 2, 0, span)
+    brush.restore()
+    spindle(center, top + 8, 23, angle)
+  })
+  state.pulleys.forEach(({ travel, loads }, i) => {
+    const { centers, top, width, axle } = level.pulleys[i]
+    chain(centers[0] + 23, axle - 23, centers[1] - 23, axle - 23, -travel)
+    centers.forEach((x, side) => {
+      const sign = side ? -1 : 1
+      const y = top + sign * travel
+      const pivot = x + sign * 23
+      chain(x, axle, x, y - 77, sign * travel)
+      spindle(pivot, axle, 23, -travel / 23)
+      for (const dir of [-1, 1]) chain(x, y - 67, x + dir * (width / 2 - 12), y - 2)
+      box(x - 10, y - 83, 20, 21, '#ba802f', 10, '#251a10', 3)
+      box(x - 4, y - 78, 8, 10, '#1f3531', 5)
+      brush.beginPath()
+      brush.arc(x, y - 64, 8, -0.5, Math.PI * 1.6)
+      brush.strokeStyle = '#f4d17a'
+      brush.lineWidth = 4
+      brush.stroke()
+      deck(x - width / 2, y, width)
+      // The brass inlays show the actual live load, including riders on a box.
+      for (let n = 0; n < 3; n++) {
+        const lit = loads[side] > n
+        if (lit) light(x + 18 * n - 18, y + 12, 18, '#ffc63588')
+        box(x + 18 * n - 23, y + 7, 10, 10, lit ? '#ffed83' : '#273532', 5, '#211b13', 2)
+      }
+    })
+  })
+}
+
 function mechanisms(level, state) {
+  machinery(level, state)
   for (const [index, gate] of level.gates.entries()) {
     const { left, top, channel } = gate
     const offset = gateLength * state.gates[index]
@@ -548,8 +698,12 @@ function mechanisms(level, state) {
     if (pad.lever) continue
     buttonPad(pad, state.switches[index], state.loads[index] / (plateDwell + plateTravel))
   }
-  for (const { left, top: base, rise } of state.crates) {
+  for (const { left, top: base, rise, angle } of state.crates) {
     const top = base - rise
+    brush.save()
+    brush.translate(left, top)
+    brush.rotate(angle)
+    brush.translate(-left, -top)
     box(left - 23, top - 46, 46, 46, '#965628', 4, '#291d15', 3)
     box(left - 18, top - 41, 36, 36, '#563620', 2, '#e6ab5e')
     for (const dir of [-1, 1])
@@ -562,6 +716,9 @@ function mechanisms(level, state) {
         ],
         '#d49d5b',
       )
+    for (const x of [-19, 15])
+      for (const y of [-42, -8]) box(left + x, top + y, 5, 5, '#ffc66d', 2, '#422409', 1)
+    brush.restore()
   }
   for (const lift of level.lifts) {
     const top = liftTop(lift.top, state.ticks)
@@ -674,12 +831,13 @@ export function render(level, state, me, time, effects) {
     exertion(actor, time, contact?.grip)
     brush.save()
     brush.translate(
-      actor.left + (level.exits[role].left - actor.left) * entering,
+      actor.left + (entering ? (level.exits[role].left - actor.left) * entering : 0),
       actor.top + actor.depth - 9 * entering,
     )
     brush.globalAlpha = 1 - entering * entering
     const scale = 1 - entering * 0.46
     brush.scale(scale, scale)
+    if (actor.grade) brush.rotate(Math.atan(actor.grade) * 0.75)
     light(0, -21, 44, tone[role] + '60')
     if (role === me && !state.finishedAt && !bump)
       poly(

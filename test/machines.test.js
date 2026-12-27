@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { advance, begin, predict, speed } from '../public/physics.js'
+import { workshops, levels } from '../public/levels.js'
+import { startLocal } from '../public/local.js'
+
+const [ice, balance, chain] = workshops
+const step = (level, state, frames, ...keys) => {
+  for (let i = 0; i < frames; i++) advance(level, state, keys.length ? keys : [0, 0])
+}
+const close = (a, b) => assert.ok(Math.abs(a - b) < 0.001, a + ' vs ' + b)
+
+test('practice leaves all 32 campaign entries and existing scores alone', () => {
+  const scores = { 1: { ticks: 220, rank: 'B' } }
+  for (const area of workshops) {
+    const room = startLocal(area.id, scores, 0)
+    step(area, room.game, 200)
+    assert.equal(room.game.finishedAt, 0)
+    assert.deepEqual(room.scores, { 1: { ticks: 220, rank: 'B' } })
+  }
+  assert.equal(levels.length, 32)
+  assert.equal(startLocal(36, scores, 0), null)
+})
+test('opposing pushes balance, and both sides can push through the old stop', () => {
+  const level = levels[3]
+  for (const dir of [-1, 1]) {
+    const s = begin(level),
+      box = s.crates[0]
+    box.left = box.limit
+    const [a, b] = s.players
+    a.left = box.left - 38
+    b.left = box.left + 38
+    step(level, s, 40, 2, 1)
+    close(box.left, box.limit)
+    if (dir > 0) b.left += 150
+    else a.left -= 150
+    step(level, s, 85, dir > 0 ? 2 : 0, dir < 0 ? 1 : 0)
+    assert.ok((box.left - box.limit) * dir > 40)
+    assert.ok(!s.active)
+    const start = box.left
+    step(level, s, 20)
+    assert.ok((box.left - start) * dir > 0)
+    close(box.horizontal, 0)
+  }
+})
+test('a pushed crate tips off the edge, accelerates, and lands on the floor below', () => {
+  const level = { ...balance, seesaws: [] },
+    s = begin(level),
+    box = s.crates[0]
+  step(level, s, 150, 2, 0)
+  assert.ok(!box.grounded && box.velocity > 0 && box.angle > 0)
+  const initial = box.velocity
+  step(level, s, 18)
+  assert.ok(box.velocity > initial)
+  step(level, s, 130)
+  close(box.top, 620)
+  close(box.angle, 0)
+  assert.ok(box.grounded)
+})
+test('an upward hit launches a loose crate and gravity brings it back', () => {
+  const level = { ...balance, floors: [{ left: 0, width: 1200, top: 620, depth: 60 }], seesaws: [] }
+  const s = begin(level),
+    box = s.crates[0],
+    actor = s.players[0]
+  Object.assign(actor, { left: 550, top: 620 })
+  Object.assign(box, { left: 550, top: 550, grounded: false })
+  step(level, s, 12, 4, 0)
+  assert.ok(box.velocity < 0 && box.top < 550 && actor.bump)
+  actor.left = 370
+  step(level, s, 160)
+  close(box.top, 620)
+})
+test('ice accelerates an idle player downhill, resists climbing and allows jumping both ways', () => {
+  const level = { ...ice, crates: [] }
+  for (const dir of [1, -1]) {
+    const s = begin(level),
+      p = s.players[0]
+    Object.assign(p, { left: 600 - 245 * dir, top: 515 })
+    step(level, s, 18)
+    const drift = p.horizontal * dir
+    assert.ok(drift > 0 && p.sliding && p.grounded)
+    step(level, s, 12)
+    assert.ok(p.horizontal * dir > drift && p.top > 515)
+    const x = p.left,
+      y = p.top
+    step(level, s, 1, 4, 0)
+    assert.ok(!p.grounded && p.top < y && (p.left - x) * dir > 0)
+    const uphill = begin(level),
+      q = uphill.players[0]
+    Object.assign(q, { left: 600 - 245 * dir, top: 515 })
+    step(level, uphill, 50, dir > 0 ? 1 : 2, 0)
+    assert.ok(q.horizontal * dir < 0 && Math.abs(q.horizontal) < speed * 0.6 && q.top < 515)
+    step(level, uphill, 1, dir > 0 ? 5 : 6, 0)
+    assert.ok(q.velocity < 0 && !q.grounded)
+  }
+})
+test('seesaw acceleration depends on lever arm and a crate balances one player', () => {
+  const run = (x, y) => {
+    const s = begin(balance)
+    s.players[0].left = x
+    s.crates[0].left = y
+    step(balance, s, 22)
+    return s
+  }
+  const equal = run(410, 790)
+  close(equal.seesaws[0].angle, 0)
+  const heavy = run(410, 660)
+  assert.ok(heavy.seesaws[0].angle < 0)
+  assert.ok(heavy.players[0].top > 408 && heavy.crates[0].top < 408)
+  assert.ok(run(560, 815).seesaws[0].velocity > 0)
+})
+test('pulley counts stacks, keeps velocity under equal loads, reverses and stops at its limit', () => {
+  const s = begin(chain),
+    drive = s.pulleys[0],
+    box = s.crates[0]
+  const [a, b] = s.players
+  Object.assign(a, { left: 350 })
+  Object.assign(box, { left: 850 })
+  Object.assign(b, { left: 850, top: 206 })
+  step(chain, s, 55)
+  assert.deepEqual(drive.loads, [1, 2])
+  assert.ok(drive.travel < 166 && drive.velocity < 0)
+  close(box.top - b.top, 46)
+  close(a.top + box.top, 836)
+  step(chain, s, 1, 0, 4)
+  const v = drive.velocity,
+    x = drive.travel
+  step(chain, s, 32)
+  assert.deepEqual(drive.loads, [1, 1])
+  close(drive.velocity, v)
+  close(drive.travel, x + 32 * v)
+  box.left = 1140
+  box.top = 252
+  step(chain, s, 55)
+  assert.ok(drive.velocity > 0)
+  step(chain, s, 130)
+  close(drive.travel, 166)
+  close(drive.velocity, 0)
+})
+test('shared controls can load both baskets and prediction follows the server', () => {
+  const s = begin(chain)
+  for (let i = 0; i < 360; i++) {
+    const keys = i < 150 ? [2, 1] : [0, 0]
+    const copy = structuredClone(s)
+    copy.players[1].keys = keys[1]
+    advance(chain, s, keys)
+    predict(chain, copy, 0, keys[0])
+    assert.deepEqual(copy, s)
+  }
+  assert.deepEqual(s.pulleys[0].loads, [1, 2])
+  close(s.players[0].top, 252)
+  close(s.players[1].top, 584)
+  close(s.crates[0].top, 584)
+})

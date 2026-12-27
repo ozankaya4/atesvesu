@@ -45,7 +45,7 @@ export function footPose(actor, front, near) {
   }
   const phase = (actor.distance / stride + (front === near ? 0.08 : 0.58)) % 1
   const swing = unit((phase - stance) / (1 - stance))
-  const moving = unit(Math.abs(actor.horizontal) / (speed * 0.29))
+  const moving = actor.sliding ? 0 : unit(Math.abs(actor.horizontal) / (speed * 0.29))
   const lift = Math.sin(Math.PI * swing) * moving
   return {
     x: (phase < stance ? stance / 2 - phase : stance * (smooth(swing) - 0.5)) * stride * moving,
@@ -170,7 +170,7 @@ function head(ctx, c, role, blink, ouch, effort) {
 
 export function dragon(ctx, actor, role, time, dying = false, contact = null) {
   const c = palettes[role]
-  const run = Math.abs(actor.horizontal) / speed
+  const run = actor.sliding ? 0 : Math.min(1, Math.abs(actor.horizontal) / speed)
   const phase = (actor.distance / stride) * 2 * Math.PI
   const breath = Math.sin(time * 4 + role * 2)
   const landing = actor.landing / 7

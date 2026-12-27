@@ -1,5 +1,5 @@
 import * as view from './views.js'
-import { levels } from './levels.js'
+import { levels, course } from './levels.js'
 import { cleanScores, combine, unlocked } from './tree.js'
 import {
   formatTime,
@@ -289,7 +289,7 @@ function showRoom(message) {
   if (room.mode !== 'game') return
   release()
   display('play')
-  hud.innerHTML = `<div class="meter">${room.local ? icon('keyboard') : roleName(role) + ' ·'} ${room.level}. ${levels[room.level - 1].name}</div>
+  hud.innerHTML = `<div class="meter">${room.local ? icon('keyboard') : roleName(role) + ' ·'} ${course(room.level).practice ? '' : room.level + '. '}${course(room.level).name}</div>
   <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
   <div class="corner">${round('restart', 'Tekrar başlat', 'rotate-ccw')}${round('pause', 'Duraklat', 'pause')}</div>`
   lastHud = ''
@@ -307,7 +307,7 @@ function showRoom(message) {
 function pauseMenu() {
   modalView(
     'pause',
-    `<h2>Oyun duraklatıldı</h2>${room.local ? view.keyboardPair(fireWasd) : ''}<p>${levels[room.level - 1].hint}</p>
+    `<h2>Oyun duraklatıldı</h2>${room.local ? view.keyboardPair(fireWasd) : ''}<p>${course(room.level).hint}</p>
     ${button('continue', 'Devam Et', 'play')}
     ${button('options', 'Ayarlar', 'settings', 'big alt')}
     <div class="row">${button('map', 'Bölümler', 'map', 'minor')}${button('askQuit', 'Ayrıl', 'house', 'minor')}</div>`,
@@ -334,14 +334,14 @@ function updateFrame(game, ack) {
     const start = Math.max(frameAt - 160, Math.min(frameAt - transit, sent[0]?.stamp ?? frameAt))
     for (let stamp = start; stamp < frameAt; stamp += stepMs) {
       const item = sent.findLast((input) => input.stamp <= stamp)
-      predict(levels[room.level - 1], frame, role, item?.keys ?? confirmed?.keys ?? localKeys)
+      predict(course(room.level), frame, role, item?.keys ?? confirmed?.keys ?? localKeys)
     }
   }
   updateHud(game)
 }
 function updateHud(game) {
   const clock = formatTime(elapsed(game))
-  const gems = game.found.toString(2).replaceAll('0', '').length + '/' + levels[room.level - 1].gems.length
+  const gems = game.found.toString(2).replaceAll('0', '').length + '/' + course(room.level).gems.length
   if (lastHud !== clock + gems) {
     find('#time').textContent = clock
     find('#found').textContent = gems
@@ -351,7 +351,7 @@ function updateHud(game) {
 function loop(stamp) {
   requestAnimationFrame(loop)
   if (screen !== 'play' || !frame) return
-  const level = levels[room.level - 1],
+  const level = course(room.level),
     game = room.game
   if (room.local) {
     const { found, dead } = game
@@ -373,8 +373,10 @@ function loop(stamp) {
     const smooth = (before, now) => before + (now - before) * portion
     const other = 1 - role
     const players = frame.players.map((actor) => ({ ...actor }))
-    for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load'])
-      players[other][key] = smooth(previous.players[other][key], game.players[other][key])
+    // Render riders and their support at the same predicted instant.
+    if (!level.practice && !frame.crates.length)
+      for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load'])
+        players[other][key] = smooth(previous.players[other][key], game.players[other][key])
     for (const i of [0, 1]) players[i].door = smooth(previous.players[i].door, game.players[i].door)
     const switches = game.switches.map((amount, i) => {
       const pad = level.pads[i]
@@ -415,6 +417,7 @@ function configure() {
 }
 const actions = {
   home,
+  workshop: () => modalView('workshop', view.workshop()),
   back: () => (mapSource === 'menu' ? home() : invitation()),
   invite: invitation,
   local: () => playLocal(levels.find((level) => unlocked(level.id, scores) && !scores[level.id])?.id || 1),
@@ -524,7 +527,12 @@ document.addEventListener('click', (event) => {
   if (found[1] === 'stone')
     modalView(
       'level',
-      view.levelDetails(id, (room?.scores || scores)[id], !!room, !room && mapSource === 'menu'),
+      view.levelDetails(
+        id,
+        (room?.scores || scores)[id],
+        !!room,
+        !room && (screen === 'menu' || mapSource === 'menu'),
+      ),
     )
   else if (found[1] === 'local') playLocal(id)
   else if (room) command({ type: 'level', id })
@@ -623,4 +631,7 @@ if (/^[\w-]{32}$/.test(invite)) openRoom({ type: 'join', invite })
 else if (key) {
   pending('Odaya dönülüyor…')
   connect({ type: 'resume', key })
-} else home()
+} else {
+  home()
+  if (location.search === '?atolye') actions.workshop()
+}
