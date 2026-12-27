@@ -352,7 +352,8 @@ function pauseMenu() {
 }
 let transit = 0
 function updateFrame(game, ack) {
-  if (frame && game.found !== frame.found) tone([880, 1320], 0.085)
+  // The predicted frame may already hold the gem. Compare confirmed states only.
+  if (frame && game.found !== room.game.found) tone([880, 1320], 0.085)
   previous = frame ? room.game : null
   room.game = game
   frame = structuredClone(game)
