@@ -911,9 +911,10 @@ stage.addEventListener('pointerdown', (e) => {
   if (chosen >= 0) return place(chosen, ...p, e.altKey)
   const handle = handleAt(...p)
   let cycle
-  if (!handle || e.altKey) {
-    const list = hits(level, ...p, 3 / scale)
-    const current = list.findIndex(selected)
+  const list = hits(level, ...p, 3 / scale)
+  const current = list.findIndex(selected)
+  // The goal of a platform and the reach of a fan are held outside the object itself.
+  if (!handle || (e.altKey && current >= 0)) {
     const hit = e.altKey && current >= 0 ? list[current] : list[0]
     if (e.altKey && current >= 0 && list.length > 1) cycle = list[(current + 1) % list.length]
     if (!hit) {
