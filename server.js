@@ -33,7 +33,13 @@ const send = (socket, data) => {
     socket.send(JSON.stringify(data))
 }
 
-export function createGame({ origin = process.env.ORIGIN, grace = 90000, directory, bootstrap } = {}) {
+export function createGame({
+  origin = process.env.ORIGIN,
+  grace = 90000,
+  inviteGrace = 600000,
+  directory,
+  bootstrap,
+} = {}) {
   const editor = directory || bootstrap ? editorStore({ origin, directory, bootstrap }) : null
   const files = assets()
   const http = createServer((req, res) => {
@@ -147,6 +153,8 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000, directo
     invites.delete(room.invite)
     room.invite = null
     attach(room, 1 - room.host, client)
+    // The host may still be in the app they shared the link from. Hold the game for them.
+    if (room.deadline) room.deadline = Math.max(room.deadline, Date.now() + grace)
     start(room, room.level)
   }
   function decline(client, reason) {
@@ -174,12 +182,13 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000, directo
         attach(room, role, client)
         if (!room.players.some((other) => other && !other.client)) {
           room.deadline = 0
-          if (room.mode === 'game' && room.game.dead < 0) room.until = Date.now() + 1200
+          if (room.mode === 'game' && room.game.dead < 0)
+            room.until = Date.now() + (room.game.ticks ? 1200 : 1700)
         }
         snapshot(room)
       } else if (type === 'join') {
         const room = invites.get(packet.invite)
-        if (!room || room.deadline) return decline(client, 'invalid')
+        if (!room) return decline(client, 'invalid')
         pair(room, client)
       } else if (type === 'create') {
         const scores = cleanScores(packet.scores)
@@ -269,7 +278,8 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000, directo
       const seat = client.seat
       if (!seat) return
       seat.client = null
-      seat.room.deadline = Date.now() + grace
+      // A phone drops the connection as soon as the host leaves the tab to send the link.
+      seat.room.deadline = Date.now() + (seat.room.mode === 'wait' ? inviteGrace : grace)
       for (const member of seat.room.players) if (member) member.input = member.tap = 0
       snapshot(seat.room)
     })

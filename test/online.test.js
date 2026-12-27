@@ -5,8 +5,8 @@ import WebSocket from 'ws'
 import { createGame } from '../server.js'
 import { setTimeout as wait } from 'node:timers/promises'
 
-async function connect(context) {
-  const app = createGame({ grace: 2000 })
+async function connect(context, options = { grace: 2000 }) {
+  const app = createGame(options)
   context.after(() => app.close())
   app.http.listen(0, '127.0.0.1')
   await once(app.http, 'listening')
@@ -81,6 +81,29 @@ test('cancellation invalidates links and filters locked levels', async (context)
   const { invite } = await guest.get('room')
   guest.send({ type: 'leave' })
   await guest.get('ended')
+  const late = await player({ type: 'join', invite })
+  assert.equal((await late.get('ended')).reason, 'invalid')
+})
+test('an invite stays open while its host is away and the game waits for them', async (context) => {
+  const player = await connect(context, { grace: 300, inviteGrace: 5000 })
+  const host = await player({ type: 'create', role: 0, level: 1 })
+  const { key } = await host.get('seat')
+  const { invite } = await host.get('room')
+  host.socket.terminate()
+  // Outlive the shorter grace of a running game before the friend opens the link.
+  await wait(600)
+  const guest = await player({ type: 'join', invite })
+  assert.equal((await guest.get('seat')).role, 1)
+  const waiting = await guest.get('room')
+  assert.equal(waiting.mode, 'game')
+  assert.ok(waiting.missing)
+  await wait(600)
+  const back = await player({ type: 'resume', key })
+  assert.equal((await back.get('seat')).role, 0)
+  assert.equal((await back.get('room')).missing, false)
+  assert.equal((await guest.get('room')).missing, false)
+  const frame = await guest.get('frame')
+  assert.ok(frame.game.ticks > 0)
   const late = await player({ type: 'join', invite })
   assert.equal((await late.get('ended')).reason, 'invalid')
 })
