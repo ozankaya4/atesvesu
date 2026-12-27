@@ -185,6 +185,13 @@
       "ceiling": true
     },
     {
+      "left": 550,
+      "top": 250,
+      "width": 65,
+      "end": 204,
+      "ceiling": false
+    },
+    {
       "left": 842,
       "top": 204,
       "width": 65,
@@ -264,6 +271,8 @@
       "travel": 76
     }
   ],
+  "swings": [],
+  "fans": [],
   "seesaws": [],
   "pulleys": [],
   "gates": [],
