@@ -269,7 +269,11 @@ function gateFrame(level, gate) {
     ({ left, top, width, depth }) =>
       gate.left > left && gate.left < left + width && upper - 8 > top && upper - 8 < top + depth,
   )
-  return held || !gate.length ? { upper: upper - 13, half: 23 } : { upper, half: 16 }
+  return held || !gate.length ? { upper: upper - 13, half: 23 } : { upper, half: 16, loose: true }
+}
+function gateLintel(gate, { upper, half }) {
+  box(gate.left - half, upper, 2 * half, 16, '#665f3b', 4, '#221e19')
+  box(gate.left - half + 3, upper + 2, 2 * half - 6, 4, metal[gate.channel], 2)
 }
 function fanHousing({ left, top, width }) {
   const middle = left + width / 2
@@ -341,9 +345,8 @@ function base(level) {
     brush.restore()
   }
   for (const gate of level.gates) {
-    const { upper, half } = gateFrame(level, gate)
-    box(gate.left - half, upper, 2 * half, 16, '#665f3b', 4, '#221e19')
-    box(gate.left - half + 3, upper + 2, 2 * half - 6, 4, metal[gate.channel], 2)
+    const frame = gateFrame(level, gate)
+    if (!frame.loose) gateLintel(gate, frame)
   }
   brush = context
   cached = level
@@ -865,8 +868,15 @@ function mechanisms(level, state) {
     const room = gateRoom(level, gate)
     brush.rect(left - 20, top - room, 40, room)
     brush.clip()
+    const frame = gateFrame(level, gate)
+    // Nothing holds this frame up once the gate is open, so it goes together with it.
+    if (frame.loose && offset < span) {
+      brush.globalAlpha = 1 - state.gates[index]
+      gateLintel(gate, frame)
+      brush.globalAlpha = 1
+    }
     if (offset) {
-      light(left, top - room, 38, metal[channel] + '8a')
+      if (!frame.loose) light(left, top - room, 38, metal[channel] + '8a')
       box(left - 16, top - 2, 32, 3, metal[channel], 2)
     }
     for (let segment = 0; segment < span / 23; segment++) {
