@@ -76,7 +76,8 @@ let frame,
   sent = [],
   lastHud = '',
   modal = '',
-  mapSource = 'menu'
+  mapSource = 'menu',
+  invited = ''
 const held = new Set(),
   pointers = new Map()
 function toast(message) {
@@ -266,6 +267,23 @@ function connect(packet) {
     )
   }
 }
+// Pasting a link into a tab that already runs the game only changes the hash.
+function followInvite() {
+  const token = location.hash.slice(1)
+  if (!token) return false
+  history.replaceState(null, '', '/')
+  if (!/^[\w-]{32}$/.test(token)) return false
+  if (room?.invite === token) toast('Bu senin davet linkin. Arkadaşına gönder.')
+  else if (room && !room.local && !room.alone) {
+    invited = token
+    modalView('invited', view.acceptInvite())
+  } else join(token)
+  return true
+}
+function join(token) {
+  send({ type: 'leave' })
+  openRoom({ type: 'join', invite: token })
+}
 function openRoom(packet) {
   forget()
   attempt = transit = 0
@@ -285,7 +303,10 @@ function showRoom(message) {
   if (room.missing) {
     display(
       'missing',
-      '<section class="panel"><h2>Bağlantı koptu</h2><p>Oyununuz duraklatıldı. Arkadaşının geri dönmesi için 90 saniye bekliyoruz.</p>' +
+      '<section class="panel">' +
+        (room.game?.ticks === 0
+          ? '<h2>Arkadaşın bekleniyor</h2><p>Bağlantısı şu an kapalı. Arkadaşın geri dönünce oyun başlayacak.</p>'
+          : '<h2>Bağlantı koptu</h2><p>Oyununuz duraklatıldı. Arkadaşının geri dönmesi için 90 saniye bekliyoruz.</p>') +
         button('quit', 'Odadan Ayrıl', 'house', 'minor') +
         '</section>',
     )
@@ -433,6 +454,7 @@ function configure() {
 }
 const actions = {
   home,
+  acceptInvite: () => join(invited),
   workshop: () => modalView('workshop', view.workshop()),
   back: () => (mapSource === 'menu' ? home() : invitation()),
   invite: invitation,
@@ -641,11 +663,11 @@ window.addEventListener('storage', (event) => {
 })
 dust()
 requestAnimationFrame(loop)
-const invite = location.hash.slice(1)
 const key = load('seat', null, 'sessionStorage')
-if (invite) history.replaceState(null, '', '/')
-if (/^[\w-]{32}$/.test(invite)) openRoom({ type: 'join', invite })
-else if (key) {
+window.addEventListener('hashchange', followInvite)
+if (followInvite()) {
+  // The link takes precedence over an earlier seat in this tab.
+} else if (key) {
   pending('Odaya dönülüyor…')
   connect({ type: 'resume', key })
 } else {

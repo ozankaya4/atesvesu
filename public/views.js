@@ -82,6 +82,12 @@ export function waiting(role, link, level) {
     <p class="small">Linki arkadaşına gönder. O katıldığında oyun otomatik başlayacak.</p>
     ${button('quit', 'İptal', 'x', 'minor')}</section>`
 }
+export function acceptInvite() {
+  return `<h2>Davete katılmak istiyor musun?</h2>
+    <p>Şu anki oda ikiniz için de kapanacak. Bitirdiğiniz bölümler kayıtlı kalacak.</p>
+    ${button('acceptInvite', 'Davete Katıl', 'users-round')}
+    ${button('close', 'Vazgeç', 'arrow-left', 'minor')}`
+}
 export function stone(kind, state = 'open', number = '', grade = '') {
   const [main, base, bright, border] = {
     done: ['#ff832b', '#bd3908', '#ffe188', '#ffd446'],

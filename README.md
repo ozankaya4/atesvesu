@@ -39,7 +39,7 @@ Sunucu özel verileri EDITOR_DATA dizinindeki SQLite dosyasına kaydeder. Dizin 
 
 ## Oturum ve veri
 
-Hesap veya sohbet yoktur. Aynı klavyede oynarken oda açılmaz. İki mod aynı tarayıcıdaki ilerlemeyi paylaşır. Site verilerini silmek bu cihazdaki ilerlemeyi siler. Davet kodu bağlantının # bölümünde taşınır. Yeniden bağlanma anahtarı her sekme için ayrıdır. Bağlantı kesilirse çevrimiçi oyun 90 saniye bekler. Sunucunun yeniden başlaması etkin odaları sonlandırır. Tarayıcı kayıtları rekabetçi bir puan tablosu için doğrulanmış veri sayılmaz.
+Hesap veya sohbet yoktur. Aynı klavyede oynarken oda açılmaz. İki mod aynı tarayıcıdaki ilerlemeyi paylaşır. Site verilerini silmek bu cihazdaki ilerlemeyi siler. Davet kodu bağlantının # bölümünde taşınır. Yeniden bağlanma anahtarı her sekme için ayrıdır. Bağlantı kesilirse çevrimiçi oyun 90 saniye bekler. Davet eden kişi arkadaşı katılmadan sekmeden ayrılırsa link 10 dakika daha geçerli kalır. Sunucunun yeniden başlaması etkin odaları sonlandırır. Tarayıcı kayıtları rekabetçi bir puan tablosu için doğrulanmış veri sayılmaz.
 
 ## Geliştirme
 
