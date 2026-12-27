@@ -1,0 +1,328 @@
+{
+  "id": 2,
+  "kind": "duo",
+  "name": "Salıncaklar",
+  "hint": "Düğmeler ortadaki geçidi açar. Sırayla basılı tutup birbirinizi geçirin. Zehri salıncaklardan atlayarak aşın.",
+  "par": 110,
+  "floors": [
+    {
+      "left": 0,
+      "top": 661,
+      "width": 1200,
+      "depth": 22
+    },
+    {
+      "left": 1082,
+      "top": 600,
+      "width": 118,
+      "depth": 61
+    },
+    {
+      "left": 1127,
+      "top": 560,
+      "width": 73,
+      "depth": 40
+    },
+    {
+      "left": 178,
+      "top": 590,
+      "width": 273,
+      "depth": 20
+    },
+    {
+      "left": 673,
+      "top": 590,
+      "width": 285,
+      "depth": 20
+    },
+    {
+      "left": 0,
+      "top": 497,
+      "width": 25,
+      "depth": 164
+    },
+    {
+      "left": 0,
+      "top": 398,
+      "width": 104,
+      "depth": 74
+    },
+    {
+      "left": 0,
+      "top": 472,
+      "width": 1081,
+      "depth": 25
+    },
+    {
+      "left": 1171,
+      "top": 372,
+      "width": 29,
+      "depth": 188
+    },
+    {
+      "left": 0,
+      "top": 124,
+      "width": 25,
+      "depth": 274
+    },
+    {
+      "left": 166,
+      "top": 345,
+      "width": 1034,
+      "depth": 27
+    },
+    {
+      "left": 507,
+      "top": 322,
+      "width": 188,
+      "depth": 23
+    },
+    {
+      "left": 1033,
+      "top": 275,
+      "width": 167,
+      "depth": 70
+    },
+    {
+      "left": 1104,
+      "top": 201,
+      "width": 96,
+      "depth": 74
+    },
+    {
+      "left": 0,
+      "top": 99,
+      "width": 553,
+      "depth": 25
+    },
+    {
+      "left": 648,
+      "top": 99,
+      "width": 299,
+      "depth": 25
+    },
+    {
+      "left": 880,
+      "top": 124,
+      "width": 109,
+      "depth": 26
+    },
+    {
+      "left": 916,
+      "top": 150,
+      "width": 126,
+      "depth": 27
+    }
+  ],
+  "slopes": [],
+  "ramps": [
+    {
+      "left": 1082,
+      "top": 600,
+      "width": 45,
+      "end": 560,
+      "ceiling": false
+    }
+  ],
+  "pools": [
+    {
+      "left": 180,
+      "top": 661,
+      "role": 0,
+      "width": 269
+    },
+    {
+      "left": 180,
+      "top": 590,
+      "role": 1,
+      "width": 269
+    },
+    {
+      "left": 675,
+      "top": 661,
+      "role": 1,
+      "width": 281
+    },
+    {
+      "left": 675,
+      "top": 590,
+      "role": 0,
+      "width": 281
+    },
+    {
+      "left": 234,
+      "top": 345,
+      "role": 2,
+      "width": 273
+    },
+    {
+      "left": 695,
+      "top": 345,
+      "role": 2,
+      "width": 270
+    }
+  ],
+  "lifts": [],
+  "platforms": [],
+  "swings": [
+    {
+      "top": 181,
+      "center": 350,
+      "width": 115,
+      "drop": 109,
+      "start": -0.22
+    },
+    {
+      "top": 181,
+      "center": 831,
+      "width": 115,
+      "drop": 109,
+      "start": 0.22
+    }
+  ],
+  "fans": [],
+  "seesaws": [],
+  "pulleys": [],
+  "gates": [
+    {
+      "left": 608,
+      "top": 472,
+      "channel": 0
+    }
+  ],
+  "pads": [
+    {
+      "left": 164,
+      "top": 472,
+      "channel": 0,
+      "lever": false,
+      "rest": 0
+    },
+    {
+      "left": 1006,
+      "top": 472,
+      "channel": 0,
+      "lever": false,
+      "rest": 0
+    },
+    {
+      "left": 303,
+      "top": 99,
+      "channel": 0,
+      "lever": false,
+      "rest": 0
+    },
+    {
+      "left": 887,
+      "top": 99,
+      "channel": 0,
+      "lever": false,
+      "rest": 0
+    }
+  ],
+  "crates": [],
+  "exits": [
+    {
+      "left": 76,
+      "top": 99
+    },
+    {
+      "left": 190,
+      "top": 99
+    }
+  ],
+  "gems": [
+    {
+      "left": 248,
+      "top": 635,
+      "role": 0
+    },
+    {
+      "left": 380,
+      "top": 635,
+      "role": 0
+    },
+    {
+      "left": 246,
+      "top": 558,
+      "role": 1
+    },
+    {
+      "left": 382,
+      "top": 558,
+      "role": 1
+    },
+    {
+      "left": 744,
+      "top": 558,
+      "role": 0
+    },
+    {
+      "left": 888,
+      "top": 558,
+      "role": 0
+    },
+    {
+      "left": 747,
+      "top": 635,
+      "role": 1
+    },
+    {
+      "left": 891,
+      "top": 635,
+      "role": 1
+    },
+    {
+      "left": 303,
+      "top": 433,
+      "role": 0
+    },
+    {
+      "left": 459,
+      "top": 433,
+      "role": 1
+    },
+    {
+      "left": 739,
+      "top": 433,
+      "role": 0
+    },
+    {
+      "left": 889,
+      "top": 433,
+      "role": 1
+    },
+    {
+      "left": 566,
+      "top": 279,
+      "role": 0
+    },
+    {
+      "left": 634,
+      "top": 279,
+      "role": 1
+    },
+    {
+      "left": 582,
+      "top": 64,
+      "role": 0
+    },
+    {
+      "left": 619,
+      "top": 64,
+      "role": 1
+    }
+  ],
+  "spawns": [
+    {
+      "left": 66,
+      "top": 661,
+      "face": 1
+    },
+    {
+      "left": 129,
+      "top": 661,
+      "face": 1
+    }
+  ]
+}

@@ -1,0 +1,396 @@
+{
+  "id": 3,
+  "kind": "race",
+  "name": "Rüzgâr Kulesi",
+  "hint": "Fanın üstünde süzül, tepeye varınca yana kay. Tepeden ortaya inin, herkes kendi kapısına.",
+  "par": 75,
+  "floors": [
+    {
+      "left": 0,
+      "top": 661,
+      "width": 1200,
+      "depth": 22
+    },
+    {
+      "left": 529,
+      "top": 586,
+      "width": 142,
+      "depth": 75
+    },
+    {
+      "left": 0,
+      "top": 521,
+      "width": 487,
+      "depth": 25
+    },
+    {
+      "left": 0,
+      "top": 476,
+      "width": 70,
+      "depth": 45
+    },
+    {
+      "left": 713,
+      "top": 521,
+      "width": 487,
+      "depth": 25
+    },
+    {
+      "left": 1130,
+      "top": 476,
+      "width": 70,
+      "depth": 45
+    },
+    {
+      "left": 169,
+      "top": 421,
+      "width": 862,
+      "depth": 23
+    },
+    {
+      "left": 0,
+      "top": 348,
+      "width": 170,
+      "depth": 22
+    },
+    {
+      "left": 1030,
+      "top": 348,
+      "width": 170,
+      "depth": 22
+    },
+    {
+      "left": 112,
+      "top": 79,
+      "width": 436,
+      "depth": 24
+    },
+    {
+      "left": 652,
+      "top": 79,
+      "width": 436,
+      "depth": 24
+    },
+    {
+      "left": 263,
+      "top": 103,
+      "width": 30,
+      "depth": 318
+    },
+    {
+      "left": 907,
+      "top": 103,
+      "width": 30,
+      "depth": 318
+    },
+    {
+      "left": 293,
+      "top": 299,
+      "width": 127,
+      "depth": 24
+    },
+    {
+      "left": 780,
+      "top": 299,
+      "width": 127,
+      "depth": 24
+    },
+    {
+      "left": 582,
+      "top": 178,
+      "width": 36,
+      "depth": 44
+    },
+    {
+      "left": 556,
+      "top": 247,
+      "width": 26,
+      "depth": 52
+    },
+    {
+      "left": 618,
+      "top": 247,
+      "width": 26,
+      "depth": 52
+    },
+    {
+      "left": 582,
+      "top": 274,
+      "width": 36,
+      "depth": 25
+    },
+    {
+      "left": 585,
+      "top": 299,
+      "width": 30,
+      "depth": 122
+    }
+  ],
+  "slopes": [],
+  "ramps": [
+    {
+      "left": 429,
+      "top": 661,
+      "width": 100,
+      "end": 586,
+      "ceiling": false
+    },
+    {
+      "left": 671,
+      "top": 586,
+      "width": 100,
+      "end": 661,
+      "ceiling": false
+    },
+    {
+      "left": 139,
+      "top": 444,
+      "width": 30,
+      "end": 421,
+      "ceiling": false
+    },
+    {
+      "left": 1031,
+      "top": 421,
+      "width": 30,
+      "end": 444,
+      "ceiling": false
+    },
+    {
+      "left": 490,
+      "top": 247,
+      "width": 92,
+      "end": 178,
+      "ceiling": false
+    },
+    {
+      "left": 618,
+      "top": 178,
+      "width": 92,
+      "end": 247,
+      "ceiling": false
+    },
+    {
+      "left": 490,
+      "top": 247,
+      "width": 66,
+      "end": 299,
+      "ceiling": true
+    },
+    {
+      "left": 644,
+      "top": 299,
+      "width": 66,
+      "end": 247,
+      "ceiling": true
+    },
+    {
+      "left": 522,
+      "top": 421,
+      "width": 63,
+      "end": 372,
+      "ceiling": false
+    },
+    {
+      "left": 615,
+      "top": 372,
+      "width": 63,
+      "end": 421,
+      "ceiling": false
+    }
+  ],
+  "pools": [
+    {
+      "left": 173,
+      "top": 661,
+      "role": 0,
+      "width": 240
+    },
+    {
+      "left": 787,
+      "top": 661,
+      "role": 1,
+      "width": 240
+    },
+    {
+      "left": 173,
+      "top": 521,
+      "role": 1,
+      "width": 240
+    },
+    {
+      "left": 787,
+      "top": 521,
+      "role": 0,
+      "width": 240
+    },
+    {
+      "left": 301,
+      "top": 299,
+      "role": 0,
+      "width": 108
+    },
+    {
+      "left": 791,
+      "top": 299,
+      "role": 1,
+      "width": 108
+    }
+  ],
+  "lifts": [],
+  "platforms": [],
+  "swings": [],
+  "fans": [
+    {
+      "left": 13,
+      "top": 348,
+      "width": 108,
+      "reach": 300
+    },
+    {
+      "left": 1079,
+      "top": 348,
+      "width": 108,
+      "reach": 300
+    }
+  ],
+  "seesaws": [],
+  "pulleys": [],
+  "gates": [],
+  "pads": [],
+  "crates": [],
+  "exits": [
+    {
+      "left": 366,
+      "top": 421
+    },
+    {
+      "left": 834,
+      "top": 421
+    }
+  ],
+  "gems": [
+    {
+      "left": 236,
+      "top": 635,
+      "role": 0
+    },
+    {
+      "left": 350,
+      "top": 635,
+      "role": 0
+    },
+    {
+      "left": 455,
+      "top": 598,
+      "role": 0
+    },
+    {
+      "left": 745,
+      "top": 598,
+      "role": 1
+    },
+    {
+      "left": 850,
+      "top": 635,
+      "role": 1
+    },
+    {
+      "left": 964,
+      "top": 635,
+      "role": 1
+    },
+    {
+      "left": 236,
+      "top": 494,
+      "role": 1
+    },
+    {
+      "left": 350,
+      "top": 494,
+      "role": 1
+    },
+    {
+      "left": 850,
+      "top": 494,
+      "role": 0
+    },
+    {
+      "left": 964,
+      "top": 494,
+      "role": 0
+    },
+    {
+      "left": 67,
+      "top": 106,
+      "role": 1
+    },
+    {
+      "left": 67,
+      "top": 178,
+      "role": 1
+    },
+    {
+      "left": 67,
+      "top": 250,
+      "role": 1
+    },
+    {
+      "left": 1133,
+      "top": 106,
+      "role": 0
+    },
+    {
+      "left": 1133,
+      "top": 178,
+      "role": 0
+    },
+    {
+      "left": 1133,
+      "top": 250,
+      "role": 0
+    },
+    {
+      "left": 438,
+      "top": 56,
+      "role": 1
+    },
+    {
+      "left": 762,
+      "top": 56,
+      "role": 0
+    },
+    {
+      "left": 490,
+      "top": 204,
+      "role": 0
+    },
+    {
+      "left": 710,
+      "top": 204,
+      "role": 1
+    },
+    {
+      "left": 355,
+      "top": 274,
+      "role": 0
+    },
+    {
+      "left": 845,
+      "top": 274,
+      "role": 1
+    }
+  ],
+  "spawns": [
+    {
+      "left": 40,
+      "top": 661,
+      "face": 1
+    },
+    {
+      "left": 1160,
+      "top": 661,
+      "face": -1
+    }
+  ]
+}
