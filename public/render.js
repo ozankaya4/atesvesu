@@ -929,17 +929,23 @@ function breeze(level, { left, top, width, reach }, time) {
     const turn = Math.sin(time * 21 + (blade * Math.PI) / 2.5)
     box(middle + turn * (width / 2 - 14) - 5, top + 2, 10, 4, turn > 0 ? '#8fb3ad' : '#55736f', 2)
   }
-  const blocked = level.floors
-    .filter(
-      (floor) => floor.left < middle && floor.left + floor.width > middle && floor.top + floor.depth < top,
+  // Stone shelters only what is right above it, as in the physics.
+  const heightAt = (column) =>
+    Math.min(
+      reach * 1.12,
+      ...level.floors
+        .filter(
+          (floor) =>
+            floor.left <= column && floor.left + floor.width >= column && floor.top + floor.depth < top,
+        )
+        .map((floor) => top - floor.top - floor.depth),
     )
-    .map((floor) => top - floor.top - floor.depth)
-  const height = Math.min(reach * 1.12, ...blocked)
   brush.save()
   // Thin slices that fade towards both edges, so the jet has no visible border.
   const slices = 14
   for (let slice = 0; slice < slices; slice++) {
     const strength = Math.sin((Math.PI * (slice + 0.5)) / slices)
+    const height = heightAt(left + ((slice + 0.5) * width) / slices)
     const haze = brush.createLinearGradient(0, top, 0, top - height)
     haze.addColorStop(0, 'rgba(201,255,240,' + 0.2 * strength + ')')
     haze.addColorStop(0.7, 'rgba(201,255,240,' + 0.07 * strength + ')')
@@ -952,9 +958,10 @@ function breeze(level, { left, top, width, reach }, time) {
   for (let streak = 0; streak < count; streak++) {
     const phase = (time * (0.42 + ((streak * 7) % 5) * 0.05) + streak * 0.383) % 1
     const climb = 1 - (1 - phase) ** 1.6
+    const column = left + 10 + ((streak * 37) % (width - 20))
+    const height = heightAt(column)
     const lower = top - 8 - climb * (height - 12)
     const long = 10 + 22 * (1 - phase)
-    const column = left + 10 + ((streak * 37) % (width - 20))
     const sway = 3 * Math.sin(time * 5 + streak * 2 + phase * 7)
     brush.globalAlpha = 0.5 * Math.sin(Math.PI * Math.min(1, phase * 1.05))
     brush.strokeStyle = streak % 3 ? '#d8fff4' : '#ffffff'
