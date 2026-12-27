@@ -792,3 +792,19 @@ test('a ball that comes to rest in poison drifts to the nearer bank', () => {
     assert.equal(ball.left, 500)
   }
 })
+test('a ball never rests on the edge between poison and a bank that slopes away', () => {
+  for (let left = 398; left <= 404; left += 0.25) {
+    const level = scene({
+      floors: [
+        { left: 0, top: 660, width: 400, depth: 20 },
+        { left: 400, top: 640, width: 800, depth: 40 },
+      ],
+      ramps: [{ left: 260, top: 660, width: 140, end: 640, ceiling: false }],
+      pools: [{ left: 400, top: 640, width: 280, role: 2 }],
+      balls: [{ left, top: 640 }],
+    })
+    const { state, ball } = start(level)
+    run(level, state, 900)
+    assert.ok(ball.left < 270 && ball.top === 660, left + ' ended at ' + ball.left + ' ' + ball.top)
+  }
+})

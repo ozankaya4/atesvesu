@@ -24,6 +24,8 @@ const bevelPull = 0.018
 // Nobody can follow a ball into poison. A slow one floats to the nearer bank instead of staying there.
 const currentSpeed = 0.5
 const currentPull = 0.01
+// It also frees a ball that stops on the very edge, where the bank slopes away.
+const currentReach = 3
 const restitution = 0.22
 const hardLanding = 1.1
 // A solid sphere resists turning with two fifths of its mass at the rim.
@@ -414,7 +416,10 @@ function current(level, ball) {
   if (!ball.grounded || Math.abs(ball.horizontal) >= currentSpeed) return
   const pool = level.pools.find(
     ({ left, top, width, role }) =>
-      role === 2 && Math.abs(ball.top - top) < 0.1 && ball.left > left && ball.left < left + width,
+      role === 2 &&
+      Math.abs(ball.top - top) < 0.3 &&
+      ball.left > left - currentReach &&
+      ball.left < left + width + currentReach,
   )
   if (pool) ball.horizontal += ball.left < pool.left + pool.width / 2 ? -currentPull : currentPull
 }
