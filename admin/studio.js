@@ -2,7 +2,7 @@ import { begin, advance, stepMs, formatTime, elapsed } from '/physics.js'
 import { moveMachines, along, covers } from '/machines.js'
 import { render, backgroundReady } from '/render.js'
 import { SharedKeyboard } from '/local.js'
-import { collections, normalize, validate, blocksPublishing } from './model.js'
+import { collections, normalize, validate, blocksPublishing, insideStone, platformDepth } from './model.js'
 import {
   palette,
   clamp,
@@ -373,14 +373,20 @@ function inspect() {
           o.center !== undefined ? 'Merkez X' : 'X',
           o.center ?? o.left,
         )
-      panel += field('top', sloped(k) ? 'Başlangıç Y' : k === 'pulleys' ? 'Orta Y' : 'Y', o.top, 0, 680)
+      panel += field(
+        'top',
+        sloped(k) ? 'Başlangıç Y' : k === 'pulleys' ? 'Orta Y' : k === 'swings' ? 'Mil Y' : 'Y',
+        o.top,
+        0,
+        680,
+      )
       if (o.width)
         panel += field(
           'width',
           'Genişlik',
           o.width,
-          k === 'floors' ? 10 : ['seesaws', 'pulleys'].includes(k) ? 70 : 20,
-          k === 'pulleys' ? 560 : k === 'seesaws' ? 1180 : 1200,
+          k === 'floors' ? 10 : k === 'swings' ? 60 : ['seesaws', 'pulleys'].includes(k) ? 70 : 20,
+          k === 'pulleys' ? 560 : k === 'seesaws' ? 1180 : k === 'swings' ? 400 : 1200,
         )
       if (o.depth) panel += field('depth', 'Yükseklik', o.depth, 8, 680)
       if (sloped(k))
@@ -390,7 +396,13 @@ function inspect() {
         panel +=
           field('axle', 'Mil Y', o.axle, 0, 680) +
           field('travel', 'Hareket payı', o.travel, 5, 310) +
-          field('start', 'Başlangıç', o.start, -o.travel, o.travel)
+          field('start', 'Başlangıç', o.start, -o.travel, o.travel) +
+          field('offset', 'Sağ kefe farkı', o.offset, -500, 500)
+      if (k === 'swings')
+        panel +=
+          field('drop', 'Zincir boyu', o.drop, 40, 500) +
+          field('start', 'Başlangıç açısı (°)', (o.start * 180) / Math.PI, -35.5, 35.5, 0.5, true)
+      if (k === 'fans') panel += field('reach', 'Süzülme yüksekliği', o.reach, 40, 640)
       if (k === 'platforms') panel += field('travel', 'Hareket', o.travel, -600, 600)
       if (k === 'seesaws')
         panel += field('limit', 'Açı sınırı (°)', (o.limit * 180) / Math.PI, 1.44, 37.24, 0.5, true)
@@ -446,6 +458,12 @@ function inspect() {
       if (k === 'platforms')
         panel +=
           '<p>Bağlı kol veya düğme çalışınca platform hareket değeri kadar gider, bırakılınca döner. Artı değer aşağı, eksi değer yukarı taşır.</p>'
+      if (k === 'swings')
+        panel +=
+          '<p>Tahta gerçek bir sarkaç gibi sallanır. Uzun zincir yavaş sallanır, kenarda duranın ağırlığı tahtayı eğer.</p>'
+      if (k === 'fans')
+        panel +=
+          '<p>Hava yükseldikçe yavaşlar. Karakter bu yükseklikte süzülür, kutu biraz daha aşağıda kalır. Üstteki zemin havayı keser.</p>'
       if (k === 'ramps')
         panel += o.ceiling
           ? '<p>Eğimin üstü doludur. Zeminin alt kenarına yerleştir.</p>'
@@ -484,7 +502,7 @@ function bindFields(entry) {
       else {
         const value = Number(field.value)
         if (key === '0' || key === '1') owner.centers[Number(key)] = value
-        else owner[key] = key === 'limit' ? (value * Math.PI) / 180 : value
+        else owner[key] = key === 'limit' || (key === 'start' && owner.drop) ? (value * Math.PI) / 180 : value
         if (key === 'travel' && owner.centers) {
           owner.start = clamp(owner.start, -value, value)
           const start = $('#inspector [data-field=start]')
@@ -613,7 +631,7 @@ function buildPalette() {
     ['Yapılar', 0, 19, 20, 1, 2],
     ['Havuzlar', 3, 4, 5],
     ['Bağlantılar', 6, 7, 8, 21],
-    ['Hareketli', 9, 10, 11],
+    ['Hareketli', 9, 10, 11, 22, 23],
     ['Taşlar', 12, 13, 14],
     ['Başlangıç ve çıkış', 15, 16, 17, 18],
   ]
@@ -662,6 +680,8 @@ function buildPalette() {
     }
     if (k === 'pools') o.width = 66
     if (k === 'seesaws') o.width = 300
+    if (k === 'swings') Object.assign(o, { drop: 62, top: 340 })
+    if (k === 'fans') o.reach = 60
     const [x, y, w, h] = bounds(entry)
     render(data, begin(data), null, 0, { splashes: [] })
     const c = tile.querySelector('canvas')
@@ -670,7 +690,9 @@ function buildPalette() {
         ? [425, 365, 350, 255]
         : k === 'lifts'
           ? [o.left - 5, 345, 105, 80]
-          : [x - 4, y - 4, w + 8, h + 8]
+          : k === 'fans'
+            ? [x - 8, y - 48, w + 16, h + 52]
+            : [x - 4, y - 4, w + 8, h + 8]
     const ratio = Math.min(c.width / r[2], c.height / r[3])
     c.getContext('2d').drawImage(
       $('#game'),
@@ -738,6 +760,11 @@ function outline(e, color, active) {
     ctx.fillRect(x, y, w, h)
     ctx.strokeRect(x, y, w, h)
   }
+  if (active && selection.length === 1 && e.k === 'fans') {
+    ctx.setLineDash([4 / scale, 4 / scale])
+    ctx.strokeRect(x, e.o.top - e.o.reach, w, e.o.reach)
+    ctx.setLineDash([])
+  }
   if (active && selection.length === 1 && e.k === 'platforms') {
     ctx.setLineDash([4 / scale, 4 / scale])
     ctx.strokeRect(x, y + e.o.travel, w, h)
@@ -748,7 +775,12 @@ function outline(e, color, active) {
     ctx.lineWidth = 1.5 / scale
     ctx.setLineDash([4 / scale, 4 / scale])
     for (const center of e.o.centers)
-      ctx.strokeRect(center - e.o.width / 2, e.o.top - e.o.travel, e.o.width, e.o.travel * 2)
+      ctx.strokeRect(
+        center - e.o.width / 2,
+        e.o.top - e.o.travel + (center === e.o.centers[1] ? e.o.offset : 0),
+        e.o.width,
+        e.o.travel * 2,
+      )
     ctx.setLineDash([])
   }
   if (active && selection.length === 1)
@@ -935,14 +967,18 @@ document.addEventListener('pointermove', (e) => {
   const step = e.altKey ? 1 : interval(),
     round = (n) => Math.round(n / step) * step
   if (g.handle) {
+    const target = primary().o
+    // The goal handle sits in the middle of the deck, but the deck's surface is what lines up.
+    const shift = g.handle === 'goal' ? platformDepth / 2 : 0
     let xx = round(x),
-      yy = round(y)
+      yy = round(y - shift) + shift
     if (snap && !e.altKey) {
       for (const floor of level.floors)
-        if (floor !== primary().o) {
+        if (floor !== target) {
           for (const edge of [floor.left, floor.left + floor.width])
             if (Math.abs(x - edge) < 7 / scale) xx = edge
-          if (Math.abs(y - floor.top) < 7 / scale) yy = floor.top
+          const edge = target.ceiling ? floor.top + floor.depth : floor.top
+          if (Math.abs(y - shift - edge) < 7 / scale) yy = edge + shift
         }
     }
     resize(primary(), g.original[0], g.handle, xx, yy)
@@ -1040,12 +1076,7 @@ function testSpawn(left, pointerTop, role, tracks) {
   )
   const top = Math.min(...heights.filter((height) => height >= pointerTop - 15))
   if (!Number.isFinite(top) || top < 45 || top > 680) return null
-  if (
-    level.floors.some(
-      (floor) => covers(floor, left, 12) && top > floor.top && top - 45 < floor.top + floor.depth,
-    )
-  )
-    return null
+  if (insideStone(level, left, top)) return null
   if (level.pools.some((pool) => pool.role !== role && Math.abs(pool.top - top) < 2 && covers(pool, left)))
     return null
   return { ...level.spawns[role], left, top }

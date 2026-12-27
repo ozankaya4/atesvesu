@@ -18,6 +18,8 @@ export const palette = [
   ['ramps', 'Rampa', { width: 80, end: 60, ceiling: false }],
   ['ramps', 'Tavan rampası', { width: 80, end: 60, ceiling: true }],
   ['platforms', 'Platform', { width: 130, travel: 78, channel: 0 }],
+  ['swings', 'Salıncak', { width: 115, drop: 110, start: 0 }],
+  ['fans', 'Fan', { width: 104, reach: 240 }],
 ]
 export const sloped = (k) => k === 'slopes' || k === 'ramps'
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
@@ -56,12 +58,16 @@ export function bounds({ k, o }) {
       return [x, y - 151, w, 170]
     case 'seesaws':
       return [o.center - w / 2, y - 6, w, 32]
+    case 'swings':
+      return [o.center - w / 2, y - 14, w, o.drop + 34]
+    case 'fans':
+      return [x, y - 12, w, 28]
     case 'pulleys':
       return [
         o.centers[0] - w / 2,
         o.axle - 27,
         o.centers[1] - o.centers[0] + w,
-        y + Math.abs(o.start) - o.axle + 48,
+        Math.max(y + o.start, y + o.offset - o.start) - o.axle + 48,
       ]
     case 'pools':
       return [x, y - 8, w, 26]
@@ -84,9 +90,12 @@ export function hits(level, x, y, tol) {
         return (
           y < o.axle + 30 ||
           o.centers.some(
-            (c, i) => Math.abs(x - c) < (y > o.top + (i ? -1 : 1) * o.start - 75 ? o.width / 2 : 15),
+            (c, i) =>
+              Math.abs(x - c) < (y > o.top + (i ? o.offset - o.start : o.start) - 75 ? o.width / 2 : 15),
           )
         )
+      // Between the wheel and the bar only the chain itself can be picked.
+      if (k === 'swings') return y > o.top + o.drop - 10 - tol || Math.abs(x - o.center) < 12 + tol
       if (k === 'ramps') {
         const surface = o.top + ((o.end - o.top) * (x - l)) / w
         return o.ceiling ? y < surface + 6 + tol : y > surface - 6 - tol
@@ -105,8 +114,14 @@ export function handles({ k, o }) {
   if (k === 'pulleys')
     return [
       [o.centers[0], y + o.start, 'plate0'],
-      [o.centers[1], y - o.start, 'plate1'],
+      [o.centers[1], y + o.offset - o.start, 'plate1'],
       [o.centers[0] + 23, o.axle, 'axle'],
+    ]
+  if (k === 'swings')
+    return [
+      [o.center - w / 2, y + o.drop, 'l'],
+      [o.center + w / 2, y + o.drop, 'r'],
+      [o.center, y + o.drop, 'bar'],
     ]
   if (k === 'seesaws')
     return [
@@ -119,6 +134,7 @@ export function handles({ k, o }) {
     [x, mid, 'l'],
     [x + w, mid, 'r'],
   ]
+  if (k === 'fans') h.push([x + w / 2, y - o.reach, 'air'])
   if (k === 'platforms') h.push([x + w / 2, y + o.travel + platformDepth / 2, 'goal'])
   if (k === 'floors')
     h.push(
@@ -139,15 +155,21 @@ export function resize(entry, src, key, x, y) {
   if (key === 'goal') {
     const travel = Math.round(y - platformDepth / 2 - o.top)
     o.travel = clamp(travel, Math.min(0, 45 - o.top), 680 - platformDepth - o.top)
-  } else if (key === 'axle') o.axle = clamp(y, 24, Math.max(24, o.top - o.travel - 100))
+  } else if (key === 'air') o.reach = clamp(Math.round(o.top - y), 40, Math.max(40, Math.min(640, o.top)))
+  else if (key === 'bar') o.drop = clamp(Math.round(y - o.top), 40, Math.max(40, Math.min(500, 655 - o.top)))
+  else if (key === 'axle') o.axle = clamp(y, 24, Math.max(24, o.top - o.travel - 100))
   else if (key.startsWith('plate')) {
     const side = Number(key.at(-1))
     o.centers[side] = side
       ? clamp(x, o.centers[0] + o.width, 1200 - o.width / 2)
       : clamp(x, o.width / 2, o.centers[1] - o.width)
-    o.start = clamp((y - o.top) * (side ? -1 : 1), -o.travel, o.travel)
-  } else if (k === 'seesaws')
-    o.width = clamp(Math.abs(o.center - x) * 2, 70, Math.min(1180, 2 * o.center, 2 * (1200 - o.center)))
+    o.start = clamp(side ? o.top + o.offset - y : y - o.top, -o.travel, o.travel)
+  } else if (o.center !== undefined)
+    o.width = clamp(
+      Math.abs(o.center - x) * 2,
+      k === 'swings' ? 60 : 70,
+      Math.min(k === 'swings' ? 400 : 1180, 2 * o.center, 2 * (1200 - o.center)),
+    )
   else {
     const min = k === 'floors' ? 10 : 20
     if (key.includes('l') || key === 'a') {
@@ -173,6 +195,11 @@ export function create(index, x, y) {
     o.centers = [x - 170, x + 170]
     o.top = clamp(y, 240, 555)
     o.axle = o.top - 210
+    o.offset = 0
+  } else if (k === 'swings') {
+    delete o.left
+    o.center = clamp(x, o.width / 2, 1200 - o.width / 2)
+    o.top = clamp(y - o.drop, 14, 655 - o.drop)
   } else if (k === 'seesaws') {
     delete o.left
     o.center = clamp(x, 155, 1045)
@@ -250,20 +277,24 @@ export function magnet(level, group, range) {
     if (group.some((t) => t.o === f)) continue
     const l = f.left,
       r = l + f.width
+    if (['floors', 'pools', 'slopes', 'ramps', 'lifts', 'platforms', 'fans'].includes(k))
+      for (const a of [l, r]) {
+        fitX(a - x)
+        fitX(a - x - w)
+      }
     if (x + w >= l - range && x <= r + range) {
       if (k === 'gems') {
         const bottom = o.top + 16
         // A drop on the surface and one just above it should both rest on the lower facet.
         fitY(f.top - bottom, Math.min(Math.abs(f.top - bottom), Math.abs(f.top - o.top)))
+      } else if (o.ceiling) {
+        // A sloped ceiling hangs from the underside of a slab.
+        if (f.depth) fitY(f.top + f.depth - Math.min(o.top, o.end))
+        continue
       } else fitY(f.top - o.top)
       if (sloped(k) && o.left + o.width >= l - range && o.left + o.width <= r + range) fitY(f.top - o.end)
       if (k === 'floors') fitY(f.top - o.depth - o.top)
     }
-    if (['floors', 'pools', 'slopes', 'ramps', 'lifts', 'platforms'].includes(k))
-      for (const a of [l, r]) {
-        fitX(a - x)
-        fitX(a - x - w)
-      }
   }
   move(group, dx, dy)
 }

@@ -6,6 +6,8 @@ export const collections = [
   'pools',
   'lifts',
   'platforms',
+  'swings',
+  'fans',
   'seesaws',
   'pulleys',
   'gates',
@@ -24,6 +26,8 @@ const max = {
   pools: 40,
   lifts: 20,
   platforms: 12,
+  swings: 12,
+  fans: 12,
   seesaws: 12,
   pulleys: 8,
   gates: 24,
@@ -59,8 +63,17 @@ function clean(key, o) {
       travel: num(o.travel, 5, 310),
       start: num(o.start ?? 0, -310, 310),
       axle: num(o.axle, 0, 680),
+      offset: num(o.offset ?? 0, -500, 500),
     }
   }
+  if (key === 'swings')
+    return {
+      top,
+      center: num(o.center),
+      width: num(o.width, 60, 400),
+      drop: num(o.drop, 40, 500),
+      start: num(o.start ?? 0, -0.62, 0.62),
+    }
   if (key === 'seesaws')
     return { top, center: num(o.center), width: num(o.width, 70, 1180), limit: num(o.limit, 0.025, 0.65) }
   const pos = { left: num(o.left), top }
@@ -79,6 +92,7 @@ function clean(key, o) {
     if (key === 'gems') return pos
   }
   pos.width = num(o.width, key === 'floors' ? 10 : 20)
+  if (key === 'fans') pos.reach = num(o.reach, 40, 640)
   if (key === 'floors') pos.depth = num(o.depth, 8, 680)
   if (key === 'slopes' || key === 'ramps') pos.end = num(o.end, 0, 680)
   if (key === 'ramps') pos.ceiling = o.ceiling === true
@@ -111,6 +125,26 @@ export function normalize(src, base) {
   return level
 }
 export const blocksPublishing = (issue) => issue.severity !== 'warning'
+// Whether the body of a character with its feet here would be inside stone.
+export function insideStone(level, left, top) {
+  const beside = (block) => left > block.left - 12 && left < block.left + block.width + 12
+  const overlaps = (upper, lower) => top > upper + 0.01 && top - 45 < lower - 0.01
+  return (
+    level.floors.some((floor) => beside(floor) && overlaps(floor.top, floor.top + floor.depth)) ||
+    (level.platforms || []).some((deck) => beside(deck) && overlaps(deck.top, deck.top + platformDepth)) ||
+    (level.ramps || []).some((ramp) => {
+      const height = (position) => {
+        const share = Math.max(0, Math.min(1, (position - ramp.left) / ramp.width))
+        return ramp.top + (ramp.end - ramp.top) * share
+      }
+      if (!beside(ramp)) return false
+      if (ramp.ceiling)
+        return overlaps(Math.min(ramp.top, ramp.end), Math.max(height(left - 12), height(left + 12)))
+      return overlaps(height(left), Math.max(ramp.top, ramp.end))
+    })
+  )
+}
+
 export function validate(l) {
   const issues = []
   const add = (message, item) => issues.push({ message, item })
@@ -151,8 +185,8 @@ export function validate(l) {
           b + w / 2 > 1200 ||
           b - a < w ||
           obj.axle < 24 ||
-          obj.axle + 100 > y - obj.travel ||
-          y + obj.travel > 660 ||
+          obj.axle + 100 > Math.min(y, y + obj.offset) - obj.travel ||
+          Math.max(y, y + obj.offset) + obj.travel > 660 ||
           Math.abs(obj.start) > obj.travel
         )
           add('Terazinin kefelerini, milini ve hareket sınırını ayarla.', obj)
@@ -164,6 +198,10 @@ export function validate(l) {
           (Math.tan(obj.limit) * w) / 2 > Math.min(y, 660 - y))
       )
         add('Tahterevalli dönerken alanın dışına çıkıyor.', obj)
+      if (key === 'swings') {
+        if (obj.center < w / 2 || obj.center + w / 2 > 1200 || y < 10 || y + obj.drop > 655)
+          add('Salıncağın mili ve tahtası alanın içinde kalmalı.', obj)
+      }
       if (key === 'slopes' && Math.abs(obj.end - y) > w * 1.5)
         add('Yamaç çok dik. Genişlet veya yükseltiyi azalt.', obj)
       if (key === 'ramps' && Math.abs(obj.end - y) > w * 1.5)
@@ -188,21 +226,13 @@ export function validate(l) {
           (f) => Math.abs(f.top - y) < 0.01 && px >= f.left - 0.01 && px <= f.left + f.width + 0.01,
         )
       if (
-        ['pools', 'pads', 'gates'].includes(key) &&
-        (!floorAt(x) || (key === 'pools' && (!floorAt(x + w) || !floorAt(x + w / 2))))
+        ['pools', 'pads', 'gates', 'fans'].includes(key) &&
+        (!floorAt(x) || (['pools', 'fans'].includes(key) && (!floorAt(x + w) || !floorAt(x + w / 2))))
       )
         add('Nesneyi zeminin üst kenarına oturt.', obj)
       if (['exits', 'spawns'].includes(key)) {
         if (!floorAt(x)) add('Başlangıç ve çıkışları sabit zemine yerleştir.', obj)
-        if (
-          x < 16 ||
-          x > 1184 ||
-          y < 45 ||
-          l.floors.some(
-            (f) => x > f.left - 12 && x < f.left + f.width + 12 && y > f.top && y - 45 < f.top + f.depth,
-          )
-        )
-          add('Karakter için boşluk bırak.', obj)
+        if (x < 16 || x > 1184 || y < 45 || insideStone(l, x, y)) add('Karakter için boşluk bırak.', obj)
         if (
           l.pools.some(
             (p) => p.top === y && x > p.left && x < p.left + p.width && p.role !== l[key].indexOf(obj),

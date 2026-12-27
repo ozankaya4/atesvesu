@@ -8,7 +8,8 @@ import { randomUUID } from 'node:crypto'
 import { createGame } from '../server.js'
 import { DatabaseSync } from 'node:sqlite'
 import { encode, editorStore } from '../editor-server.js'
-import { normalize, validate, platformDepth } from '../admin/model.js'
+import { collections, normalize, validate, platformDepth } from '../admin/model.js'
+import { magnet } from '../admin/geometry.js'
 import { platformDepth as gameDepth } from '../public/machines.js'
 import { levels } from '../public/levels.js'
 
@@ -172,6 +173,39 @@ test('wrong passwords from one visitor never lock the owner out', async (suite) 
   assert.equal(await login('198.51.100.4', password), 200)
 })
 
+test('doors and starting points inside ramps and platforms are refused', () => {
+  const buried = 'Karakter için boşluk bırak.'
+  const count = (parts) => {
+    const level = {
+      ...structuredClone(levels[0]),
+      ...Object.fromEntries(collections.map((key) => [key, []])),
+      floors: [{ left: 0, top: 640, width: 1200, depth: 40 }],
+      exits: [1040, 1130].map((left) => ({ left, top: 640 })),
+      spawns: [80, 160].map((left) => ({ left, top: 640, face: 1 })),
+      pads: [{ left: 600, top: 640, lever: true, channel: 0, rest: -1 }],
+      ...parts,
+    }
+    return validate(level).filter((issue) => issue.message === buried).length
+  }
+  const ramp = (left, top, width, end, ceiling = false) => ({ ramps: [{ left, top, width, end, ceiling }] })
+  assert.equal(count({}), 0)
+  assert.equal(count(ramp(990, 540, 200, 640)), 2)
+  assert.equal(count(ramp(60, 560, 140, 640)), 2)
+  assert.equal(count(ramp(20, 590, 200, 630, true)), 2)
+  assert.equal(count({ platforms: [{ left: 20, top: 600, width: 200, travel: -100, channel: 0 }] }), 2)
+  // Beside the foot of a ramp and below a high ceiling there is room.
+  assert.equal(count(ramp(172, 640, 100, 580)), 0)
+  assert.equal(count(ramp(20, 500, 200, 560, true)), 0)
+})
+test('the magnet hangs sloped ceilings from the underside of a slab', () => {
+  const level = { floors: [{ left: 300, top: 300, width: 300, depth: 22 }], lifts: [] }
+  for (const top of [314, 318, 325, 331]) {
+    const ceiling = { left: 350, top, width: 80, end: top + 60, ceiling: true }
+    magnet(level, [{ k: 'ramps', o: ceiling }], 12)
+    assert.equal(ceiling.top, 322)
+    assert.equal(ceiling.end, 382)
+  }
+})
 test('linked platforms and ramps are cleaned and checked', () => {
   assert.equal(platformDepth, gameDepth)
   const level = normalize(
