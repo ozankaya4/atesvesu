@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import WebSocket from 'ws'
 import { createGame } from '../server.js'
 import { levels } from '../public/levels.js'
+import { designs } from '../public/designs.js'
 import { setTimeout as wait } from 'node:timers/promises'
 
 async function connect(context, options = { grace: 2000 }) {
@@ -107,4 +108,36 @@ test('an invite stays open while its host is away and the game waits for them', 
   assert.ok(frame.game.ticks > 0)
   const late = await player({ type: 'join', invite })
   assert.equal((await late.get('ended')).reason, 'invalid')
+})
+
+test('old results of redrawn levels stay out of a room, whatever the page claims to know', async (context) => {
+  const player = await connect(context)
+  const scores = Object.fromEntries(
+    levels.slice(0, 11).map(({ id }) => [id, { ticks: 1000 + id, rank: 'A' }]),
+  )
+  const none = { ticks: 0, rank: '' }
+  // Pages from before the eighth level was redrawn do not say what they know.
+  for (const [drawn, kept] of [
+    [undefined, 7],
+    [-1e9, 7],
+    ['8', 7],
+    [8, 8],
+    [1e9, designs.length],
+  ]) {
+    const host = await player({ type: 'create', role: 0, level: 8, scores, drawn })
+    const room = await host.get('room')
+    for (let id = 1; id <= 11; id++)
+      assert.deepEqual(
+        room.scores[id],
+        id <= kept || id > designs.length ? scores[id] : none,
+        drawn + ' ' + id,
+      )
+    host.socket.close()
+  }
+  const [first, second] = [
+    await player({ type: 'match', scores }),
+    await player({ type: 'match', scores, drawn: designs.length }),
+  ]
+  assert.deepEqual((await first.get('room')).scores[9], none)
+  assert.deepEqual((await second.get('room')).scores[1], scores[1])
 })

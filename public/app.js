@@ -605,8 +605,8 @@ const actions = {
       toast('Tam ekran kullanılamıyor.')
     }
   },
-  match: () => openRoom({ type: 'match', scores }),
-  create: () => openRoom({ type: 'create', level: selected, role, scores }),
+  match: () => openRoom({ type: 'match', scores, drawn: designs.length }),
+  create: () => openRoom({ type: 'create', level: selected, role, scores, drawn: designs.length }),
   copy: async () => {
     const input = find('#link')
     try {

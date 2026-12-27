@@ -7,7 +7,8 @@ import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer, WebSocket } from 'ws'
 import { levels, course } from './public/levels.js'
-import { cleanScores, combine, unlocked, finished } from './public/tree.js'
+import { designs } from './public/designs.js'
+import { cleanScores, combine, unlocked, finished, renew } from './public/tree.js'
 import { advance, begin, stepMs, elapsed } from './public/physics.js'
 
 const token = () => randomBytes(24).toString('base64url')
@@ -20,6 +21,12 @@ const mime = {
   '.woff2': 'font/woff2',
 }
 const root = fileURLToPath(new URL('public/', import.meta.url))
+// A page left open since before a level was redrawn still holds its old results.
+// Pages that do not say how many drawn levels they know are from the time of the first seven.
+function currentScores({ scores, drawn }) {
+  const seen = Number.isInteger(drawn) && drawn >= 0 ? drawn : 7
+  return renew(cleanScores(scores), seen, designs.length)
+}
 function assets() {
   const files = new Map()
   for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
@@ -206,7 +213,7 @@ export function createGame({
         if (!room) return decline(client, 'invalid')
         pair(room, client)
       } else if (type === 'create') {
-        const scores = cleanScores(packet.scores)
+        const scores = currentScores(packet)
         if (
           ![0, 1].includes(packet.role) ||
           !Number.isInteger(packet.level) ||
@@ -217,7 +224,7 @@ export function createGame({
         invites.set(room.invite, room)
         snapshot(room)
       } else if (type === 'match') {
-        client.scores = cleanScores(packet.scores)
+        client.scores = currentScores(packet)
         const partner = queue.values().next().value
         if (!partner) {
           queue.add(client)
