@@ -79,7 +79,10 @@ test('setting off pushes the bar back and a jump keeps the speed of the swing', 
   assert.ok(runner.grounded && state.swings[0].velocity < -0.001)
   const flying = begin(scene({ swings: [{ ...chain, start: -0.5 }] }))
   const bar = swingBar(chain, -0.5)
-  const jumper = Object.assign(flying.players[0], { left: bar.left + bar.width / 2, top: bar.top + (bar.grade * bar.width) / 2 })
+  const jumper = Object.assign(flying.players[0], {
+    left: bar.left + bar.width / 2,
+    top: bar.top + (bar.grade * bar.width) / 2,
+  })
   run(level, flying, 60)
   assert.ok(jumper.grounded)
   run(level, flying, 1, [4, 0])
@@ -120,7 +123,10 @@ test('a faller is braked by the jet, a ledge shelters from it and a crate floats
   run(level, state, 900)
   const height = 640 - crate.top
   assert.ok(height > 120 && height < 260, String(height))
-  const covered = scene({ fans: [fan], floors: [scene().floors[0], { left: 380, top: 560, width: 200, depth: 20 }] })
+  const covered = scene({
+    fans: [fan],
+    floors: [scene().floors[0], { left: 380, top: 560, width: 200, depth: 20 }],
+  })
   const other = begin(covered)
   const sitter = Object.assign(other.players[0], { left: 452, top: 560 })
   run(covered, other, 120)
