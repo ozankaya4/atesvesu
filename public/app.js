@@ -35,8 +35,12 @@ function save(name, value, storage = localStorage) {
     toast('Bu tarayıcıda ilerleme kaydedilemiyor.')
   }
 }
+let version
 const published = await fetch('/campaign.json', { cache: 'no-store' })
-  .then((res) => res.json())
+  .then((res) => {
+    version = res.headers.get('X-Game-Version')
+    return res.json()
+  })
   .catch(() => [])
 function install(level) {
   const text = (str) =>
@@ -645,3 +649,24 @@ else if (key) {
   home()
   if (location.search === '?atolye') actions.workshop()
 }
+
+// Keep an active run intact. Let players decide when to pick up a new release.
+let changed = false
+async function checkVersion() {
+  if (document.hidden || changed || !version) return
+  try {
+    const res = await fetch('/campaign.json', { method: 'HEAD', cache: 'no-store' })
+    const latest = res.headers.get('X-Game-Version')
+    if (res.ok && latest && latest !== version) {
+      changed = true
+      toast('Yeni sürüm hazır. Uygun olduğunda sayfayı yenile.')
+      const update = document.createElement('button')
+      update.id = 'update'
+      update.textContent = 'Yeni sürüm · Yenile'
+      update.onclick = () => location.reload()
+      document.body.append(update)
+    }
+  } catch {}
+}
+document.addEventListener('visibilitychange', checkVersion)
+setInterval(checkVersion, 120000)

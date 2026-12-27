@@ -1,6 +1,6 @@
 import { editorStore } from './editor-server.js'
 import { createServer } from 'node:http'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -45,8 +45,13 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000, directo
       return editor.serve(req, res, path)
     }
     if (path === '/campaign.json') {
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
-      return res.end(JSON.stringify(editor ? [...editor.live.values()] : []))
+      const content = JSON.stringify(editor ? [...editor.live.values()] : [])
+      const stamp = createHash('sha256').update(content).digest('hex').slice(0, 16)
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'X-Game-Version': (process.env.REVISION || 'local') + '-' + stamp,
+      })
+      return res.end(req.method === 'HEAD' ? '' : content)
     }
     if (path === '/healthz') {
       res.writeHead(200, { 'Content-Type': 'application/json' })

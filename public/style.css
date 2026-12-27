@@ -862,3 +862,20 @@ body.map main {
     display: none;
   }
 }
+
+#update {
+  display: none;
+  position: fixed;
+  left: 50%;
+  top: 1em;
+  transform: translateX(-50%);
+  font-size: 0.8em;
+  color: #fff5cb;
+  background: #123b32;
+  border: 2px solid #edc276;
+  border-radius: 2em;
+  padding: 0.45em 1em;
+}
+body:not(.map):not(.dim) #main:not([hidden]) ~ #update {
+  display: block;
+}

@@ -195,3 +195,21 @@ test('a rising deck beside a ledge cannot carry a crate or player through the wa
     assert.ok(rider.top < 458)
   }
 })
+
+test('level 12 bottom crate moves right for Fire, left for Water and right again with space', () => {
+  const level = levels[11],
+    s = begin(level)
+  s.players[0].left = 704
+  s.players[1].left = 880
+  const box = s.crates[0]
+  step(level, s, 86, 2, 0)
+  assert.ok(box.left > 827)
+  step(level, s, 18, 1, 0)
+  step(level, s, 36, 1, 1)
+  step(level, s, 62, 0, 1)
+  assert.ok(box.left < 790)
+  const x = box.left
+  step(level, s, 38, 0, 2)
+  step(level, s, 86, 2, 0)
+  assert.ok(box.left > x + 19)
+})
