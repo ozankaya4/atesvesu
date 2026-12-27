@@ -720,3 +720,51 @@ test('random play never leaves a ball or a player inside stone or each other', (
   // Four balls take a fraction of this. The bound only catches a real slip on a busy machine.
   assert.ok(cost / ticks < 0.4, 'one tick took ' + cost / ticks + ' ms')
 })
+test('nobody hangs in the air between a held ball and a held crate', () => {
+  for (const gap of [59.1, 59.3, 59.5, 59.7])
+    for (let hold = 20; hold < 130; hold += 5) {
+      const level = scene({
+        floors: [
+          ground,
+          { left: 200, top: 500, width: 100, depth: 140 },
+          { left: 339 + gap, top: 500, width: 100, depth: 140 },
+        ],
+        balls: [{ left: 316, top: 640 }],
+        crates: [{ left: 316 + gap, top: 640 }],
+      })
+      const { state, players } = start(level)
+      const actor = place(players[0], 280, 500)
+      run(level, state, hold, [2, 0])
+      run(level, state, 200)
+      assert.ok(actor.grounded, 'gap ' + gap + ', held ' + hold + ', at ' + actor.left + ' ' + actor.top)
+    }
+})
+test('whoever steps off a shelf beside a ball at a wall comes down to the floor', () => {
+  for (const wall of [0, 100, 470, 472])
+    for (let height = 540; height <= 600; height += 4)
+      for (let step = 0; step < 20; step++) {
+        const stones = wall ? [{ left: wall - 40, top: 480, width: 40, depth: 160 }] : []
+        const level = scene({
+          floors: [ground, ...stones, { left: wall + 60, top: height, width: 120, depth: 10 }],
+          balls: [{ left: wall + 16.5, top: 640 }],
+        })
+        level.floors.shift()
+        const { state, players } = start(level)
+        place(players[1], 900)
+        const actor = place(players[0], wall + 90 + step * 1.7, height)
+        for (let tick = 0; tick < 200 && !(!actor.grounded && actor.left < wall + 47); tick++)
+          advance(level, state, [1, 0])
+        run(level, state, 300)
+        assert.ok(actor.grounded, 'wall ' + wall + ' at ' + actor.left + ' ' + actor.top)
+      }
+})
+test('a crate stops behind someone who is slowed down by a ball', () => {
+  const level = scene({ balls: [{ left: 360, top: 640 }], crates: [{ left: 290, top: 640 }] })
+  const { state, players } = start(level)
+  place(players[0], 330)
+  place(players[1], 250)
+  run(level, state, 200, [2, 2], () => {
+    assert.ok(players[0].left - state.crates[0].left >= 34.9, String(players[0].left - state.crates[0].left))
+  })
+  assert.ok(state.crates[0].left > 330)
+})

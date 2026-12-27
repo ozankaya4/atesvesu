@@ -453,3 +453,37 @@ test('a crate pushed up a slope stops before its rider meets the stone above', (
   run(level, state, 400, [2, 0])
   assert.ok(state.crates[0].left > left + 40)
 })
+test('a platform that waits below a slab never slips past the load it holds there', () => {
+  const slab = { left: 460, top: 463, width: 300, depth: 16 }
+  const button = { left: 200, top: 640, channel: 0, lever: true, rest: -1 }
+  for (const load of ['ball', 'crate', 'player']) {
+    let seed = 5
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
+    for (let round = 0; round < 1500; round++) {
+      const roof = { ...slab, top: 455 + Math.floor(random() * 20) }
+      const travel = -(120 + Math.floor(random() * 60))
+      const level = scene({
+        floors: [...scene().floors, roof],
+        pads: [button],
+        platforms: [{ left: 540, top: 600, width: 120, travel, channel: 0 }],
+        crates: load === 'crate' ? [{ left: 600, top: 600 }] : [],
+        balls: load === 'ball' ? [{ left: 600, top: 600 }] : [],
+      })
+      const state = begin(level)
+      if (load === 'player') Object.assign(state.players[1], { left: 600, top: 600 })
+      const body = { ball: state.balls[0], crate: state.crates[0], player: state.players[1] }[load]
+      let change = 20 + Math.floor(random() * 60)
+      let raised = true
+      for (let tick = 0; tick < 300; tick++) {
+        if (tick === change && tick < 200) {
+          raised = !raised
+          change = tick + 3 + Math.floor(random() * 50)
+        }
+        state.latches = raised || tick > 200 ? 1 : 0
+        advance(level, state, [0, 0])
+        const deck = 600 + state.platforms[0].offset
+        assert.ok(body.top <= deck + 1, load + ' at ' + body.top + ' with the deck at ' + deck)
+      }
+    }
+  }
+})

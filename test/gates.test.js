@@ -5,6 +5,7 @@ import { levels } from '../public/levels.js'
 import { begin, advance, gateLength as gameLength } from '../public/physics.js'
 import { normalize, validate, gateLength, channels } from '../admin/model.js'
 import { bounds, handles, resize } from '../admin/geometry.js'
+import { design } from './play.js'
 
 const floor = (left, top, width, depth) => ({ left, top, width, depth })
 const course = (details) =>
@@ -86,6 +87,15 @@ test('the editor keeps, limits and drags the length of a gate', () => {
   assert.throws(() => course({ gates: [{ ...gate, channel: channels }], pads }))
   // Away from a floor only a short gate beside a wall stays up.
   assert.equal(validate(course({ gates: [{ ...gate, top: 500, length: 60 }], pads })).length, 1)
+  // The editor still holds a full length that saving would leave out.
+  const wall = floor(516, 300, 100, 300)
+  const hanging = (length) => {
+    const level = course({ gates: [{ ...gate, top: 500, length: 60 }], pads })
+    level.floors.push(wall)
+    level.gates[0].length = length
+    return validate(level).length
+  }
+  assert.deepEqual([60, 137, 138].map(hanging), [0, 0, 1])
   const entry = { k: 'gates', i: 0, o: { ...gate } }
   assert.deepEqual(bounds(entry), [477, 449, 46, 151])
   assert.deepEqual(handles(entry), [[500, 462, 'length']])
@@ -95,4 +105,57 @@ test('the editor keeps, limits and drags the length of a gate', () => {
   resize(entry, gate, 'length', 500, 599)
   assert.equal(entry.o.length, 40)
   assert.ok(levels.every((level) => level.gates.every((item) => item.length === undefined)))
+})
+
+test('a hanging gate waits for a head below it and holds whoever stands on it', () => {
+  for (const gap of [20, 30, 44, 46]) {
+    const level = course({
+      floors: [floor(0, 600, 1200, 80), floor(500, 440, 84, 90)],
+      gates: [{ left: 600, top: 600 - gap, channel: 0, length: 60 }],
+      pads: [{ left: 200, top: 600, channel: 0, lever: false }],
+    })
+    assert.deepEqual(validate(level), [])
+    const state = begin(level)
+    const [holder, walker] = state.players
+    holder.left = 200
+    walker.left = 700
+    play(level, state, [0, 0], 60)
+    for (let tick = 0; tick < 200 && walker.left > 607; tick++) advance(level, state, [0, 1])
+    play(level, state, [2, 0], 200)
+    assert.equal(state.gates[0] > 0, gap < 45, 'gap ' + gap)
+    play(level, state, [2, 4], 40)
+    if (gap > 45) assert.ok(walker.top - 45 >= 600 - gap - 0.01)
+  }
+  const level = course({
+    floors: [floor(0, 600, 1200, 80), floor(500, 440, 84, 90)],
+    gates: [{ left: 600, top: 500, channel: 0, length: 60 }],
+    pads: [{ left: 200, top: 600, channel: 0, lever: false }],
+    crates: [{ left: 1000, top: 600 }],
+  })
+  const state = begin(level)
+  Object.assign(state.players[0], { left: 604, top: 400, grounded: false })
+  Object.assign(state.crates[0], { left: 610, top: 330, grounded: false })
+  play(level, state, [0, 0], 200)
+  assert.equal(state.players[0].top, 440)
+  state.players[0].left = 900
+  state.players[0].top = 600
+  play(level, state, [0, 0], 200)
+  assert.equal(state.crates[0].top, 440)
+})
+test('the button below the first gate of design 7 lifts nobody into it', () => {
+  const level = design(7)
+  const state = begin(level)
+  const [fire] = state.players
+  Object.assign(fire, { left: 700, top: 425 })
+  for (let tick = 0; tick < 200 && !(fire.left <= 636 && fire.top > 500); tick++)
+    advance(level, state, [1, 0])
+  play(level, state, [0, 0], 60)
+  for (let tick = 0; tick < 100 && fire.left > 617.5; tick++) advance(level, state, [1, 0])
+  play(level, state, [0, 0], 30)
+  const lower = () => level.gates[0].top - state.gates[0] * level.gates[0].length
+  assert.ok(fire.top - 45 >= lower() - 0.02, String(fire.top))
+  for (let tick = 0; tick < 60; tick++) {
+    advance(level, state, [4, 0])
+    assert.ok(fire.top - 45 >= lower() - 0.02, String(fire.top))
+  }
 })

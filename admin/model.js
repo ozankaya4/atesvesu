@@ -285,7 +285,7 @@ export function validate(l) {
             f.top + f.depth > y - (obj.length ?? gateLength),
         )
       if (
-        !(hung && obj.length) &&
+        !(hung && (obj.length ?? gateLength) < gateLength) &&
         ['pools', 'pads', 'gates', 'fans'].includes(key) &&
         (!floorAt(x) || (['pools', 'fans'].includes(key) && (!floorAt(x + w) || !floorAt(x + w / 2))))
       )

@@ -169,7 +169,7 @@ function obstructed(level, state, shaft, from, to) {
     // A rider this close to the edge of a ledge is eased out from under it while the deck moves.
     const slack = body.grounded ? 3 : 0
     const raised = riders.includes(body) ? head + to - from : Math.min(head, to - body.height)
-    const hits = (underside) => head >= underside - 0.01 && raised < underside - 0.01
+    const hits = (underside) => head >= underside - 0.01 && raised < underside - 0.001
     return (
       level.floors.some(
         (floor) => over(body, floor.left + slack, floor.width - 2 * slack) && hits(floor.top + floor.depth),

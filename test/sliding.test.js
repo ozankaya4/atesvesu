@@ -180,3 +180,15 @@ test('nobody ends up inside a sliding platform or the stone it passes through', 
     }
   }
 })
+test('a crate on a sliding platform stops at a rider who leans against a wall', () => {
+  const level = scene({
+    floors: [ground, { left: 600, top: 300, width: 40, depth: 340 }],
+    platforms: [{ left: 380, top: 500, width: 180, travel: 240, channel: 1, sideways: true }],
+    crates: [{ left: 420, top: 500 }],
+  })
+  const state = start(level, { left: 500, top: 500 })
+  run(level, state, 260, [2, 0], () =>
+    assert.ok(state.players[0].left - state.crates[0].left >= 34.9, String(state.crates[0].left)),
+  )
+  assert.equal(state.players[0].left, 588)
+})
