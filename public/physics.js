@@ -103,7 +103,7 @@ function throwLever(state, pad, index) {
         (idle || role === state.drivers[index]) &&
         body.grounded &&
         Math.abs(body.top - pad.top) < 3 &&
-        gap <= 47 &&
+        gap <= 60 &&
         gap >= (idle ? -6 : -40) &&
         directionOf(body.keys) === push &&
         !(body.keys & jumpKey && !body.held)
@@ -170,6 +170,7 @@ function switches(level, state) {
   }
 }
 
+const handleReach = (tick) => 32 * Math.sin(0.85 * leverAngle(tick))
 function resistance(level, state, role, direction) {
   const body = state.players[role]
   body.strain = approach(body.strain, 0, 0.14)
@@ -179,12 +180,18 @@ function resistance(level, state, role, direction) {
   if (!body.grounded) return
   for (const [index, pad] of level.pads.entries()) {
     if (pad.lever) {
-      if (state.drivers[index] !== role || direction !== state.levers[index]) continue
+      if (state.drivers[index] !== role) continue
       const t = state.leverTicks[index]
+      if (direction !== state.levers[index]) {
+        if (!direction && t < leverCatch) {
+          const rollback = handleReach(Math.min(leverCatch, t + 2)) - handleReach(t)
+          body.horizontal = -state.levers[index] * Math.min(rollback + 0.15, 3.4)
+        }
+        continue
+      }
       if (t <= leverCatch) {
         // The shoulder can only advance as fast as the knob it is pushing.
-        const reach = (tick) => 32 * Math.sin(0.85 * leverAngle(tick))
-        const step = reach(t) - reach(t - 1) + 0.12
+        const step = handleReach(t) - handleReach(t - 1) + 0.12
         body.horizontal = direction * Math.min(step, Math.max(0, body.horizontal * direction) + 0.38)
         body.strain = Math.min(1, t / 5) * (0.62 + (0.38 * t) / leverCatch)
         body.shove = leverCatch - t + 1

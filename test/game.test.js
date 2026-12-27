@@ -337,3 +337,30 @@ test('client prediction and authoritative resistance agree for levers and button
     }
   }
 })
+
+test('a released handle pushes its driver back before returning to rest', () => {
+  const level = levels[0],
+    pad = level.pads[0],
+    state = begin(level)
+  const driver = state.players[1]
+  Object.assign(driver, { left: pad.left + 59, top: pad.top, horizontal: -speed, face: -1 })
+  for (let i = 0; i < 15; i++) advance(level, state, [0, 1])
+  const closest = driver.left
+  for (let i = 0; i < 10; i++) advance(level, state, [0, 0])
+  assert.ok(driver.left - closest > 6)
+  assert.equal(state.switches[0], pad.rest)
+  assert.equal(state.latches, 0)
+})
+
+test('a crate also settles on the raised face before opening the gate', () => {
+  const level = levels[3],
+    state = begin(level),
+    crate = state.crates[0]
+  crate.left = crate.limit
+  for (let i = 0; i < plateDwell; i++) advance(level, state, [0, 0])
+  assert.equal(crate.rise, plateHeight)
+  assert.equal(state.active, 0)
+  for (let i = 0; i < plateTravel; i++) advance(level, state, [0, 0])
+  assert.equal(crate.rise, 4)
+  assert.equal(state.active, 1)
+})
