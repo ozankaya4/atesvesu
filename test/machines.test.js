@@ -258,3 +258,40 @@ test('a rider eased off a ledge takes the crate in front of it along', () => {
         assert.equal(crate.top, 434)
       }
 })
+test('a crate that comes down on someone in a shaft is not eased into the wall', () => {
+  // The floor of the shaft lies just below the lowest place of the basket.
+  const level = {
+    ...chain,
+    floors: [
+      { left: 500, top: 300, width: 100, depth: 280 },
+      { left: 698, top: 300, width: 200, depth: 280 },
+      { left: 600, top: 442, width: 98, depth: 138 },
+      { left: 200, top: 580, width: 700, depth: 40 },
+    ],
+    pulleys: [{ top: 367, centers: [300, 649], width: 98, travel: 67, start: 67, axle: 60, offset: 0 }],
+    crates: [{ left: 649, top: 300 }],
+  }
+  for (const [crateAt, ...spots] of [
+    [626, 646, 660],
+    [640, 645, 686],
+    [658, 653, 612],
+    [672, 652, 638],
+  ])
+    for (const keys of [
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [1, 2],
+    ]) {
+      const state = begin(level)
+      const [crate] = state.crates
+      state.pulleys[0].travel = -67
+      Object.assign(crate, { left: crateAt, top: 434 })
+      for (const [role, player] of state.players.entries())
+        Object.assign(player, { left: spots[role], top: 442 })
+      for (let time = 0; time < 120; time++) {
+        advance(level, state, keys)
+        assert.ok(crate.left > 622.9 && crate.left < 675.1, [crateAt, keys, time, crate.left].join(' '))
+      }
+    }
+})

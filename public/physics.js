@@ -459,6 +459,8 @@ function moveCrates(level, state, tracks) {
       if (ahead !== Math.sign(target - x) || leaning || Math.abs(actor.horizontal) < 0.01)
         block(actor.left, actor.left, actor.top - actorHeight, actor.top, 38)
     }
+    // Nobody pushes a crate they overlap into stone.
+    stones()
     // A rider on the way out from beside a ledge takes the crate in front along, as far as stone allows.
     for (const [role, spot] of eased.entries()) {
       const { left, top } = state.players[role]
