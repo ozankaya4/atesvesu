@@ -493,6 +493,31 @@ test('platforms and lifts carry a ball, and a platform waits above one', () => {
   assert.equal(state.balls[1].top, 640)
   near(highest, 498.4, 0.5)
 })
+test('a rising platform or basket cannot press a ball into the edge of a ledge', () => {
+  // The ledge begins exactly where the deck ends, so its corner comes down on the crown of the ball.
+  const ledge = { left: 450, top: 347, width: 128, depth: 24 }
+  const stage = {
+    floors: [ground, ledge],
+    pads: [{ left: 800, top: 640, channel: 0, lever: false, rest: 0 }],
+    platforms: [{ left: 317, top: 431, width: 133, travel: -84, channel: 0 }],
+  }
+  const pulley = { centers: [400, 700], top: 431, width: 100, travel: 100, start: 100, axle: 100, offset: 0 }
+  const hoist = { floors: [ground, ledge], pulleys: [pulley] }
+  for (const [parts, top] of [
+    [stage, 431],
+    [hoist, 531],
+  ])
+    for (const left of [440, 449, 450, 450.3, 450.6, 451]) {
+      const level = scene({ ...parts, balls: [{ left, top }] })
+      const stones = stonesOf(level)
+      const { state, ball, players } = start(level)
+      if (parts === stage) place(players[0], 800)
+      else for (const [role, actor] of players.entries()) place(actor, 690 + role * 20, 331)
+      // The deck is already under way when the ball lies on its edge.
+      run(level, state, 45, [0, 0], () => Object.assign(ball, { left, horizontal: 0 }))
+      run(level, state, 200, [0, 0], () => assert.ok(deepest(stones, ball) < 0.5, left + ' at ' + ball.left))
+    }
+})
 test('the jet of a fan holds a ball lower than a crate', () => {
   const fan = { left: 400, top: 640, width: 104, reach: 240 }
   const level = scene({ fans: [fan], balls: [{ left: 452, top: 640 }] })

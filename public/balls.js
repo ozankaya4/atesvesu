@@ -287,7 +287,7 @@ function settle(ball, shapes, share, step, stoneOnly) {
     let deepest
     let owner
     for (const shape of shapes) {
-      if (stoneOnly && shape.actor) continue
+      if (stoneOnly && (!shape.sides || shape.crate || shape.shiftTop)) continue
       const contact = touch(shape, ball, share)
       // The deepest contact first: a seam between level floors then never catches the ball.
       if (contact && contact.depth > (deepest?.depth ?? 1e-7)) {
@@ -445,6 +445,7 @@ export function moveBalls(level, state, scene, gravity, width, height) {
         insideScene(ball, step, width)
       }
     for (const { ball, shapes, step } of plans) {
+      // Pinched between a deck and a slab, the stone has the last word.
       settle(ball, shapes, share, step, true)
       roll(ball, step, 1 / steps)
     }
