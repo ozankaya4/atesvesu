@@ -65,7 +65,9 @@ export const standsOn = (ball, actor, left = ball.left, top = ball.top) =>
 export function hasRoom(level, left, feet) {
   const over = (item) => left + actorRadius > item.left && left - actorRadius < item.left + item.width
   const head = feet - actorHeight + 0.01
+  // The top of the scene stops a head as well.
   return !(
+    head < 0 ||
     level.floors.some((floor) => over(floor) && feet > floor.top + 0.01 && head < floor.top + floor.depth) ||
     ceilings(level).some(
       (ramp) =>
@@ -276,7 +278,10 @@ function press(ball, shape, contact, step) {
       ball.spin -= friction * spinPerSlip
     } else if (up < -0.9) ball.horizontal += across < 0 ? -0.04 : 0.04
   }
-  if (Math.abs(up) < 0.3) step.wall = true
+  if (Math.abs(up) < 0.3) {
+    step.wall = true
+    ball.beside = Math.sign(across)
+  }
   if (up < -0.3 && !shape.actor) {
     if (!step.support || up < step.support.up) step.support = { shape, across, up, flowLeft, flowTop }
     if (Math.abs(across) > 0.05) step.sides |= across < 0 ? 1 : 2
@@ -334,6 +339,11 @@ function collide(balls) {
         ball.top += (sign * up * depth) / 2
         ball.horizontal += sign * across * push
         ball.velocity += sign * up * push
+      }
+      // Nothing stays balanced on the very top of a ball. It falls to the side without a wall.
+      if (Math.abs(across) < 0.001) {
+        const upper = up < 0 ? second : first
+        upper.horizontal += (upper.beside || 1) * 0.02
       }
       // One ball can rest on another only while something beside it holds it there.
       if (up > 0.5) first.propped = true
@@ -430,6 +440,7 @@ export function moveBalls(level, state, scene, gravity, width, height) {
     const share = count / steps
     for (const { ball, pull, shapes, step } of plans) {
       ball.propped = false
+      ball.beside = 0
       ball.velocity = clamp(ball.velocity + pull / steps, -topSpeed, topSpeed)
       ball.horizontal = clamp(ball.horizontal, -topSpeed, topSpeed)
       ball.left += ball.horizontal / steps
@@ -471,6 +482,7 @@ export function moveBalls(level, state, scene, gravity, width, height) {
     // Nothing brings back a ball that fell out of the scene.
     if (ball.top > height + 200) Object.assign(ball, { top: height + 200, velocity: 0, horizontal: 0 })
     delete ball.propped
+    delete ball.beside
     delete ball.urged
   }
 }

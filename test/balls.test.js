@@ -327,6 +327,28 @@ test('a ball presses a button and holds it, on open ground and in a pit', () => 
     assert.deepEqual([ball.left, ball.top], [left, top])
   }
 })
+test('a second ball does not settle on the first in a narrow pit, and the button stays pressed', () => {
+  // The pit is hardly wider than a ball. The ledge to its right is lower than the ball on top would be.
+  const level = scene({
+    floors: [
+      ground,
+      { left: 300, top: 560, width: 200, depth: 80 },
+      { left: 535, top: 608, width: 40, depth: 32 },
+      { left: 700, top: 560, width: 200, depth: 80 },
+    ],
+    pads: [{ left: 517.5, top: 640, channel: 0, lever: false }],
+    balls: [
+      { left: 517.5, top: 640 },
+      { left: 517.5, top: 580 },
+    ],
+  })
+  const { state } = start(level)
+  run(level, state, 400)
+  assert.equal(state.active & 1, 1)
+  const [lower, upper] = state.balls
+  near(lower.top, 636, 0.6)
+  assert.ok(upper.left > 540 && upper.top === 608, 'rests at ' + upper.left + ', ' + upper.top)
+})
 test('a player starts a ball slowly, then runs behind it, in both directions', () => {
   for (const side of [1, -1]) {
     const level = scene({ balls: [{ left: 600, top: 640 }] })

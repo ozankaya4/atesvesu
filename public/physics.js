@@ -169,7 +169,10 @@ export function plateRise(distance, depression) {
   const amount = clamp((plateEdge - Math.abs(distance)) / (plateEdge - plateFace), 0, 1)
   return (plateHeight - 12 * depression) * amount
 }
-const onPlate = (body, pad) => body.top <= pad.top + 0.01 && body.top >= pad.top - plateHeight - 0.01
+// A second ball on top squeezes the lower one a hair off the plate.
+const ballSlack = 0.5
+const onPlate = (body, pad, slack = 0.01) =>
+  body.top <= pad.top + 0.01 && body.top >= pad.top - plateHeight - slack
 function switches(level, state) {
   let pressed = 0
   for (const [index, pad] of level.pads.entries()) {
@@ -183,7 +186,8 @@ function switches(level, state) {
       ) ||
       state.crates.some((crate) => crate.grounded && near(crate, pad, 18)) ||
       state.balls.some(
-        (ball) => ball.grounded && onPlate(ball, pad) && Math.abs(ball.left - pad.left) <= ballPress,
+        (ball) =>
+          ball.grounded && onPlate(ball, pad, ballSlack) && Math.abs(ball.left - pad.left) <= ballPress,
       )
     // A short dwell at the top, then a sprung stroke. Only the last part
     // of the stroke closes the contact. Brushing the bevel never does.
