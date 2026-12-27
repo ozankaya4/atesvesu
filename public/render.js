@@ -97,10 +97,36 @@ function courses(left, top, width, height) {
     }
   }
 }
+// A short slope is the cut end of a ledge: one stone without treads, which would hide all of it.
+function bevel(left, top, width, end) {
+  const right = left + width
+  const upper = Math.min(top, end)
+  const lower = Math.max(top, end)
+  const corner = top < end ? left : right
+  const middle = (left + right + corner) / 3
+  const center = (upper + 2 * lower) / 3
+  const shrink = (amount) =>
+    [
+      [left, top],
+      [right, end],
+      [corner, lower],
+    ].map(([across, down]) => [across + (middle - across) * amount, down + (center - down) * amount])
+  poly(shrink(0), '#102420', '#061716', 3)
+  poly(shrink(0.16), fade(upper, lower - upper, '#b6a76a', '#6c7053', '#354640'), '#152d26', 1.5)
+  brush.beginPath()
+  brush.moveTo(left, top)
+  brush.lineTo(right, end)
+  brush.lineWidth = 3
+  brush.lineCap = 'round'
+  brush.strokeStyle = '#6e9c32'
+  brush.stroke()
+  brush.lineCap = 'butt'
+}
 function rampStone({ left, top, width, end, ceiling }) {
   const upper = Math.min(top, end)
   const height = Math.abs(end - top)
   const base = ceiling ? upper : upper + height
+  if (!ceiling && height && width < 40) return bevel(left, top, width, end)
   brush.save()
   brush.beginPath()
   brush.moveTo(left, top)
