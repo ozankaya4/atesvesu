@@ -490,6 +490,9 @@ section h4,
 #inspector {
   padding: 16px;
 }
+#inspector [aria-invalid='true'] {
+  border-color: #ff9882;
+}
 #inspector h3 {
   font-size: 17px;
 }
@@ -625,6 +628,14 @@ dialog kbd,
   max-width: 90vw;
   text-align: center;
 }
+dialog #toast {
+  position: sticky;
+  display: block;
+  bottom: 0;
+  left: auto;
+  transform: none;
+  margin-top: 12px;
+}
 #report {
   top: 12%;
   bottom: auto;
@@ -735,6 +746,20 @@ dialog kbd,
     padding: 6px;
   }
   #sync {
+    display: inline-flex;
+    font-size: 11px;
+    flex-shrink: 0;
+    gap: 4px;
+    padding: 4px;
+  }
+  #tools {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  #tools button {
+    padding-inline: 5px;
+  }
+  #tools i {
     display: none;
   }
   #chapter {
@@ -762,7 +787,28 @@ dialog kbd,
   #chapter span {
     max-width: 25vw;
   }
+  #checks {
+    white-space: normal;
+  }
   #inspector .actions {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 500px) {
+  .studio {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  header {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-block: 4px;
+  }
+  #document {
+    width: 100%;
+    justify-content: space-between;
+  }
+  header > .spacer {
+    display: none;
   }
 }

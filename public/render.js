@@ -29,9 +29,12 @@ const backdrop = document.createElement('canvas')
 backdrop.width = 1200
 backdrop.height = 680
 let cached
-hall.onload = () => {
-  cached = null
-}
+export const backgroundReady = new Promise((resolve) => {
+  hall.onload = () => {
+    cached = null
+    resolve()
+  }
+})
 function box(left, top, width, height, fill, radius = 0, stroke = null, line = 2) {
   brush.beginPath()
   brush.roundRect(left, top, width, height, radius)
@@ -141,12 +144,48 @@ function brick(left, top, width, base) {
   }
   box(left + 1, top - 1, width - 2, 2, '#dae68fbb')
 }
+// Anchor the ice to nearby ledges behind the playable surfaces. Keep the span open.
+function iceBrackets({ left, top, end, width }) {
+  const reach = Math.min(55, width * 0.24)
+  const grade = (end - top) / width
+  for (const side of [1, -1]) {
+    const edge = side === 1 ? left : left + width
+    const height = side === 1 ? top : end
+    const inner = edge + reach * side
+    const joint = height + reach * grade * side
+    const foot = Math.max(height, joint) + reach + 18
+    poly(
+      [
+        [edge, height],
+        [inner, joint],
+        [edge, foot],
+      ],
+      fade(height, foot - height, '#245f70', '#164553', '#0e343b'),
+      '#0a2025',
+      3,
+    )
+    poly(
+      [
+        [edge, foot - 7],
+        [inner - 6 * side, joint],
+        [inner + 5 * side, joint],
+        [edge, foot + 7],
+      ],
+      '#477d80',
+      '#0c292a',
+      2,
+    )
+    box(edge - 6, height + 4, 12, foot - height + 5, '#336064', 3, '#0d292b', 2)
+    box(edge - 8, foot - 10, 16, 13, fade(foot - 10, 13, '#efcd7e', '#bd8842', '#816137'), 3, '#172829', 2)
+  }
+}
 function base(level) {
   brush = backdrop.getContext('2d')
   brush.fillStyle = '#082b2a'
   brush.fillRect(0, 0, 1200, 680)
   if (hall.naturalWidth) brush.drawImage(hall, 0, 0, 1200, 680)
   box(0, 0, 1200, 680, '#001f25a8')
+  for (const slope of level.slopes || []) iceBrackets(slope)
   for (const floor of level.floors) brick(floor.left, floor.top, floor.width, floor.depth)
   for (const lift of level.lifts) {
     for (const offset of [15, lift.width - 15]) {
@@ -562,16 +601,6 @@ function deck(x, y, w) {
 function machinery(level, state) {
   for (const { left, top, width, end } of level.slopes || []) {
     const dx = Math.hypot(width, end - top)
-    poly(
-      [
-        [left, top],
-        [left + width, end],
-        [left + width, 680],
-        [left, 680],
-      ],
-      fade(Math.min(top, end), 240, '#216379', '#0c4047', '#09292d'),
-      '#0a2025',
-    )
     brush.save()
     brush.translate(left, top)
     brush.rotate(Math.atan2(end - top, width))

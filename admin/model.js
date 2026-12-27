@@ -42,6 +42,7 @@ function label(v, max) {
   return v
 }
 function clean(key, o) {
+  check(o && typeof o === 'object' && !Array.isArray(o), 'Bölüm dosyasında eksik veya bozuk nesne var.')
   const top = num(o.top, 0, 680)
   if (key === 'pulleys') {
     check(Array.isArray(o.centers) && o.centers.length === 2)
@@ -97,9 +98,31 @@ export function normalize(src, base) {
   }
   return level
 }
+export const blocksPublishing = (issue) => issue.severity !== 'warning'
 export function validate(l) {
   const issues = []
   const add = (message, item) => issues.push({ message, item })
+  const warn = (message, item) => issues.push({ message, item, severity: 'warning' })
+  for (const key of collections) {
+    const seen = new Set()
+    for (const item of l[key] || []) {
+      const signature = JSON.stringify(item, Object.keys(item).sort())
+      if (seen.has(signature)) warn('Aynı konumda bir kopya nesne var.', item)
+      seen.add(signature)
+    }
+  }
+  for (const gem of l.gems) {
+    if (
+      l.floors.some(
+        (floor) =>
+          gem.left >= floor.left &&
+          gem.left <= floor.left + floor.width &&
+          gem.top + 16 > floor.top &&
+          gem.top - 16 < floor.top + floor.depth,
+      )
+    )
+      warn('Taş zemine gömülü. Alt kenarı zemine hizala.', gem)
+  }
   if (!l.name.trim()) add('Bölüme bir ad ver.')
   if (l.kind === 'gem' && !l.gems.some((g) => g.role === 2)) add('Bu bölüm için beyaz elmas gerekli.')
   for (const key of collections)

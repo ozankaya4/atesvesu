@@ -60,6 +60,7 @@ try {
   await drag(2, 440, 641)
   assert.equal(await page.inputValue('[data-field="top"]'), '640')
   await input('left', 451)
+  await page.keyboard.press('Escape') // Leave the next field before nudging the selection.
   await page.keyboard.press('ArrowRight')
   await action('duplicate')
   await action('remove')

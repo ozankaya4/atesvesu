@@ -182,6 +182,29 @@ export function move(items, dx, dy) {
     else o.left += dx
   }
 }
+export function offsetCopies(items) {
+  const rectangles = items.map(bounds)
+  function offset(axis, limit) {
+    const roomBefore = Math.min(...rectangles.map((rect) => rect[axis]))
+    const roomAfter = Math.min(...rectangles.map((rect) => limit - rect[axis] - rect[axis + 2]))
+    if (roomAfter >= 20 || roomAfter >= roomBefore) return clamp(roomAfter, 0, 20)
+    return -clamp(roomBefore, 0, 20)
+  }
+  move(items, offset(0, 1200), offset(1, 680))
+}
+
+export function placement(level, index, left, top, step, range) {
+  const item = create(index, left, top)
+  if (step) {
+    const [edge, upper, width, height] = bounds(item)
+    const align = (position, maximum) =>
+      clamp(Math.round(position / step), 0, Math.floor(maximum / step)) * step
+    move([item], align(edge, 1200 - width) - edge, align(upper, 680 - height) - upper)
+  }
+  if (range) magnet(level, [item], range)
+  return item
+}
+
 // Align feet, pressure switches and water to actual surfaces, including fractional tile edges.
 export function magnet(level, group, range) {
   const item = group[0]
@@ -197,9 +220,9 @@ export function magnet(level, group, range) {
       dx = delta
     }
   }
-  function fitY(delta) {
-    if (Math.abs(delta) < bestY) {
-      bestY = Math.abs(delta)
+  function fitY(delta, distance = Math.abs(delta)) {
+    if (distance < bestY) {
+      bestY = distance
       dy = delta
     }
   }
@@ -208,7 +231,11 @@ export function magnet(level, group, range) {
     const l = f.left,
       r = l + f.width
     if (x + w >= l - range && x <= r + range) {
-      fitY(f.top - o.top)
+      if (k === 'gems') {
+        const bottom = o.top + 16
+        // A drop on the surface and one just above it should both rest on the lower facet.
+        fitY(f.top - bottom, Math.min(Math.abs(f.top - bottom), Math.abs(f.top - o.top)))
+      } else fitY(f.top - o.top)
       if (k === 'slopes' && o.left + o.width >= l - range && o.left + o.width <= r + range)
         fitY(f.top - o.end)
       if (k === 'floors') fitY(f.top - o.depth - o.top)

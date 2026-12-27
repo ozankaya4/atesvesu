@@ -1,7 +1,8 @@
 import { begin, advance, stepMs, formatTime, elapsed } from '/physics.js'
-import { render } from '/render.js'
+import { moveMachines, along, covers } from '/machines.js'
+import { render, backgroundReady } from '/render.js'
 import { SharedKeyboard } from '/local.js'
-import { collections, normalize, validate } from './model.js'
+import { collections, normalize, validate, blocksPublishing } from './model.js'
 import {
   palette,
   clamp,
@@ -15,6 +16,8 @@ import {
   create,
   move,
   magnet,
+  placement,
+  offsetCopies,
 } from './geometry.js'
 
 const $ = (s) => document.querySelector(s)
@@ -22,7 +25,8 @@ const all = (s) => [...document.querySelectorAll(s)]
 const ui = (name) => $('[data-do="' + name + '"]')
 const esc = (v) =>
   String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-const icon = (n) => '<svg class="ico" aria-hidden="true"><use href="/admin/icons.svg#' + n + '"/></svg>'
+const iconPath = '/admin/icons.svg?v=' + document.body.dataset.icons
+const icon = (name) => '<svg class="ico" aria-hidden="true"><use href="' + iconPath + '#' + name + '"/></svg>'
 const button = (id, label, symbol = '', css = '') =>
   '<button data-do="' + id + '" class="' + css + '">' + (symbol ? icon(symbol) : '') + label + '</button>'
 const clone = structuredClone,
@@ -58,6 +62,8 @@ let timer,
   dirty = false,
   version = 0,
   conflict = false,
+  sessionExpired = false,
+  retryDelay = 0,
   feedback = ''
 const small = () => innerWidth <= 760
 const primary = () => selection[0]
@@ -65,16 +71,21 @@ const selected = (e) => selection.some((i) => i.o === e.o)
 const title = (e) => palette[type(e)][1]
 const interval = () => (grid ? Number($('#spacing').value) : 1)
 const rounded = (n) => Math.round(n * 100) / 100
+const notification = $('#toast')
+dialog.addEventListener('close', () => {
+  if (!dialog.open) body.append(notification)
+})
 function toast(text) {
   clearTimeout(timer)
-  $('#toast').hidden = false
-  $('#toast').textContent = text
-  timer = setTimeout(() => ($('#toast').hidden = true), 3600)
+  notification.hidden = false
+  notification.textContent = text
+  timer = setTimeout(() => (notification.hidden = true), 3600)
 }
 function modal(title, content) {
   dialog.innerHTML = '<div class="bar"><h2>' + title + '</h2>' + button('close', '', 'x') + '</div>' + content
   dialog.querySelector('button').title = 'Kapat'
   if (!dialog.open) dialog.showModal()
+  dialog.append(notification)
 }
 function ask(title, description, label, action) {
   modal(
@@ -105,35 +116,51 @@ async function api(path, data) {
   )
   if (res.status === 401) {
     if (!dirty) location.reload()
+    sessionExpired = true
     throw Error('Oturum sona erdi. Taslağı JSON olarak indir.')
   }
-  const result = await res.json()
+  if (res.status === 409) conflict = true
+  if (res.status === 403 && path === 'save') sessionExpired = true
+  const result = await res.json().catch(() => {
+    throw Error('Sunucudan yanıt alınamadı.')
+  })
   if (!res.ok) {
-    if (res.status === 409) conflict = true
     throw Error(result.error || 'İşlem başarısız.')
   }
   return result
 }
+function updateMarkup(element, markup) {
+  if (element.renderedMarkup === markup) return
+  element.innerHTML = markup
+  element.renderedMarkup = markup
+}
 function status() {
   if (!level) return
-  $('#chapter').innerHTML =
+  updateMarkup(
+    $('#chapter'),
     '<b>' +
-    String(level.id).padStart(2, '0') +
-    '</b><span>' +
-    esc(level.name || 'Adsız') +
-    '</span>' +
-    icon('chevron-down')
+      String(level.id).padStart(2, '0') +
+      '</b><span>' +
+      esc(level.name || 'Adsız') +
+      '</span>' +
+      icon('chevron-down'),
+  )
   const text =
     feedback ||
     (saving ? 'Kaydediliyor…' : dirty ? 'Değiştirildi' : meta.draft ? 'Kaydedildi' : 'Yayındaki sürüm')
-  $('#sync').innerHTML =
-    icon(feedback ? 'triangle-alert' : dirty || saving ? 'cloud-upload' : 'cloud-check') + text
+  updateMarkup(
+    $('#sync'),
+    icon(feedback ? 'triangle-alert' : dirty || saving ? 'cloud-upload' : 'cloud-check') + text,
+  )
   $('#sync').classList.toggle('bad', !!feedback)
   const issues = validate(level)
   $('#checks').classList.toggle('warn', !!issues.length)
-  $('#checks').innerHTML = issues.length
-    ? icon('triangle-alert') + issues.length + ' uyarı'
-    : icon('circle-check') + 'Yerleşim kontrolü geçti'
+  updateMarkup(
+    $('#checks'),
+    issues.length
+      ? icon('triangle-alert') + issues.length + ' uyarı'
+      : icon('circle-check') + 'Yerleşim kontrolü geçti',
+  )
   ui('undo').disabled = !undo.length
   ui('redo').disabled = !redo.length
   ui('duplicate').disabled = ui('remove').disabled = !selection.some((e) => !locked(e.k))
@@ -141,6 +168,7 @@ function status() {
 async function save(action = 'save') {
   clearTimeout(saveTimer)
   while (saving) await saving
+  if (sessionExpired) throw Error('Oturum sona erdi. Taslağı JSON olarak indir.')
   if (conflict) throw Error('Sürüm çakıştı. JSON indirip sayfayı yenile.')
   if (!dirty && action === 'save') return
   const ticket = version
@@ -148,11 +176,18 @@ async function save(action = 'save') {
   saving = api(action, data)
     .then((result) => {
       meta = result
+      retryDelay = 0
       if (version === ticket) dirty = false
+      else scheduleSave()
       feedback = ''
     })
     .catch((err) => {
       feedback = 'Kaydedilemedi'
+      if (dirty && action === 'save' && !sessionExpired && !conflict) {
+        retryDelay = Math.min(30000, retryDelay * 2 || 1000)
+        scheduleSave()
+      }
+      if (err instanceof TypeError) throw Error('Bağlantı kurulamadı. Taslak bu sekmede korunuyor.')
       throw err
     })
     .finally(() => {
@@ -162,11 +197,19 @@ async function save(action = 'save') {
   status()
   await saving
 }
+function autoSave() {
+  if (dirty && !conflict && !sessionExpired) save().catch((error) => toast(error.message))
+}
+function scheduleSave() {
+  clearTimeout(saveTimer)
+  if (!conflict && !sessionExpired) saveTimer = setTimeout(autoSave, retryDelay || 900)
+}
+window.addEventListener('online', autoSave)
 function modified() {
   dirty = true
   version++
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => save().catch((e) => toast(e.message)), 900)
+  // A pending backoff must not be postponed by every keystroke.
+  if (!retryDelay) scheduleSave()
 }
 function snapshot() {
   return { data: clone(level), sel: selection.map(({ k, i }) => [k, i]) }
@@ -177,21 +220,25 @@ function restore(state) {
   modified()
   refresh()
 }
-function record(old) {
+let nudge
+function remember(old, merge = false) {
   if (JSON.stringify(old.data) !== JSON.stringify(level)) {
-    undo.push(old)
+    if (!merge) undo.push(old)
     if (undo.length > 120) undo.shift()
     redo = []
     modified()
   }
+}
+function record(old, merge) {
+  remember(old, merge)
   refresh()
 }
-function edit(fn) {
+function edit(fn, merge = false) {
   const previous = snapshot()
   try {
     fn()
     normalize(level, meta.original)
-    record(previous)
+    record(previous, merge)
   } catch (error) {
     level = previous.data
     selection = []
@@ -361,7 +408,83 @@ function inspect() {
     panel += '<div class="rule"></div>' + button('clear', 'Bölüm ayarları', 'arrow-left', 'wide')
   }
   $('#inspector').innerHTML = panel
+  bindFields(e)
 }
+function bindFields(entry) {
+  const owner = entry?.o ?? level
+  for (const field of all('#inspector [data-field]')) {
+    const error = document.createElement('span')
+    error.id = 'error-' + field.dataset.field
+    error.className = 'bad'
+    error.hidden = true
+    error.setAttribute('role', 'alert')
+    field.setAttribute('aria-describedby', error.id)
+    field.after(error)
+    field.oninput = () => showFieldError(field, error)
+    field.onchange = () => {
+      if (!field.isConnected || showFieldError(field, error)) return
+      const previous = snapshot()
+      const key = field.dataset.field
+      if (key === 'hint') field.value = field.value.replace(/[ \t]*\n+[ \t]*/g, ' ')
+      if (key === 'hint' || key === 'name') owner[key] = field.value
+      else {
+        const value = Number(field.value)
+        if (key === '0' || key === '1') owner.centers[Number(key)] = value
+        else owner[key] = key === 'limit' ? (value * Math.PI) / 180 : value
+        if (key === 'travel') {
+          owner.start = clamp(owner.start, -value, value)
+          const start = $('#inspector [data-field=start]')
+          start.min = -value
+          start.max = value
+          if (start.getAttribute('aria-invalid') !== 'true') start.value = rounded(owner.start)
+          start.oninput()
+        }
+      }
+      remember(previous)
+      // Keep the original focus and pointer targets alive through blur, Tab and click.
+      if (entry) {
+        $('#inspector h3').textContent = title(entry)
+        const row = $('[data-layer="' + entry.k + ':' + entry.i + '"]')
+        if (row) {
+          row.querySelector('span').textContent = title(entry)
+          row.querySelector('small').textContent =
+            rounded(owner.left ?? owner.center ?? owner.centers[0]) + ', ' + rounded(owner.top)
+        }
+      }
+      status()
+      draw()
+    }
+  }
+}
+function showFieldError(field, error) {
+  let message = ''
+  if (field.type === 'number') {
+    if (!field.value || !Number.isFinite(field.valueAsNumber)) message = 'Bir sayı gir.'
+    else if (field.dataset.field === 'par' && !Number.isInteger(field.valueAsNumber))
+      message = 'Süre tam sayı olmalı.'
+    else if (field.valueAsNumber < Number(field.min) || field.valueAsNumber > Number(field.max))
+      message = field.min + ' ile ' + field.max + ' arasında bir değer gir.'
+  } else if (/[<>]/.test(field.value)) message = '< ve > işaretlerini kullanamazsın.'
+  else if (/[\u0000-\u0009\u000b-\u001f]/.test(field.value)) message = 'Kontrol karakterlerini kaldır.'
+  error.textContent = message
+  error.hidden = !message
+  field.setAttribute('aria-invalid', String(!!message))
+  return message
+}
+const invalidField = () => $('#inspector [aria-invalid=true]')
+function finishField(event) {
+  if (event.target.closest('#inspector [data-field]')) return
+  const active = document.activeElement
+  if (active.matches('#inspector [data-field]')) active.blur()
+  const invalid = invalidField()
+  if (invalid) {
+    event.preventDefault()
+    event.stopPropagation()
+    invalid.focus()
+  }
+}
+for (const name of ['pointerdown', 'click', 'contextmenu']) document.addEventListener(name, finishField, true)
+
 function refresh() {
   if (!level) return
   hover = null
@@ -399,27 +522,32 @@ function refresh() {
   draw()
 }
 function pick(e, shift = false) {
+  nudge = null
   selection = shift ? (selected(e) ? selection.filter((x) => x.o !== e.o) : [e, ...selection]) : e ? [e] : []
   chosen = -1
   refresh()
 }
 function copy() {
-  clipboard = selection.filter((e) => !locked(e.k)).map((e) => clone(e))
+  const items = selection.filter((entry) => !locked(entry.k))
+  if (!items.length) return false
+  clipboard = clone(items)
+  return true
 }
 function paste() {
   if (!clipboard.length) return
   edit(() => {
     selection = clone(clipboard)
     for (const e of selection) e.i = level[e.k].push(e.o) - 1
-    move(selection, 20, 20)
+    offsetCopies(selection)
   })
   copy()
 }
-function place(index, x, y, free = false) {
-  const round = (n) => (free ? n : Math.round(n / interval()) * interval())
-  const item = create(index, round(x), round(y))
+function preview(index, left, top, free) {
+  return placement(level, index, left, top, free || !grid ? 0 : interval(), snap && !free ? 16 / scale : 0)
+}
+function place(index, left, top, free = false) {
+  const item = preview(index, left, top, free)
   edit(() => {
-    if (snap && !free) magnet(level, [item], 16 / scale)
     if (locked(item.k)) level[item.k][item.i] = item.o
     else item.i = level[item.k].push(item.o) - 1
     selection = [item]
@@ -636,9 +764,12 @@ stage.addEventListener('pointerdown', (e) => {
   if (!inside(p)) return pick(null)
   if (chosen >= 0) return place(chosen, ...p, e.altKey)
   const handle = handleAt(...p)
-  if (!handle) {
+  let cycle
+  if (!handle || e.altKey) {
     const list = hits(level, ...p, 3 / scale)
-    const hit = e.altKey ? list[(list.findIndex(selected) + 1) % list.length] : list[0]
+    const current = list.findIndex(selected)
+    const hit = e.altKey && current >= 0 ? list[current] : list[0]
+    if (e.altKey && current >= 0 && list.length > 1) cycle = list[(current + 1) % list.length]
     if (!hit) {
       if (!e.shiftKey) pick(null)
       return grab(e, { box: true, initial: selection.slice() })
@@ -649,19 +780,23 @@ stage.addEventListener('pointerdown', (e) => {
     }
     if (!selected(hit)) pick(hit)
   }
-  grab(e, { old: snapshot(), original: selection.map((a) => clone(a.o)), handle })
+  grab(e, { old: snapshot(), original: selection.map((a) => clone(a.o)), handle, cycle })
 })
 $('#library').addEventListener('click', (e) => {
   const t = e.target.closest('.tile')
   if (!t || e.detail) return
-  chosen = Number(t.dataset.item)
+  const index = Number(t.dataset.item)
+  const previous = chosen
+  setMode('select')
+  chosen = previous === index ? -1 : index
   refresh()
 })
 $('#library').addEventListener('pointerdown', (e) => {
   const tile = e.target.closest('.tile')
   if (!tile || gesture || e.button !== 0) return
+  const previous = chosen
   setMode('select')
-  grab(e, { index: Number(tile.dataset.item) })
+  grab(e, { index: Number(tile.dataset.item), previous })
 })
 document.addEventListener('pointermove', (e) => {
   if (!level || game) return
@@ -703,8 +838,7 @@ document.addEventListener('pointermove', (e) => {
     }
     Object.assign(g.ghost.style, { left: e.clientX + 'px', top: e.clientY + 'px' })
     if (inside([x, y])) {
-      const item = create(g.index, x, y)
-      if (snap && !e.altKey) magnet(level, [item], 16 / scale)
+      const item = preview(g.index, x, y, e.altKey)
       draw(false)
       outline(item, '#ffdf80', false)
     } else draw(false)
@@ -763,10 +897,11 @@ function release(e, cancel = false) {
   if (g.index !== undefined) {
     if (g.drag && inside(local(e))) place(g.index, ...local(e), e.altKey)
     else if (!g.drag) {
-      chosen = chosen === g.index ? -1 : g.index
+      chosen = g.previous === g.index ? -1 : g.index
       refresh()
     } else draw()
   } else if (g.old && g.drag) record(g.old)
+  else if (g.cycle) pick(g.cycle)
   else if (g.box) refresh()
 }
 document.addEventListener('pointerup', (e) => release(e))
@@ -776,11 +911,33 @@ stage.addEventListener(
   (e) => {
     e.preventDefault()
     if (game || gesture) return
-    const r = stage.getBoundingClientRect()
-    magnify(Math.exp(-e.deltaY * 0.0025), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2)
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1
+    if (e.ctrlKey || e.metaKey) {
+      zoomAtPointer(e, Math.exp(-e.deltaY * unit * 0.008))
+    } else {
+      offset.x -= (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * unit
+      offset.y -= (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * unit
+      view()
+    }
   },
   { passive: false },
 )
+function zoomAtPointer(event, factor) {
+  const rect = stage.getBoundingClientRect()
+  magnify(factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2)
+}
+// Safari reports trackpad pinch as a gesture instead of a Ctrl+wheel event.
+let pinchScale = 1
+stage.addEventListener('gesturestart', (event) => {
+  event.preventDefault()
+  pinchScale = 1
+})
+stage.addEventListener('gesturechange', (event) => {
+  event.preventDefault()
+  if (game || gesture || !event.scale) return
+  zoomAtPointer(event, event.scale / pinchScale)
+  pinchScale = event.scale
+})
 new ResizeObserver(view).observe(stage)
 
 const keyboard = new SharedKeyboard(),
@@ -801,15 +958,30 @@ function clearKeys() {
   held.clear()
   keyboard.clear()
 }
+// Use the initial, unadvanced faces of the same tracks as the game.
+function testSpawn(left, pointerTop, role, tracks) {
+  const surfaces = [...level.floors, ...level.lifts, ...tracks].filter((surface) => covers(surface, left))
+  const heights = surfaces.map((surface) =>
+    surface.previous === undefined ? surface.top : along(surface, left, true),
+  )
+  const top = Math.min(...heights.filter((height) => height >= pointerTop - 15))
+  if (!Number.isFinite(top) || top < 45 || top > 680) return null
+  if (
+    level.floors.some(
+      (floor) => covers(floor, left, 12) && top > floor.top && top - 45 < floor.top + floor.depth,
+    )
+  )
+    return null
+  if (level.pools.some((pool) => pool.role !== role && Math.abs(pool.top - top) < 2 && covers(pool, left)))
+    return null
+  return { ...level.spawns[role], left, top }
+}
 stage.addEventListener('contextmenu', (e) => {
   if (game || !level || gesture) return
   const [x, y] = local(e)
   if (!inside([x, y])) return
   e.preventDefault()
-  const floor = level.floors
-    .filter((f) => x >= f.left && x <= f.left + f.width && f.top >= y - 15)
-    .sort((a, b) => a.top - b.top)[0]
-  const top = floor?.top || clamp(y, 45, 680)
+  const tracks = moveMachines(level, begin(level), 0)
   modal(
     'Buradan dene',
     '<p>Yalnızca bu deneme için başlangıç konumunu değiştir. Taslak korunur.</p><div class="rows">' +
@@ -820,29 +992,36 @@ stage.addEventListener('contextmenu', (e) => {
   )
   for (const role of [0, 1, 2])
     ui('here' + role).onclick = () => {
-      testStarts = level.spawns.map((p, i) =>
-        role === 2 || i === role
-          ? { ...p, left: clamp(x + (role === 2 ? (i ? 25 : -25) : 0), 16, 1184), top }
-          : p,
-      )
+      const starts = level.spawns.map((spawn, index) => {
+        if (role !== 2 && role !== index) return spawn
+        const shift = role === 2 ? (index ? 25 : -25) : 0
+        return testSpawn(clamp(x + shift, 16, 1184), y, index, tracks)
+      })
+      if (starts.includes(null)) {
+        dialog.querySelector('p').textContent = 'Burada güvenli bir başlangıç yok. Başka bir yüzey seç.'
+        return
+      }
+      testStarts = starts
       dialog.close()
       actions.play()
     }
 })
 function testHUD() {
   const labels = swapped ? ['A W D', '← ↑ →'] : ['← ↑ →', 'A W D']
-  $('#testBar').innerHTML =
+  updateMarkup(
+    $('#testBar'),
     '<span>Ateş <kbd>' +
-    labels[0] +
-    '</kbd></span><span>Su <kbd>' +
-    labels[1] +
-    '</kbd></span><b>' +
-    formatTime(elapsed(game)) +
-    ' · ' +
-    game.found.toString(2).replaceAll('0', '').length +
-    '/' +
-    pose.gems.length +
-    '</b> R Yeniden · Esc Düzenle'
+      labels[0] +
+      '</kbd></span><span>Su <kbd>' +
+      labels[1] +
+      '</kbd></span><b>' +
+      formatTime(elapsed(game)) +
+      ' · ' +
+      game.found.toString(2).replaceAll('0', '').length +
+      '/' +
+      pose.gems.length +
+      '</b> R Yeniden · Esc Düzenle',
+  )
   const report = $('#report')
   report.hidden = game.dead < 0 && !game.rank && !paused
   report.textContent = game.rank
@@ -852,8 +1031,14 @@ function testHUD() {
       : paused
         ? 'Duraklatıldı'
         : ''
-  ui('pause').innerHTML = icon(paused ? 'play' : 'pause')
-  ui('pause').title = paused ? 'Devam et' : 'Duraklat'
+  const pauseButton = ui('pause')
+  const symbol = paused ? 'play' : 'pause'
+  if (pauseButton.dataset.icon !== symbol) {
+    pauseButton.dataset.icon = symbol
+    pauseButton.innerHTML = icon(symbol)
+    pauseButton.title = paused ? 'Devam et' : 'Duraklat'
+    pauseButton.setAttribute('aria-label', pauseButton.title)
+  }
 }
 function tick() {
   if (game.dead >= 0 || game.rank) return
@@ -958,20 +1143,19 @@ const fileActions = {
     historyPanel()
   },
 }
-function replace(data, label) {
+function replace(
+  data,
+  label,
+  description = 'Bu tasarım ' + level.id + '. bölümün özel taslağına yüklenecek.',
+) {
   const loaded = normalize(data, meta.original)
-  ask(
-    label,
-    'Bu tasarım ' + level.id + '. bölümün özel taslağına yüklenecek. Bu işlem canlı oyunu değiştirmez.',
-    'Taslağa al',
-    () => {
-      edit(() => {
-        selection = []
-        level = loaded
-      })
-      fit()
-    },
-  )
+  ask(label, description + ' Bu işlem canlı oyunu değiştirmez.', 'Taslağa al', () => {
+    edit(() => {
+      selection = []
+      level = loaded
+    })
+    fit()
+  })
 }
 async function list(copy = false) {
   await save()
@@ -996,12 +1180,25 @@ async function list(copy = false) {
         .join('') +
       '</div>',
   )
-  const q = dialog.querySelector('input')
-  q.oninput = () => {
-    for (const row of dialog.querySelectorAll('.rows button'))
-      row.hidden = !row.textContent.toLocaleLowerCase('tr').includes(q.value.toLocaleLowerCase('tr'))
+  const search = dialog.querySelector('input')
+  const rows = [...dialog.querySelectorAll('.rows button')]
+  const empty = document.createElement('p')
+  empty.textContent = 'Eşleşen bölüm bulunamadı.'
+  empty.hidden = true
+  empty.setAttribute('role', 'status')
+  dialog.append(empty)
+  search.oninput = () => {
+    const query = search.value.trim().toLocaleLowerCase('tr')
+    for (const row of rows) row.hidden = !row.textContent.toLocaleLowerCase('tr').includes(query)
+    empty.hidden = rows.some((row) => !row.hidden)
   }
-  q.focus()
+  search.onkeydown = (event) => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault()
+      rows.find((row) => !row.hidden)?.click()
+    }
+  }
+  search.focus()
 }
 function historyPanel() {
   modal(
@@ -1025,8 +1222,16 @@ function issues() {
   modal(
     'Yerleşim kontrolü',
     list.length
-      ? '<p>İlgili nesneye gitmek için bir uyarı seç.</p><div class="rows">' +
-          list.map((v, i) => button('issue' + i, esc(v.message), 'triangle-alert')).join('') +
+      ? '<p>İlgili nesneye gitmek için bir uyarı seç. Öneriler yayını engellemez.</p><div class="rows">' +
+          list
+            .map((v, i) =>
+              button(
+                'issue' + i,
+                (blocksPublishing(v) ? 'Düzelt · ' : 'Öneri · ') + esc(v.message),
+                'triangle-alert',
+              ),
+            )
+            .join('') +
           '</div>'
       : '<p>Geometri, anahtarlar ve başlangıçlar geçerli. Bölümün bitirilebildiğini kontrol etmek için Dene’ye bas.</p>',
   )
@@ -1059,7 +1264,7 @@ const actions = {
     historyPanel()
   },
   publish: async () => {
-    if (validate(level).length) return issues()
+    if (validate(level).some(blocksPublishing)) return issues()
     await save()
     ask(
       'Bölüm ' + level.id + ' yayımlansın mı?',
@@ -1086,6 +1291,11 @@ const actions = {
     ),
   swap: () => {
     swapped = !swapped
+    try {
+      localStorage.setItem('av-fire-wasd', JSON.stringify(swapped))
+    } catch {
+      toast('Tuş tercihi bu tarayıcıya kaydedilemedi.')
+    }
     actions.account()
   },
   password: () => {
@@ -1181,8 +1391,7 @@ const actions = {
       ;[o.top, o.end] = [o.end, o.top]
     }),
   duplicate: () => {
-    copy()
-    paste()
+    if (copy()) paste()
   },
   remove: () =>
     edit(() => {
@@ -1211,7 +1420,12 @@ async function act(id) {
     if (what === 'slot') await open(index)
     if (what === 'source') {
       const data = await api('slot/' + index)
-      replace(data.draft || data.published || data.original, 'Bölüm ' + index + ' kopyalansın mı?')
+      const source = data.draft || data.published || data.original
+      replace(
+        { ...source, name: level.name, par: level.par },
+        'Bölüm ' + index + ' kopyalansın mı?',
+        level.id + '. bölümün adı ve hedef süresi korunacak. Sahne ve ipucu seçilen bölümden alınacak.',
+      )
     }
     if (what === 'revision') replace(await api('slot/' + level.id + '/' + index), 'Kayıt noktasına dön')
     if (what === 'issue') {
@@ -1237,23 +1451,6 @@ document.addEventListener('click', (e) => {
   }
   act(b.dataset.do)
 })
-$('#inspector').addEventListener('change', (e) => {
-  const el = e.target,
-    key = el.dataset.field
-  if (!key) return
-  const target = primary()?.o ?? level
-  edit(() => {
-    if (key === 'name' || key === 'hint') {
-      target[key] = el.value
-      return
-    }
-    let v = Number(el.value)
-    if (el.type === 'number') v = clamp(v, Number(el.min), Number(el.max))
-    if (key === 'limit') v = (v * Math.PI) / 180
-    if (key === '0' || key === '1') target.centers[Number(key)] = v
-    else target[key] = v
-  })
-})
 $('#spacing').onchange = () => {
   if (!grid) actions.grid()
   draw(false)
@@ -1272,12 +1469,34 @@ $('#import').onchange = async (event) => {
 }
 document.addEventListener('keydown', (e) => {
   if (!level || dialog.open || gesture) return
-  if (e.target.matches('input,textarea,select')) {
-    if (e.code === 'Escape' || (e.code === 'Enter' && !e.target.matches('textarea'))) e.target.blur()
+  if (e.target.id === 'spacing') {
+    // Leave native list navigation and numeric type-ahead alone, including macOS popups.
+    const shortcut =
+      e.ctrlKey || e.metaKey
+        ? ['KeyZ', 'KeyY', 'KeyS', 'KeyD', 'KeyC', 'KeyV', 'KeyX']
+        : ['KeyG', 'KeyV', 'KeyH', 'KeyP', 'Delete', 'Backspace', 'Escape']
+    if (!shortcut.includes(e.code)) return
+    e.target.blur()
+  } else if (e.target.matches('input,textarea,select')) {
+    if (e.code === 'Escape' || (e.code === 'Enter' && !e.target.matches('textarea'))) {
+      e.preventDefault()
+      e.target.blur()
+      invalidField()?.focus()
+    } else if ((e.metaKey || e.ctrlKey) && ['KeyS', 'KeyD'].includes(e.code) && e.target.dataset.field) {
+      e.preventDefault()
+      e.target.blur()
+      if (invalidField()) invalidField().focus()
+      else act(e.code === 'KeyS' ? 'save' : 'duplicate')
+    }
+    return
+  }
+  if (invalidField()) {
+    invalidField().focus()
     return
   }
   const code = e.code
   if (game) {
+    if (code === 'Space') e.preventDefault()
     if (['KeyW', 'KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp'].includes(code)) {
       e.preventDefault()
       held.add(code)
@@ -1302,7 +1521,7 @@ document.addEventListener('keydown', (e) => {
   const cmd = e.metaKey || e.ctrlKey
   if (cmd && ['KeyC', 'KeyV', 'KeyX'].includes(code)) {
     e.preventDefault()
-    if (code !== 'KeyV') copy()
+    if (code !== 'KeyV' && !copy()) return
     if (code === 'KeyX') act('remove')
     if (code === 'KeyV') paste()
     return
@@ -1310,7 +1529,10 @@ document.addEventListener('keydown', (e) => {
   const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[code]
   if (delta && selection.length) {
     e.preventDefault()
-    edit(() => move(selection, ...delta.map((v) => v * (e.shiftKey ? 10 : 1))))
+    const merge = nudge?.code === code && nudge.selection === selection && nudge.version === version
+    const before = version
+    edit(() => move(selection, ...delta.map((distance) => distance * (e.shiftKey ? 10 : 1))), merge)
+    if (before !== version) nudge = { code, selection, version }
     return
   }
   const action = (
@@ -1335,6 +1557,7 @@ document.addEventListener('keydown', (e) => {
   }
 })
 document.addEventListener('keyup', (e) => {
+  if (nudge?.code === e.code) nudge = null
   if (e.code === 'Space') space = false
   if (game) {
     held.delete(e.code)
@@ -1342,6 +1565,7 @@ document.addEventListener('keyup', (e) => {
   }
 })
 window.addEventListener('blur', () => {
+  nudge = null
   space = false
   clearKeys()
   if (game && !paused) actions.pause()
@@ -1353,15 +1577,28 @@ window.addEventListener('beforeunload', (e) => {
   }
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && dirty) save().catch((e) => toast(e.message))
+  if (document.hidden) autoSave()
 })
 for (const b of all('[data-icon]')) {
   b.innerHTML = icon(b.dataset.icon) + b.innerHTML
   b.title ||= b.textContent
   b.setAttribute('aria-label', b.title)
 }
-if (small()) body.classList.add('hideRight')
+const narrowWindow = matchMedia('(max-width: 760px)')
+let widePanels = { left: false, right: false }
+function adaptPanels() {
+  if (narrowWindow.matches) {
+    widePanels = { left: body.classList.contains('hideLeft'), right: body.classList.contains('hideRight') }
+    body.classList.add('hideRight')
+  } else {
+    body.classList.toggle('hideLeft', widePanels.left)
+    body.classList.toggle('hideRight', widePanels.right)
+  }
+}
+narrowWindow.addEventListener('change', adaptPanels)
+adaptPanels()
 buildPalette()
+backgroundReady.then(() => draw())
 let initial = 1
 try {
   initial = clamp(Number(localStorage.getItem('av-editor-slot')) || 1, 1, 32)

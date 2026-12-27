@@ -3,7 +3,7 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { readFileSync, existsSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import { normalize, validate } from './admin/model.js'
+import { normalize, validate, blocksPublishing } from './admin/model.js'
 import { levels } from './public/levels.js'
 
 const derive = promisify(scrypt)
@@ -44,6 +44,10 @@ const assets = new Map(
     'icons.svg',
   ].map((file) => [file, new URL('./admin/' + file, import.meta.url)]),
 )
+const iconVersion = createHash('sha256')
+  .update(readFileSync(assets.get('icons.svg')))
+  .digest('hex')
+  .slice(0, 16)
 export function editorStore({ directory, bootstrap, origin }) {
   const db = new DatabaseSync(directory ? join(directory, 'editor.sqlite') : ':memory:')
   db.exec(`PRAGMA busy_timeout=4000;
@@ -160,7 +164,12 @@ export function editorStore({ directory, bootstrap, origin }) {
       const type = { css: 'text/css', js: 'text/javascript', html: 'text/html', svg: 'image/svg+xml' }[
         file.split('.').at(-1)
       ]
-      const buffer = readFileSync(assets.get(file))
+      if (file === 'icons.svg' && new URL(req.url, 'http://localhost').searchParams.get('v') === iconVersion)
+        res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
+      const buffer =
+        file === 'studio.html'
+          ? readFileSync(assets.get(file), 'utf8').replace('__ICON_VERSION__', iconVersion)
+          : readFileSync(assets.get(file))
       res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' })
       return res.end(buffer)
     }
@@ -239,7 +248,7 @@ export function editorStore({ directory, bootstrap, origin }) {
       fail(400, 'Bölüm verilerini kontrol et.')
     }
     if (path === '/admin/publish') {
-      const error = validate(level)[0]
+      const error = validate(level).find(blocksPublishing)
       if (error) fail(422, error.message)
     }
     const draft = JSON.stringify(level)
