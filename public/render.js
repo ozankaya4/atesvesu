@@ -97,13 +97,14 @@ function courses(left, top, width, height) {
     }
   }
 }
-// Rows are laid up from the base and blocks follow the scene, so pieces of one hill share their joints.
+// Rows and blocks follow one grid over the whole scene, so neighbouring pieces share their joints.
 function masonry(left, top, width, base) {
   const tall = 22
   const span = 54
   box(left, top, width, base - top, '#102420')
-  for (let lower = base; lower > top; lower -= tall) {
-    const shift = Math.floor(lower / tall) % 2 ? span / 2 : 0
+  for (let row = Math.ceil(base / tall); row * tall > top; row--) {
+    const lower = row * tall
+    const shift = row % 2 ? span / 2 : 0
     const first = Math.floor((left - shift) / span) * span + shift
     for (let start = first; start < left + width; start += span) {
       const upper = lower - tall
@@ -237,7 +238,8 @@ function brick(left, top, width, base, buried = () => false, hanging = () => tru
       ],
       '#243c375c',
     )
-    if (seed % 4 === 0) {
+    // The carved stud needs a ledge thick enough to hold it.
+    if (seed % 4 === 0 && base > 18) {
       const mid = start + span / 2
       poly(
         [
