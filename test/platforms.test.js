@@ -1,0 +1,289 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { begin, advance, actorHeight, actorRadius, speed } from '../public/physics.js'
+import { platformDepth } from '../public/machines.js'
+
+const scene = (parts = {}) => ({
+  id: 1,
+  kind: 'duo',
+  par: 60,
+  floors: [{ left: 0, top: 640, width: 1200, depth: 40 }],
+  pools: [],
+  gems: [],
+  pads: [],
+  gates: [],
+  lifts: [],
+  crates: [],
+  spawns: [
+    { left: 60, top: 640, face: 1 },
+    { left: 120, top: 640, face: 1 },
+  ],
+  exits: [
+    { left: 1100, top: 640 },
+    { left: 1160, top: 640 },
+  ],
+  ...parts,
+})
+const run = (level, state, ticks, keys = [0, 0], check = () => {}) => {
+  for (let tick = 0; tick < ticks; tick++) {
+    advance(level, state, keys)
+    check(tick)
+  }
+}
+const pad = { left: 120, top: 640, channel: 1, lever: false, rest: 0 }
+const shaft = { left: 400, top: 540, width: 130, travel: 78, channel: 1 }
+
+test('a platform follows its button down with a rider and returns when released', () => {
+  const level = scene({ pads: [pad], platforms: [shaft] })
+  const state = begin(level)
+  const [rider, partner] = state.players
+  Object.assign(rider, { left: 460, top: 540 })
+  let fastest = 0
+  let before = 0
+  const track = () => {
+    const { offset } = state.platforms[0]
+    fastest = Math.max(fastest, Math.abs(offset - before))
+    before = offset
+    assert.ok(rider.grounded)
+    assert.ok(Math.abs(rider.top - 540 - offset) < 0.01)
+  }
+  run(level, state, 160, [0, 0], track)
+  assert.equal(state.platforms[0].offset, 78)
+  assert.ok(fastest > 1 && fastest < 2.5)
+  partner.left = 250
+  run(level, state, 160, [0, 0], track)
+  assert.equal(state.platforms[0].offset, 0)
+  assert.equal(rider.top, 540)
+})
+test('platforms on another channel stay, a negative travel rises and both run from a lever', () => {
+  const level = scene({
+    pads: [{ left: 300, top: 640, channel: 0, lever: true, rest: 1 }],
+    platforms: [
+      { ...shaft, channel: 0, travel: -90 },
+      { ...shaft, left: 700, channel: 2 },
+    ],
+  })
+  const state = begin(level)
+  Object.assign(state.players[0], { left: 345 })
+  run(level, state, 60, [1, 0])
+  run(level, state, 160)
+  assert.equal(state.platforms[0].offset, -90)
+  assert.equal(state.platforms[1].offset, 0)
+})
+test('a platform never crushes a player or crate below or a rider under a ceiling', () => {
+  const low = scene({
+    pads: [pad],
+    platforms: [
+      { ...shaft, travel: 70 },
+      { ...shaft, left: 700, travel: 70 },
+    ],
+    crates: [{ left: 760, top: 640 }],
+  })
+  const state = begin(low)
+  Object.assign(state.players[0], { left: 460 })
+  run(low, state, 200)
+  assert.ok(state.platforms[0].offset > 20)
+  assert.ok(540 + state.platforms[0].offset + platformDepth <= 640 - actorHeight + 0.01)
+  assert.ok(540 + state.platforms[1].offset + platformDepth <= 640 - 46 + 0.01)
+  run(low, state, 80, [2, 0])
+  run(low, state, 80)
+  assert.equal(state.platforms[0].offset, 70)
+  const high = scene({
+    floors: [
+      { left: 0, top: 640, width: 1200, depth: 40 },
+      { left: 380, top: 420, width: 300, depth: 30 },
+    ],
+    pads: [pad],
+    platforms: [{ ...shaft, travel: -80 }],
+  })
+  const other = begin(high)
+  const rider = Object.assign(other.players[0], { left: 460, top: 540 })
+  run(high, other, 200, [0, 0], () => {
+    assert.ok(rider.grounded)
+    assert.ok(rider.top - actorHeight >= 450 - 0.01)
+  })
+})
+test('platform sides and undersides are solid', () => {
+  const level = scene({ platforms: [{ ...shaft, top: 590 }] })
+  const state = begin(level)
+  const runner = Object.assign(state.players[0], { left: 330 })
+  run(level, state, 120, [2, 0])
+  assert.equal(runner.left, 400 - actorRadius)
+  const roof = scene({ platforms: [{ ...shaft, top: 540 }] })
+  const second = begin(roof)
+  const jumper = Object.assign(second.players[0], { left: 460 })
+  run(roof, second, 60, [4, 0], () => assert.ok(jumper.top - actorHeight >= 540 + platformDepth - 0.01))
+})
+
+const steps = [
+  { left: 0, top: 640, width: 1200, depth: 40 },
+  { left: 0, top: 580, width: 300, depth: 60 },
+]
+const descent = { left: 300, top: 580, width: 70, end: 640, ceiling: false }
+test('a stone ramp is walked both ways at full speed without sliding or hopping', () => {
+  const level = scene({ floors: steps, ramps: [descent] })
+  const state = begin(level)
+  const walker = Object.assign(state.players[0], { left: 230, top: 580 })
+  run(level, state, 90, [2, 0], () => assert.ok(walker.grounded))
+  assert.equal(walker.top, 640)
+  assert.equal(walker.horizontal, speed)
+  run(level, state, 130, [1, 0], () => assert.ok(walker.grounded))
+  assert.equal(walker.top, 580)
+  Object.assign(walker, { left: 335, top: 610, horizontal: 0 })
+  run(level, state, 120)
+  assert.equal(walker.left, 335)
+  assert.ok(Math.abs(walker.top - 610) < 0.01)
+})
+test('a crate can be pushed down and back up a stone ramp and rests on it', () => {
+  const level = scene({ floors: steps, ramps: [descent], crates: [{ left: 240, top: 580 }] })
+  const state = begin(level)
+  const [crate] = state.crates
+  const pusher = Object.assign(state.players[0], { left: 190, top: 580 })
+  for (let tick = 0; crate.left < 320 && tick < 200; tick++) advance(level, state, [2, 0])
+  run(level, state, 40)
+  const rest = crate.left
+  assert.ok(rest > 300 && rest < 370)
+  run(level, state, 60)
+  assert.equal(crate.left, rest)
+  run(level, state, 200, [2, 0])
+  assert.equal(crate.top, 640)
+  Object.assign(pusher, { left: crate.left + 60, top: 640, horizontal: 0 })
+  run(level, state, 420, [1, 0])
+  assert.equal(crate.top, 580)
+})
+test('a sloped ceiling stops heads along its whole length', () => {
+  const ramp = { left: 400, top: 540, width: 100, end: 600, ceiling: true }
+  const level = scene({
+    floors: [
+      { left: 0, top: 700, width: 1200, depth: 40 },
+      { left: 400, top: 500, width: 300, depth: 40 },
+    ],
+    ramps: [ramp],
+  })
+  for (let left = 380; left < 510; left += 6)
+    for (const keys of [4, 5, 6]) {
+      const state = begin(level)
+      Object.assign(state.players[1], { left: 60, top: 700 })
+      const jumper = Object.assign(state.players[0], { left, top: 700 })
+      run(level, state, 110, [keys, 0], () => {
+        const near = Math.min(500, Math.max(400, jumper.left))
+        const surface = 540 + (near - 400) * 0.6
+        if (jumper.left > 400 - actorRadius && jumper.left < 500 + actorRadius)
+          assert.ok(
+            jumper.top - actorHeight >= surface - 0.01,
+            `${left} ${keys} ${jumper.left} ${jumper.top}`,
+          )
+      })
+    }
+})
+test('the thick side of a ramp is a wall and its slope cannot be entered from below', () => {
+  const level = scene({ ramps: [{ left: 400, top: 580, width: 100, end: 640, ceiling: false }] })
+  const state = begin(level)
+  const walker = Object.assign(state.players[0], { left: 330 })
+  run(level, state, 120, [2, 0])
+  assert.equal(walker.left, 400 - actorRadius)
+  const ledge = { left: 400, top: 500, width: 40, end: 460, ceiling: false }
+  const high = scene({
+    floors: [level.floors[0], { left: 440, top: 460, width: 200, depth: 40 }],
+    ramps: [ledge],
+  })
+  for (let left = 280; left < 440; left += 4) {
+    const other = begin(high)
+    const jumper = Object.assign(other.players[0], { left, top: 560, grounded: false, velocity: -3.9 })
+    run(high, other, 120, [2, 0], () => {
+      if (jumper.left <= 400 || jumper.left >= 440 || jumper.top - actorHeight >= 500) return
+      assert.ok(jumper.top <= 500 - (jumper.left - 400) + 0.02, `${left} ${jumper.left} ${jumper.top}`)
+    })
+  }
+})
+test('a walker stops where a sloped ceiling leaves too little room', () => {
+  const level = scene({
+    floors: [
+      { left: 0, top: 640, width: 1200, depth: 40 },
+      { left: 400, top: 500, width: 200, depth: 60 },
+    ],
+    ramps: [{ left: 400, top: 560, width: 100, end: 620, ceiling: true }],
+  })
+  const state = begin(level)
+  const walker = Object.assign(state.players[0], { left: 330 })
+  run(level, state, 200, [2, 0])
+  assert.ok(walker.left > 400 && walker.left < 460)
+  const underside = 560 + (walker.left + actorRadius - 400) * 0.6
+  assert.ok(walker.top - actorHeight >= underside - 0.01)
+})
+test('a rider under the edge of a ledge is eased out and still carried to the top', () => {
+  const level = scene({
+    floors: [
+      { left: 0, top: 640, width: 1200, depth: 40 },
+      { left: 200, top: 440, width: 200, depth: 30 },
+    ],
+    pads: [pad],
+    platforms: [{ ...shaft, travel: -120 }],
+  })
+  for (const left of [401, 405, 409, 411.9]) {
+    const state = begin(level)
+    const rider = Object.assign(state.players[0], { left, top: 540 })
+    run(level, state, 260)
+    assert.equal(state.platforms[0].offset, -120)
+    assert.equal(rider.top, 420)
+    assert.ok(rider.left >= 400 + actorRadius - 0.01)
+  }
+})
+test('the edge of the foot holds on a moving platform and beside it on the ledge', () => {
+  const ledge = { left: 530, top: 540, width: 200, depth: 22 }
+  const level = scene({ floors: [scene().floors[0], ledge], pads: [pad], platforms: [shaft] })
+  const state = begin(level)
+  const [rider] = state.players
+  Object.assign(rider, { left: 391, top: 540 })
+  run(level, state, 160, [0, 0], () => {
+    assert.ok(rider.grounded)
+    assert.ok(Math.abs(rider.top - 540 - state.platforms[0].offset) < 0.01)
+  })
+  const other = begin(level)
+  const walker = Object.assign(other.players[0], { left: 524, top: 540 })
+  run(level, other, 160)
+  assert.equal(walker.top, 540)
+  assert.equal(other.platforms[0].offset, 78)
+})
+test('a ramp leads onto the upper floor even when the lower floor runs on beneath it', () => {
+  const level = scene({
+    floors: [
+      scene().floors[0],
+      { left: 300, top: 580, width: 100, depth: 60 },
+      { left: 380, top: 640, width: 300, depth: 40 },
+    ],
+    ramps: [{ left: 400, top: 580, width: 60, end: 640, ceiling: false }],
+  })
+  const state = begin(level)
+  const walker = Object.assign(state.players[0], { left: 480 })
+  run(level, state, 70, [1, 0], () => assert.ok(walker.grounded))
+  assert.equal(walker.top, 580)
+})
+test('a jump under a ceiling does not end inside a rising platform', () => {
+  const level = scene({
+    floors: [scene().floors[0], { left: 380, top: 420, width: 300, depth: 30 }],
+    pads: [pad],
+    platforms: [{ ...shaft, travel: -80 }],
+  })
+  const state = begin(level)
+  const jumper = Object.assign(state.players[0], { left: 460, top: 540 })
+  for (let time = 0; time < 300; time++) {
+    advance(level, state, [time % 14 < 7 ? 4 : 0, 0])
+    assert.ok(jumper.top <= 540 + state.platforms[0].offset + 0.01)
+    assert.ok(jumper.top - actorHeight >= 450 - 0.01)
+  }
+})
+test('a pushed crate never presses the player ahead of it into a wall', () => {
+  const level = scene({
+    floors: [scene().floors[0], { left: 500, top: 560, width: 200, depth: 80 }],
+    crates: [{ left: 380, top: 640 }],
+  })
+  for (const ahead of [420, 440, 470, 488]) {
+    const state = begin(level)
+    Object.assign(state.players[0], { left: 340 })
+    const front = Object.assign(state.players[1], { left: ahead })
+    run(level, state, 300, [2, 2], () =>
+      assert.ok(front.left <= 500 - actorRadius + 0.01, String(front.left)),
+    )
+  }
+})
