@@ -296,6 +296,26 @@ function handover(track, next, position) {
 }
 // A basket can carry someone alongside a wall they already overlap. Ease them out of it.
 const easing = (track) => (track && !track.fixed && !track.pivot && !track.shift && !track.solid ? 1.5 : 0)
+// Where a basket leaves the middle of a rider that it carries down or up beside a ledge.
+function easedOut(level, tracks, actor) {
+  const ease =
+    actor.grounded &&
+    easing(
+      tracks.find(
+        (track) => covered(track, actor.left) && Math.abs(actor.top - along(track, actor.left, true)) < 0.01,
+      ),
+    )
+  if (!ease) return actor.left
+  for (const { left, top, width: span, depth } of level.floors) {
+    if (actor.top <= top || actor.top - actorHeight >= top + depth) continue
+    const right = left + span
+    if (actor.left <= left && actor.left + actorRadius > left)
+      return Math.max(actor.left - ease, left - actorRadius)
+    if (actor.left >= right && actor.left - actorRadius < right)
+      return Math.min(actor.left + ease, right + actorRadius)
+  }
+  return actor.left
+}
 // The first underside a crate or its rider meets on the way up, anywhere across its width.
 function crateCeiling(level, tracks, start, target, head, nextHead, half = 23) {
   const undersides = [
@@ -341,6 +361,7 @@ function moveCrates(level, state, tracks) {
     box.oldX = box.left
     box.oldY = box.top - box.rise
   }
+  const eased = state.players.map((actor) => easedOut(level, tracks, actor))
   for (const box of [...state.crates].sort((a, b) => b.oldY - a.oldY)) {
     const { oldX: x, oldY: feet } = box
     const track = tracks.find((t) => drags(level, t, x, 0) && Math.abs(along(t, x, true) - feet) < 0.01)
@@ -379,10 +400,13 @@ function moveCrates(level, state, tracks) {
       if (x <= left) target = Math.min(target, Math.max(x - ease, left - margin))
       if (x >= right) target = Math.max(target, Math.min(x + ease, right + margin))
     }
-    for (const floor of level.floors) {
-      if (track?.fixed && joins(track, floor.left, floor.left + floor.width, floor.top)) continue
-      block(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth)
+    const stones = () => {
+      for (const floor of level.floors) {
+        if (track?.fixed && joins(track, floor.left, floor.left + floor.width, floor.top)) continue
+        block(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth)
+      }
     }
+    stones()
     for (const t of tracks)
       if (!t.fixed && !covers(t, x)) {
         const edge = x < t.left ? t.left : t.left + t.width
@@ -434,6 +458,13 @@ function moveCrates(level, state, tracks) {
       // Someone walking ahead of the crate gives way, unless a wall or a ball already holds them.
       if (ahead !== Math.sign(target - x) || leaning || Math.abs(actor.horizontal) < 0.01)
         block(actor.left, actor.left, actor.top - actorHeight, actor.top, 38)
+    }
+    // A rider on the way out from beside a ledge takes the crate in front along, as far as stone allows.
+    for (const [role, spot] of eased.entries()) {
+      const { left, top } = state.players[role]
+      if (spot === left) continue
+      block(spot, spot, top - actorHeight, top, 38)
+      stones()
     }
     for (const ramp of ceilings(level)) {
       if (target + 23 <= ramp.left || target - 23 >= ramp.left + ramp.width) continue
