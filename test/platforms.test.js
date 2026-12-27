@@ -369,3 +369,25 @@ test('a pushed crate never presses the player ahead of it into a wall', () => {
     )
   }
 })
+test('the upright side of a sloped ceiling is a wall', () => {
+  const wedges = [
+    { left: 400, top: 620, width: 100, end: 560, ceiling: true },
+    { left: 400, top: 560, width: 100, end: 620, ceiling: true },
+  ]
+  for (const [index, wedge] of wedges.entries()) {
+    const roof = { left: 400, top: 440, width: 100, depth: 120 }
+    const level = scene({ floors: [...scene().floors, roof], ramps: [wedge] })
+    const inward = index ? 1 : 2
+    const edge = index ? 500 + actorRadius : 400 - actorRadius
+    for (const keys of [inward, inward | 4]) {
+      const state = begin(level)
+      const walker = Object.assign(state.players[0], { left: index ? 560 : 340 })
+      run(level, state, 200, [keys, 0], () => assert.ok((walker.left - edge) * (index ? 1 : -1) >= -0.01))
+      assert.ok(Math.abs(walker.left - edge) < 0.01, String(walker.left))
+    }
+    const state = begin({ ...level, crates: [{ left: index ? 560 : 340, top: 640 }] })
+    state.players[0].left = index ? 605 : 295
+    run({ ...level, crates: state.crates }, state, 400, [inward, 0])
+    assert.ok(Math.abs(state.crates[0].left - (index ? 523 : 377)) < 0.01, String(state.crates[0].left))
+  }
+})
