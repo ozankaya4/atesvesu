@@ -297,5 +297,130 @@
       { "left": 229.99999999999997, "top": 484 },
       { "left": 969.9999999999999, "top": 484 }
     ]
+  },
+  {
+    "id": 8,
+    "name": "Yankı",
+    "hint": "Diğer yoldaki geçidi kendi kolunuzla açın.",
+    "par": 22,
+    "kind": "duo",
+    "floors": [
+      { "left": 0, "top": 405, "depth": 31, "width": 1200 },
+      { "left": 0, "top": 642, "depth": 44, "width": 1200 }
+    ],
+    "pools": [
+      { "left": 200, "top": 405, "width": 100, "role": 0 },
+      { "left": 792.5, "top": 405, "width": 114.99999999999999, "role": 2 },
+      { "left": 900, "top": 642, "width": 100, "role": 1 },
+      { "left": 292.5, "top": 642, "width": 114.99999999999999, "role": 2 }
+    ],
+    "gems": [
+      { "left": 250, "top": 370, "role": 0 },
+      { "left": 1000, "top": 370, "role": 0 },
+      { "left": 950, "top": 607, "role": 1 },
+      { "left": 200, "top": 607, "role": 1 }
+    ],
+    "pads": [
+      { "left": 400, "top": 405, "channel": 0, "lever": true, "rest": -1 },
+      { "left": 800, "top": 642, "channel": 1, "lever": true, "rest": 1 }
+    ],
+    "gates": [
+      { "left": 650, "top": 405, "channel": 1 },
+      { "left": 550, "top": 642, "channel": 0 }
+    ],
+    "lifts": [],
+    "crates": [],
+    "spawns": [
+      { "left": 50, "top": 405, "face": 1 },
+      { "left": 1150, "top": 642, "face": -1 }
+    ],
+    "exits": [
+      { "left": 1135, "top": 405 },
+      { "left": 65.00000000000003, "top": 642 }
+    ]
+  },
+  {
+    "id": 9,
+    "name": "Taş Köprü",
+    "hint": "Ortadaki taşları kullanarak zehirli gölü geçin.",
+    "par": 54,
+    "kind": "duo",
+    "floors": [
+      { "left": 0, "top": 642, "depth": 44, "width": 1100 },
+      { "left": 437, "top": 601, "depth": 31, "width": 125.99999999999997 },
+      { "left": 1100, "top": 563, "depth": 79, "width": 100 },
+      { "left": 100, "top": 484, "depth": 31, "width": 937.5 },
+      { "left": 0, "top": 405, "depth": 79, "width": 100 },
+      { "left": 162.5, "top": 326, "depth": 31, "width": 887.5 },
+      { "left": 537, "top": 285, "depth": 31, "width": 125.99999999999997 },
+      { "left": 1050, "top": 247, "depth": 79, "width": 125 },
+      { "left": 0, "top": 168, "depth": 31, "width": 987.5 }
+    ],
+    "pools": [
+      { "left": 325, "top": 642, "width": 350, "role": 2 },
+      { "left": 250, "top": 484, "width": 100, "role": 2 },
+      { "left": 425, "top": 326, "width": 350, "role": 2 },
+      { "left": 800, "top": 168, "width": 100, "role": 0 },
+      { "left": 450, "top": 168, "width": 100, "role": 1 }
+    ],
+    "gems": [
+      { "left": 500, "top": 557, "role": 0 },
+      { "left": 800, "top": 607, "role": 1 },
+      { "left": 600, "top": 241, "role": 1 },
+      { "left": 850, "top": 133, "role": 0 },
+      { "left": 500, "top": 133, "role": 1 }
+    ],
+    "pads": [
+      { "left": 950, "top": 484, "channel": 0, "lever": false, "rest": 0 },
+      { "left": 500, "top": 484, "channel": 0, "lever": true, "rest": 1 }
+    ],
+    "gates": [{ "left": 700, "top": 484, "channel": 0 }],
+    "lifts": [],
+    "crates": [],
+    "spawns": [
+      { "left": 50, "top": 642, "face": 1 },
+      { "left": 122.50000000000001, "top": 642, "face": 1 }
+    ],
+    "exits": [
+      { "left": 150, "top": 168 },
+      { "left": 55.00000000000007, "top": 168 }
+    ]
+  },
+  {
+    "id": 10,
+    "name": "Ay Taşı",
+    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
+    "par": 48,
+    "kind": "gem",
+    "floors": [
+      { "left": 200, "top": 642, "depth": 44, "width": 1000 },
+      { "left": 75, "top": 563, "depth": 79, "width": 125 },
+      { "left": 262.5, "top": 484, "depth": 31, "width": 762.5 },
+      { "left": 200, "top": 326, "depth": 31, "width": 772.5 },
+      { "left": 587, "top": 285, "depth": 31, "width": 125.99999999999997 },
+      { "left": 75, "top": 247, "depth": 79, "width": 125 },
+      { "left": 262.5, "top": 168, "depth": 31, "width": 937.5 }
+    ],
+    "pools": [
+      { "left": 850, "top": 642, "width": 100, "role": 1 },
+      { "left": 545, "top": 642, "width": 110.00000000000001, "role": 2 },
+      { "left": 700, "top": 484, "width": 100, "role": 0 },
+      { "left": 475, "top": 326, "width": 350, "role": 2 },
+      { "left": 350, "top": 168, "width": 100, "role": 1 },
+      { "left": 700, "top": 168, "width": 100, "role": 0 }
+    ],
+    "gems": [{ "left": 650, "top": 241, "role": 2 }],
+    "pads": [{ "left": 400, "top": 484, "channel": 1, "lever": true, "rest": -1 }],
+    "gates": [{ "left": 550, "top": 484, "channel": 1 }],
+    "lifts": [{ "left": 975, "width": 175, "top": 484 }],
+    "crates": [],
+    "spawns": [
+      { "left": 1150, "top": 642, "face": -1 },
+      { "left": 1077.5, "top": 642, "face": -1 }
+    ],
+    "exits": [
+      { "left": 1050, "top": 168 },
+      { "left": 1145, "top": 168 }
+    ]
   }
 ]

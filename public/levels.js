@@ -123,18 +123,6 @@ const race = 'Aynı anda yola çıkın, en iyi sürenizi yakalayın.'
 const split = 'Diğer yoldaki geçidi kendi kolunuzla açın.'
 
 const courses = [
-  parallel('Yankı', split, 22, 'f5 r5 L0@8 G1@13 p17:2.3 r20', 's5 b5 L1@8 G0@13 p17:2.3 b20', true),
-  climb(
-    'Taş Köprü',
-    'Ortadaki taşları kullanarak zehirli gölü geçin.',
-    54,
-    [3, 3, 4],
-    'p10:7 *10 r10:85 b16',
-    'P0@5 G0@10 L0@14 p18',
-    'p12:7 *12 b12:85',
-    'f7 r7 s14 b14',
-  ),
-  climb('Ay Taşı', crystal, 48, [-5, 4.5, 5], 's6 p12:2.2', 'L1@8 G1@11 f15', 'p11:7 *11 d11:85', 's8 f15'),
   (id) =>
     build(id, 'İkiz Kuleler', pad, 44, (lane, step) => {
       lane(0, 0, 24, 'A1 B2.5 P0@5 G0@10 L0@15 p18')
