@@ -768,3 +768,27 @@ test('a crate stops behind someone who is slowed down by a ball', () => {
   })
   assert.ok(state.crates[0].left > 330)
 })
+test('a ball that comes to rest in poison drifts to the nearer bank', () => {
+  const pool = { left: 400, top: 640, width: 280, role: 2 }
+  for (let left = 404; left < 680; left += 8) {
+    const { state, ball } = start(scene({ pools: [pool], balls: [{ left, top: 640 }] }))
+    run(scene({ pools: [pool] }), state, 900)
+    assert.ok(left < 540 ? ball.left < 400 && ball.left > 350 : ball.left > 680 && ball.left < 730)
+    assert.equal(ball.horizontal, 0)
+  }
+  // A quick one rolls on as over stone, and pools that somebody can wade through have no current.
+  const quick = [2, 0, 1].map((role) => {
+    const level = scene({ pools: [{ ...pool, role }] })
+    const { state, ball } = start(scene({ balls: [{ left: 380, top: 640 }] }), rolling(2))
+    run(level, state, 900)
+    return ball.left
+  })
+  assert.ok(quick[0] > 680)
+  near(quick[0], quick[1], 0.01)
+  for (const role of [0, 1]) {
+    const level = scene({ pools: [{ ...pool, role }], balls: [{ left: 500, top: 640 }] })
+    const { state, ball } = start(level)
+    run(level, state, 300)
+    assert.equal(ball.left, 500)
+  }
+})

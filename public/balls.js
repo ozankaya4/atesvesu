@@ -21,6 +21,9 @@ const rollingDrag = 0.004
 // A pressed plate forms a shallow dish that holds a slow ball.
 const plateDrag = 0.06
 const bevelPull = 0.018
+// Nobody can follow a ball into poison. A slow one floats to the nearer bank instead of staying there.
+const currentSpeed = 0.5
+const currentPull = 0.01
 const restitution = 0.22
 const hardLanding = 1.1
 // A solid sphere resists turning with two fifths of its mass at the rim.
@@ -407,6 +410,15 @@ function influence(ball, state, gravity) {
   return riders
 }
 
+function current(level, ball) {
+  if (!ball.grounded || Math.abs(ball.horizontal) >= currentSpeed) return
+  const pool = level.pools.find(
+    ({ left, top, width, role }) =>
+      role === 2 && Math.abs(ball.top - top) < 0.1 && ball.left > left && ball.left < left + width,
+  )
+  if (pool) ball.horizontal += ball.left < pool.left + pool.width / 2 ? -currentPull : currentPull
+}
+
 export function moveBalls(level, state, scene, gravity, width, height) {
   const { balls } = state
   let quickest = 0
@@ -431,6 +443,7 @@ export function moveBalls(level, state, scene, gravity, width, height) {
       )
         ball.velocity = Math.max(ball.velocity, top - previous)
     const riders = influence(ball, state, gravity)
+    current(level, ball)
     // Stone catches less of the wind than a wooden crate.
     const lift = (updraft(level, state, ball, ballRadius, ball.top, gravity) * 0.5) / (1 + riders)
     quickest = Math.max(quickest, Math.abs(ball.horizontal), Math.abs(ball.velocity) + gravity)
