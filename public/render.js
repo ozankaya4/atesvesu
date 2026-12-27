@@ -1,6 +1,7 @@
 import { dragon } from './dragon.js'
 import {
   liftTop,
+  speed,
   gateLength,
   leverStrike,
   leverDuration,
@@ -309,7 +310,7 @@ function pool({ left, top, width, role }, time) {
 function surface(pool, actor, time) {
   const { left, top, width, role } = pool
   const color = tone[role]
-  const motion = Math.min(1, Math.abs(actor.horizontal) / 5)
+  const motion = Math.min(1, Math.abs(actor.horizontal) / speed)
   brush.save()
   brush.beginPath()
   brush.roundRect(left, top - 16, width, 33, [0, 0, 9, 9])
@@ -655,6 +656,10 @@ export function render(level, state, me, time, effects) {
   level.pools.forEach((spot) => pool(spot, time))
   level.exits.forEach((spot, role) => door(spot, role, state.players[role].door, time))
   mechanisms(level, state)
+  for (const [index, pad] of level.pads.entries()) {
+    if (pad.lever)
+      lever(pad, state.switches[index], state.leverTicks[index], state.latches & (1 << pad.channel))
+  }
   level.gems.forEach((spot, index) => {
     if (!(state.found & (1 << index))) gem(spot, time)
   })
@@ -711,11 +716,6 @@ export function render(level, state, me, time, effects) {
     if (actor.pool >= 0 && actor.depth > 0) surface(level.pools[actor.pool], actor, time)
   }
   for (const spray of effects.splashes) splash(spray, time)
-  // Draw handles in front so a player crossing the pivot cannot obscure the throw.
-  for (const [index, pad] of level.pads.entries()) {
-    if (pad.lever)
-      lever(pad, state.switches[index], state.leverTicks[index], state.latches & (1 << pad.channel))
-  }
 }
 
 export function dust() {
