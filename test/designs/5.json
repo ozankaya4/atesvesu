@@ -238,10 +238,7 @@
   "pulleys": [
     {
       "top": 400,
-      "centers": [
-        86,
-        1114
-      ],
+      "centers": [86, 1114],
       "width": 140,
       "travel": 182,
       "start": 182,
@@ -249,7 +246,7 @@
       "offset": 0
     }
   ],
-  "gates": [],
+  "gates": [{ "left": 1014, "top": 78, "channel": 2 }],
   "pads": [
     {
       "left": 386,
