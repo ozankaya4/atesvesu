@@ -150,3 +150,23 @@ test('discard removes only the draft and keeps the live level, revision and chec
   assert.deepEqual(reopened.live.get(13), published)
   reopened.close()
 })
+
+test('wrong passwords from one visitor never lock the owner out', async (suite) => {
+  const password = randomUUID()
+  const origin = 'https://game.test'
+  const app = createGame({ origin, bootstrap: await encode(password) })
+  suite.after(() => app.close())
+  app.http.listen(0, '127.0.0.1')
+  await once(app.http, 'listening')
+  const login = async (address, attempt) => {
+    const response = await fetch('http://127.0.0.1:' + app.http.address().port + '/admin/login', {
+      method: 'POST',
+      headers: { origin, 'X-Real-IP': address, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'ozan', password: attempt }),
+    })
+    return response.status
+  }
+  for (let count = 0; count < 10; count++) assert.equal(await login('192.0.2.7', 'wrong'), 401)
+  assert.equal(await login('192.0.2.7', password), 429)
+  assert.equal(await login('198.51.100.4', password), 200)
+})

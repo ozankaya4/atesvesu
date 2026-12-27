@@ -185,7 +185,8 @@ export function editorStore({ directory, bootstrap, origin }) {
     if (path === '/admin/login' || path === '/admin/password') {
       const login = path === '/admin/login'
       if (!login && !session()) fail(401, 'Giriş yapmalısın.')
-      const ip = req.socket.remoteAddress
+      // Behind the proxy every connection comes from the same address. nginx overwrites this header.
+      const ip = (https && req.headers['x-real-ip']) || req.socket.remoteAddress
       const now = Date.now()
       for (const [addr, a] of attempts) if (now >= a.end) attempts.delete(addr)
       const a = attempts.get(ip) || { count: 0, end: now + 60000 }

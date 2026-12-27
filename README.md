@@ -68,4 +68,4 @@ Elle geri almak için sunucuda /opt/atesvesu dizininde çalışan yönetici önc
 env -u SSH_CONNECTION SSH_ORIGINAL_COMMAND="$(cat previous)" ./deploy rollback
 ```
 
-Dosyalar için ops/deploy ve ops/nginx.conf örnekleri bulunur. Bunlar sunucuya ilk kurulumda ayrı yüklenir. Yazı tipleri ve simgelerle ilgili lisanslar THIRD_PARTY.txt içindedir. Harita düzeni sağlanan referanstan uyarlanmıştır.
+Dosyalar için ops/deploy ve ops/nginx.conf örnekleri bulunur. Bunlar sunucuya ilk kurulumda ayrı yüklenir. nginx’in eklediği X-Real-IP başlığı editör girişindeki deneme sınırını ziyaretçi başına ayırır. Yazı tipleri ve simgelerle ilgili lisanslar THIRD_PARTY.txt içindedir. Harita düzeni sağlanan referanstan uyarlanmıştır.
