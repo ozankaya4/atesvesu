@@ -805,6 +805,27 @@ test('a slow ball crosses poison the way it was rolling', () => {
       assert.equal(ball.horizontal, 0)
     }
 })
+test('the poison current never keeps a ball swinging between two things that send it back', () => {
+  const pools = [{ left: 400, top: 640, width: 400, role: 2 }]
+  const uphill = [
+    { left: 300, top: 580, width: 100, end: 640, ceiling: false },
+    { left: 800, top: 640, width: 100, end: 580, ceiling: false },
+  ]
+  const button = (left) => ({ left, top: 640, channel: 0 })
+  for (const [name, parts, left, top] of [
+    ['button and crate', { pads: [button(440)], crates: [{ left: 540, top: 640 }] }, 485, 640],
+    ['two buttons', { pads: [button(440), button(560)] }, 500, 640],
+    ['valley', { ramps: uphill }, 340, 604],
+    ['bank and crate', { ramps: uphill.slice(0, 1), crates: [{ left: 620, top: 640 }] }, 500, 640],
+  ]) {
+    const level = scene({ pools, ...parts, balls: [{ left, top }] })
+    const { state, ball } = start(level)
+    run(level, state, 6000)
+    const rest = ball.left
+    run(level, state, 600, [0, 0], () => near(ball.left, rest, 0.01, name))
+  }
+})
+
 test('a ball never rests on the edge between poison and a bank that slopes away', () => {
   for (let left = 398; left <= 404; left += 0.25) {
     const level = scene({

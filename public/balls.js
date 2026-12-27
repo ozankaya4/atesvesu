@@ -45,6 +45,8 @@ export const placeBalls = (level) =>
     spin: 0,
     grade: 0,
     impact: 0,
+    // Which way poison carries it: -1, 1, not at all after a turn (2) or undecided (0).
+    flow: 0,
     grounded: true,
   }))
 
@@ -413,7 +415,10 @@ function influence(ball, state, gravity) {
 }
 
 function current(level, ball) {
-  if (!ball.grounded || Math.abs(ball.horizontal) >= currentSpeed) return
+  const speed = Math.abs(ball.horizontal)
+  // A push or a rest on dry stone starts a new crossing.
+  if (speed > currentSpeed + 2 * currentPull) ball.flow = 0
+  if (!ball.grounded || speed >= currentSpeed) return
   const pool = level.pools.find(
     ({ left, top, width, role }) =>
       role === 2 &&
@@ -421,9 +426,17 @@ function current(level, ball) {
       ball.left > left - currentReach &&
       ball.left < left + width + currentReach,
   )
-  if (!pool) return
-  const nearer = ball.left < pool.left + pool.width / 2 ? -1 : 1
-  ball.horizontal += (Math.sign(ball.horizontal) || nearer) * currentPull
+  if (!pool) {
+    const over = ({ left, width }) =>
+      ball.left > left - currentReach && ball.left < left + width + currentReach
+    if (!speed && !ball.grade && !level.pools.some(over)) ball.flow = 0
+    return
+  }
+  const way = Math.sign(ball.horizontal)
+  ball.flow ||= way || (ball.left < pool.left + pool.width / 2 ? -1 : 1)
+  // Something sent it back. The current lets go, or it would swing for ever.
+  if (way === -ball.flow) ball.flow = 2
+  if (ball.flow !== 2) ball.horizontal += ball.flow * currentPull
 }
 
 export function moveBalls(level, state, scene, gravity, width, height) {
