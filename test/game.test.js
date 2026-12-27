@@ -117,7 +117,7 @@ test('a jump hits the underside, stops and falls earlier than a clear jump', () 
   const initial = free.top
   let hit = false,
     highest = initial
-  for (let tick = 0; tick < 60; tick++) {
+  for (let tick = 0; tick < 115; tick++) {
     advance(level, state, tick ? [0, 0] : [4, 4])
     highest = Math.min(highest, free.top)
     assert.ok(low.top - actorHeight >= ceiling.top + ceiling.depth)
@@ -157,7 +157,7 @@ test('lever reacts once per push, keeps the gate open for a partner and reverses
   Object.assign(partner, { top: lever.top, left: lever.left + 70 })
   run(36, [0, 1])
   assert.equal(state.active, 1)
-  run(49, [2, 0])
+  run(leverCatch + 7, [2, 0])
   assert.equal(state.active, 0)
   assert.ok(state.gates[0] > 0 && state.gates[0] < 1)
   run(35)
@@ -178,7 +178,7 @@ test('an exit only opens for its own player and slides shut when they leave', ()
   assert.ok(hero.door > 0 && hero.door < 1)
   for (let tick = 0; tick < 28; tick++) advance(level, state, [0, 0])
   assert.equal(hero.door, 1)
-  for (let tick = 0; tick < 40; tick++) advance(level, state, [1, 0])
+  for (let tick = 0; tick < 60; tick++) advance(level, state, [1, 0])
   assert.equal(hero.door, 0)
   assert.equal(state.finishedAt, 0)
 })
@@ -204,7 +204,7 @@ test('the gate blocks a runner until there is headroom and cannot close on them'
   for (let tick = 0; tick < 30; tick++) advance(level, state, [0, 2])
   assert.equal(state.active, 0)
   assert.equal(state.gates[0], 1)
-  for (let tick = 0; tick < 60; tick++) advance(level, state, [2, 0])
+  for (let tick = 0; tick < 85; tick++) advance(level, state, [2, 0])
   assert.ok(runner.left > gate.left + 28)
   assert.equal(state.gates[0], 0)
 })
@@ -262,7 +262,7 @@ test('the lever absorbs momentum, only restrains its driver and springs back on 
   const start = driver.left
   for (let i = 0; i < 12; i++) advance(level, state, [1, 1])
   assert.ok(start - driver.left < 13 && driver.strain > 0.75)
-  assert.ok(start - other.left > 55)
+  assert.ok(Math.abs(start - other.left - 12 * speed) < 0.001)
   assert.equal(other.strain, 0)
   assert.equal(state.active, 0)
   for (let i = 0; i < 16; i++) advance(level, state, [2, 0])
@@ -363,4 +363,20 @@ test('a crate also settles on the raised face before opening the gate', () => {
   for (let i = 0; i < plateTravel; i++) advance(level, state, [0, 0])
   assert.equal(crate.rise, 4)
   assert.equal(state.active, 1)
+})
+
+test('both elements accelerate gradually to the same steady pace in either direction', () => {
+  const level = { ...levels[0], pools: [], pads: [], gates: [], crates: [] }
+  const state = begin(level)
+  state.players[0].left = 300
+  state.players[1].left = 700
+  for (let i = 0; i < 60; i++) advance(level, state, [2, 1])
+  const [fire, water] = state.players
+  const runup = fire.left - 300
+  assert.ok(runup > 93 && runup < 101)
+  assert.ok(Math.abs(700 - water.left - runup) < 0.001)
+  const start = fire.left
+  for (let i = 0; i < 60; i++) advance(level, state, [2, 1])
+  assert.ok(Math.abs(fire.left - start - 135) < 0.001)
+  assert.equal(water.horizontal, -fire.horizontal)
 })

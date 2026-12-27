@@ -1,4 +1,4 @@
-import { speed, plateRise } from './physics.js'
+import { speed, jumpSpeed, plateRise } from './physics.js'
 
 // Our menu dragons use a 102 × 88 drawing grid. The ankles and spine are
 // posed here independently, with the origin directly below the hips.
@@ -34,8 +34,8 @@ const paths = new Map()
 export function footPose(actor, front, near) {
   const direction = front ? 1 : -1
   if (!actor.grounded) {
-    const rising = unit(-actor.velocity / 7)
-    const falling = unit(actor.velocity / 7)
+    const rising = unit(-actor.velocity / (jumpSpeed * 0.84))
+    const falling = unit(actor.velocity / (jumpSpeed * 0.84))
     const tuck = 1 - Math.max(rising, falling)
     return {
       x: direction * (6 + 5 * falling) - rising * 10 + (near ? 2 : -2),
@@ -45,7 +45,7 @@ export function footPose(actor, front, near) {
   }
   const phase = (actor.distance / stride + (front === near ? 0.08 : 0.58)) % 1
   const swing = unit((phase - stance) / (1 - stance))
-  const moving = unit(Math.abs(actor.horizontal) / 1.3)
+  const moving = unit(Math.abs(actor.horizontal) / (speed * 0.29))
   const lift = Math.sin(Math.PI * swing) * moving
   return {
     x: (phase < stance ? stance / 2 - phase : stance * (smooth(swing) - 0.5)) * stride * moving,
@@ -181,7 +181,9 @@ export function dragon(ctx, actor, role, time, dying = false, contact = null) {
   const slope = actor.slope
   const compress = Math.max(landing * 0.16, bump * 0.22, push * 0.21, load * 0.18)
   const bob = actor.grounded ? Math.sin(phase * 2) * run * 3.5 + breath * (1 - run) * 1.3 + shake * 1.45 : 0
-  const pitch = actor.grounded ? run * 0.08 + push * 0.23 - slope * 0.38 + load * 0.1 : actor.velocity * 0.024
+  const pitch = actor.grounded
+    ? run * 0.08 + push * 0.23 - slope * 0.38 + load * 0.1
+    : (actor.velocity / jumpSpeed) * 0.2
   ctx.save()
   ctx.scale(actor.face * scale, scale)
   ctx.translate(-54, -84)
@@ -200,7 +202,7 @@ export function dragon(ctx, actor, role, time, dying = false, contact = null) {
       push * 0.46 +
       shake * 0.06 +
       run * (0.34 + 0.14 * Math.sin(phase)) +
-      (actor.grounded ? 0 : -actor.velocity * 0.048),
+      (actor.grounded ? 0 : (-actor.velocity / jumpSpeed) * 0.4),
   )
   ctx.translate(-43, -61)
   paint(ctx, 'M47 56 Q17 75 12 44 C0 63 19 81 50 70', shade(ctx, 44, 74, c.light, c.base, c.dark), c.ink)
