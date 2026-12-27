@@ -8,7 +8,8 @@ import { randomUUID } from 'node:crypto'
 import { createGame } from '../server.js'
 import { DatabaseSync } from 'node:sqlite'
 import { encode, editorStore } from '../editor-server.js'
-import { normalize, validate } from '../admin/model.js'
+import { normalize, validate, platformDepth } from '../admin/model.js'
+import { platformDepth as gameDepth } from '../public/machines.js'
 import { levels } from '../public/levels.js'
 
 test('all original levels round trip and are valid for editing', () => {
@@ -169,4 +170,28 @@ test('wrong passwords from one visitor never lock the owner out', async (suite) 
   for (let count = 0; count < 10; count++) assert.equal(await login('192.0.2.7', 'wrong'), 401)
   assert.equal(await login('192.0.2.7', password), 429)
   assert.equal(await login('198.51.100.4', password), 200)
+})
+
+test('linked platforms and ramps are cleaned and checked', () => {
+  assert.equal(platformDepth, gameDepth)
+  const level = normalize(
+    {
+      ...levels[0],
+      ramps: [{ left: 10, top: 100, width: 40, end: 170, extra: 1 }],
+      platforms: [{ left: 600, top: 300, width: 130, travel: 78, channel: 2 }],
+    },
+    levels[0],
+  )
+  assert.deepEqual(level.ramps, [{ left: 10, top: 100, width: 40, end: 170, ceiling: false }])
+  const found = () => validate(level).map((issue) => issue.message)
+  assert.ok(found().some((message) => message.startsWith('Rampa çok dik')))
+  assert.ok(found().some((message) => message.startsWith('Platforma aynı renkte')))
+  level.pads.push({ left: 300, top: 642, channel: 2, lever: false, rest: 0 })
+  level.ramps = []
+  assert.deepEqual(found(), [])
+  level.platforms[0].travel = 380
+  assert.ok(found().some((message) => message.startsWith('Platformun hareketi')))
+  assert.throws(() =>
+    normalize({ ...level, platforms: [{ ...level.platforms[0], channel: 0.5 }] }, levels[0]),
+  )
 })

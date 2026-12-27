@@ -18,6 +18,7 @@ import {
   magnet,
   placement,
   offsetCopies,
+  sloped,
 } from './geometry.js'
 
 const $ = (s) => document.querySelector(s)
@@ -372,7 +373,7 @@ function inspect() {
           o.center !== undefined ? 'Merkez X' : 'X',
           o.center ?? o.left,
         )
-      panel += field('top', k === 'slopes' ? 'Başlangıç Y' : k === 'pulleys' ? 'Orta Y' : 'Y', o.top, 0, 680)
+      panel += field('top', sloped(k) ? 'Başlangıç Y' : k === 'pulleys' ? 'Orta Y' : 'Y', o.top, 0, 680)
       if (o.width)
         panel += field(
           'width',
@@ -382,7 +383,7 @@ function inspect() {
           k === 'pulleys' ? 560 : k === 'seesaws' ? 1180 : 1200,
         )
       if (o.depth) panel += field('depth', 'Yükseklik', o.depth, 8, 680)
-      if (k === 'slopes')
+      if (sloped(k))
         panel +=
           field('end', 'Bitiş Y', o.end, 0, 680) + button('flip', 'Eğimi çevir', 'refresh-cw', 'raised full')
       if (k === 'pulleys')
@@ -390,6 +391,7 @@ function inspect() {
           field('axle', 'Mil Y', o.axle, 0, 680) +
           field('travel', 'Hareket payı', o.travel, 5, 310) +
           field('start', 'Başlangıç', o.start, -o.travel, o.travel)
+      if (k === 'platforms') panel += field('travel', 'Hareket', o.travel, -600, 600)
       if (k === 'seesaws')
         panel += field('limit', 'Açı sınırı (°)', (o.limit * 180) / Math.PI, 1.44, 37.24, 0.5, true)
       if (k === 'pools' || k === 'gems')
@@ -411,7 +413,9 @@ function inspect() {
         )
       panel += '</div>'
       if (o.channel !== undefined) {
-        const n = entries(level).filter((a) => a.k !== k && a.o.channel === o.channel).length
+        const n = entries(level).filter(
+          (a) => a.o.channel === o.channel && (a.k === 'pads') !== (k === 'pads'),
+        ).length
         panel +=
           '<h4>Bağlantı · ' +
           (o.channel + 1) +
@@ -433,12 +437,19 @@ function inspect() {
           '</div><p>' +
           n +
           ' bağlı ' +
-          (k === 'pads' ? 'geçit' : 'anahtar') +
+          (k === 'pads' ? 'geçit veya platform' : 'anahtar') +
           '</p>'
       }
       if (k === 'pulleys')
         panel +=
           '<p>Kefeleri uç noktalarından sürükle. Başlangıç değeri sol kefenin merkezden uzaklığıdır.</p>'
+      if (k === 'platforms')
+        panel +=
+          '<p>Bağlı kol veya düğme çalışınca platform hareket değeri kadar gider, bırakılınca döner. Artı değer aşağı, eksi değer yukarı taşır.</p>'
+      if (k === 'ramps')
+        panel += o.ceiling
+          ? '<p>Eğimin üstü doludur. Zeminin alt kenarına yerleştir.</p>'
+          : '<p>Eğimin altı doludur. Üstünde kaymadan yürünür.</p>'
       if (k === 'lifts') panel += '<p>Y, asansörün alt durağıdır. Üst durak 142 piksel yukarıda.</p>'
     }
     if (selection.some((a) => !locked(a.k)))
@@ -474,7 +485,7 @@ function bindFields(entry) {
         const value = Number(field.value)
         if (key === '0' || key === '1') owner.centers[Number(key)] = value
         else owner[key] = key === 'limit' ? (value * Math.PI) / 180 : value
-        if (key === 'travel') {
+        if (key === 'travel' && owner.centers) {
           owner.start = clamp(owner.start, -value, value)
           const start = $('#inspector [data-field=start]')
           start.min = -value
@@ -599,33 +610,34 @@ function place(index, left, top, free = false) {
 }
 function buildPalette() {
   const groups = [
-    [0, 3, 'Yapılar'],
-    [3, 6, 'Havuzlar'],
-    [6, 9, 'Bağlantılar'],
-    [9, 12, 'Hareketli'],
-    [12, 15, 'Taşlar'],
-    [15, 19, 'Başlangıç ve çıkış'],
+    ['Yapılar', 0, 19, 20, 1, 2],
+    ['Havuzlar', 3, 4, 5],
+    ['Bağlantılar', 6, 7, 8, 21],
+    ['Hareketli', 9, 10, 11],
+    ['Taşlar', 12, 13, 14],
+    ['Başlangıç ve çıkış', 15, 16, 17, 18],
   ]
   $('#library').innerHTML = groups
     .map(
-      ([a, b, label]) =>
+      ([label, ...items]) =>
         '<h4>' +
         label +
         '</h4><div class="tiles ' +
-        (a === 15 ? 'pairs' : '') +
+        (items.length === 4 && items[0] === 15 ? 'pairs' : '') +
         '">' +
-        palette
-          .slice(a, b)
-          .map(
-            ([, name], n) =>
+        items
+          .map((index) => {
+            const name = palette[index][1]
+            return (
               '<button class="tile" title="' +
               name +
               '" data-item="' +
-              (a + n) +
+              index +
               '"><canvas width="144" height="80"></canvas>' +
               name +
-              '</button>',
-          )
+              '</button>'
+            )
+          })
           .join('') +
         '</div>',
     )
@@ -713,9 +725,23 @@ function outline(e, color, active) {
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
+  } else if (e.k === 'ramps') {
+    ctx.beginPath()
+    ctx.moveTo(x, e.o.top)
+    ctx.lineTo(x + w, e.o.end)
+    if (e.o.top < e.o.end === e.o.ceiling) ctx.lineTo(x + w, e.o.top)
+    else ctx.lineTo(x, e.o.end)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
   } else {
     ctx.fillRect(x, y, w, h)
     ctx.strokeRect(x, y, w, h)
+  }
+  if (active && selection.length === 1 && e.k === 'platforms') {
+    ctx.setLineDash([4 / scale, 4 / scale])
+    ctx.strokeRect(x, y + e.o.travel, w, h)
+    ctx.setLineDash([])
   }
   if (active && selection.length === 1 && e.k === 'pulleys') {
     ctx.strokeStyle = '#ffdf80'
@@ -734,6 +760,10 @@ function outline(e, color, active) {
       ctx.fillRect(a - size, b - size, size * 2, size * 2)
       ctx.strokeRect(a - size, b - size, size * 2, size * 2)
     }
+}
+// Curve into the middle of a gate, or into the face of a platform.
+function linkEnd({ left, top, width }) {
+  return width ? [left + width / 2, top - 60, left + width / 2, top + 11] : [left, top - 18, left, top - 84]
 }
 function draw(redraw = true) {
   if (!level || game) return
@@ -758,11 +788,11 @@ function draw(redraw = true) {
     ctx.stroke()
   }
   for (const p of level.pads)
-    for (const gate of level.gates)
+    for (const gate of [...level.gates, ...level.platforms])
       if (p.channel === gate.channel && (links || selection.some((e) => e.o === p || e.o === gate))) {
         ctx.beginPath()
         ctx.moveTo(p.left, p.top - 15)
-        ctx.bezierCurveTo(p.left, p.top - 155, gate.left, gate.top - 18, gate.left, gate.top - 84)
+        ctx.bezierCurveTo(p.left, p.top - 155, ...linkEnd(gate))
         ctx.strokeStyle = colors[p.channel]
         ctx.lineWidth = 2 / scale
         ctx.setLineDash([6 / scale, 4 / scale])

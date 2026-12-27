@@ -1,4 +1,4 @@
-import { collections } from './model.js'
+import { collections, platformDepth } from './model.js'
 export const palette = [
   ['floors', 'Zemin', { width: 180, depth: 30 }],
   ['slopes', 'Yamaç', { width: 140, end: 90 }],
@@ -15,7 +15,11 @@ export const palette = [
   ['spawns', 'Su', { face: 1 }, 1],
   ['exits', 'Ateş kapısı', {}, 0],
   ['exits', 'Su kapısı', {}, 1],
+  ['ramps', 'Rampa', { width: 80, end: 60, ceiling: false }],
+  ['ramps', 'Tavan rampası', { width: 80, end: 60, ceiling: true }],
+  ['platforms', 'Platform', { width: 130, travel: 78, channel: 0 }],
 ]
+export const sloped = (k) => k === 'slopes' || k === 'ramps'
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 export function entries(level) {
   return collections.flatMap((k) => level[k].map((o, i) => ({ k, i, o })))
@@ -24,7 +28,11 @@ export const locked = (k) => k === 'exits' || k === 'spawns'
 export function type({ k, o, i }) {
   return palette.findIndex(
     ([key, , base, n]) =>
-      k === key && (n === undefined || n === i) && base.role === o.role && base.lever === o.lever,
+      k === key &&
+      (n === undefined || n === i) &&
+      base.role === o.role &&
+      base.lever === o.lever &&
+      base.ceiling === o.ceiling,
   )
 }
 export function bounds({ k, o }) {
@@ -34,6 +42,10 @@ export function bounds({ k, o }) {
       return [x, y, w, o.depth]
     case 'slopes':
       return [x, Math.min(y, o.end), w, Math.abs(o.end - y) + 18]
+    case 'ramps':
+      return [x, Math.min(y, o.end), w, Math.abs(o.end - y)]
+    case 'platforms':
+      return [x, y, w, platformDepth]
     case 'crates':
       return [x - 23, y - 46, 46, 46]
     case 'pads':
@@ -75,13 +87,17 @@ export function hits(level, x, y, tol) {
             (c, i) => Math.abs(x - c) < (y > o.top + (i ? -1 : 1) * o.start - 75 ? o.width / 2 : 15),
           )
         )
+      if (k === 'ramps') {
+        const surface = o.top + ((o.end - o.top) * (x - l)) / w
+        return o.ceiling ? y < surface + 6 + tol : y > surface - 6 - tol
+      }
       if (k === 'slopes') return Math.abs(y - o.top - ((o.end - o.top) * (x - l)) / w - 8) < 20 + tol
       return true
     })
 }
 export function handles({ k, o }) {
   const { left: x, top: y, width: w } = o
-  if (k === 'slopes')
+  if (sloped(k))
     return [
       [x, y, 'a'],
       [x + w, o.end, 'b'],
@@ -103,6 +119,7 @@ export function handles({ k, o }) {
     [x, mid, 'l'],
     [x + w, mid, 'r'],
   ]
+  if (k === 'platforms') h.push([x + w / 2, y + o.travel + platformDepth / 2, 'goal'])
   if (k === 'floors')
     h.push(
       [x + w / 2, y, 't'],
@@ -119,7 +136,10 @@ export function resize(entry, src, key, x, y) {
   Object.assign(o, structuredClone(src))
   x = clamp(x, 0, 1200)
   y = clamp(y, 0, 680)
-  if (key === 'axle') o.axle = clamp(y, 24, Math.max(24, o.top - o.travel - 100))
+  if (key === 'goal') {
+    const travel = Math.round(y - platformDepth / 2 - o.top)
+    o.travel = clamp(travel, Math.min(0, 45 - o.top), 680 - platformDepth - o.top)
+  } else if (key === 'axle') o.axle = clamp(y, 24, Math.max(24, o.top - o.travel - 100))
   else if (key.startsWith('plate')) {
     const side = Number(key.at(-1))
     o.centers[side] = side
@@ -158,9 +178,9 @@ export function create(index, x, y) {
     o.center = clamp(x, 155, 1045)
   } else if (o.width) {
     o.left = clamp(x - o.width / 2, 0, 1200 - o.width)
-    if (k === 'slopes') {
-      o.top = clamp(y - 45, 0, 590)
-      o.end = o.top + 90
+    if (sloped(k)) {
+      o.top = clamp(y - base.end / 2, 0, 680 - base.end)
+      o.end = o.top + base.end
     }
   }
   return { k, o, i }
@@ -236,11 +256,10 @@ export function magnet(level, group, range) {
         // A drop on the surface and one just above it should both rest on the lower facet.
         fitY(f.top - bottom, Math.min(Math.abs(f.top - bottom), Math.abs(f.top - o.top)))
       } else fitY(f.top - o.top)
-      if (k === 'slopes' && o.left + o.width >= l - range && o.left + o.width <= r + range)
-        fitY(f.top - o.end)
+      if (sloped(k) && o.left + o.width >= l - range && o.left + o.width <= r + range) fitY(f.top - o.end)
       if (k === 'floors') fitY(f.top - o.depth - o.top)
     }
-    if (['floors', 'pools', 'slopes', 'lifts'].includes(k))
+    if (['floors', 'pools', 'slopes', 'ramps', 'lifts', 'platforms'].includes(k))
       for (const a of [l, r]) {
         fitX(a - x)
         fitX(a - x - w)

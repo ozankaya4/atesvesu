@@ -2,8 +2,10 @@
 export const collections = [
   'floors',
   'slopes',
+  'ramps',
   'pools',
   'lifts',
+  'platforms',
   'seesaws',
   'pulleys',
   'gates',
@@ -13,11 +15,15 @@ export const collections = [
   'gems',
   'spawns',
 ]
+// The same depth as in public/machines.js. The two modules have no import path in common.
+export const platformDepth = 22
 const max = {
   floors: 160,
   slopes: 32,
+  ramps: 60,
   pools: 40,
   lifts: 20,
+  platforms: 12,
   seesaws: 12,
   pulleys: 8,
   gates: 24,
@@ -74,7 +80,13 @@ function clean(key, o) {
   }
   pos.width = num(o.width, key === 'floors' ? 10 : 20)
   if (key === 'floors') pos.depth = num(o.depth, 8, 680)
-  if (key === 'slopes') pos.end = num(o.end, 0, 680)
+  if (key === 'slopes' || key === 'ramps') pos.end = num(o.end, 0, 680)
+  if (key === 'ramps') pos.ceiling = o.ceiling === true
+  if (key === 'platforms') {
+    check(Number.isInteger(o.channel))
+    pos.channel = num(o.channel, 0, 3)
+    pos.travel = num(o.travel, -600, 600)
+  }
   return pos
 }
 export function normalize(src, base) {
@@ -154,11 +166,23 @@ export function validate(l) {
         add('Tahterevalli dönerken alanın dışına çıkıyor.', obj)
       if (key === 'slopes' && Math.abs(obj.end - y) > w * 1.5)
         add('Yamaç çok dik. Genişlet veya yükseltiyi azalt.', obj)
+      if (key === 'ramps' && Math.abs(obj.end - y) > w * 1.5)
+        add('Rampa çok dik. Genişlet veya yükseltiyi azalt.', obj)
+      if (key === 'platforms') {
+        const goal = y + obj.travel
+        if (Math.abs(obj.travel) < 5 || Math.min(y, goal) < 45 || Math.max(y, goal) + platformDepth > 680)
+          add('Platformun hareketi alanın içinde kalmalı.', obj)
+        if (!l.pads.some((p) => p.channel === obj.channel))
+          add('Platforma aynı renkte bir kol veya düğme bağla.', obj)
+      }
       if (key === 'lifts' && y < 151) add('Asansör için üstte 151 piksel bırak.', obj)
       if (key === 'gates' && !l.pads.some((p) => p.channel === obj.channel))
         add('Geçide aynı renkte bir kol veya düğme bağla.', obj)
-      if (key === 'pads' && !l.gates.some((g) => g.channel === obj.channel))
-        add('Bu anahtarın açacağı bir geçit yok.', obj)
+      if (
+        key === 'pads' &&
+        ![...l.gates, ...(l.platforms || [])].some((target) => target.channel === obj.channel)
+      )
+        add('Bu anahtara bağlı bir geçit veya platform yok.', obj)
       const floorAt = (px) =>
         l.floors.some(
           (f) => Math.abs(f.top - y) < 0.01 && px >= f.left - 0.01 && px <= f.left + f.width + 0.01,
