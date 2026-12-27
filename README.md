@@ -13,6 +13,14 @@
 - Kendi kapına vardığında kanatlar açılır. Elmas biçimli bölümlerde bütün beyaz elmasları toplayın. İkiniz de kendi kapınıza vardığınız anda süre durur ve kapılar arkanızdan kapanır. En iyi derece için taşların tamamını hedef süre içinde toplayın.
 - Dördüncü taşı geçince beş yol açılır. Bölüm bitince iki tarayıcı da oda haritasındaki ilerlemeyi kendi kayıtlarıyla birleştirir. Yeni davet oda sahibinin kayıtlarını kullanır. En iyi süre ve derece ayrı ayrı saklanır.
 
+## Mekanik Atölyesi
+
+[Atölyeyi aç](https://atesvesu.ozankaya.net/?atolye) ve bir düzenek seç. Aynı klavyede oyna veya bir arkadaşına davet gönder. Atölyede kapı yok, toplanan taşlar bölüm haritasını etkilemez. Sağ üstten düzeneği sıfırlayabilirsin. Aynı odada başka bir deneme için duraklatıp Bölümler → Atölye yolunu izle.
+
+- **Kaygan Yamaç** üzerinde yönü bırakınca kayarsın. Yukarı çıkarken zıplayabilirsin. Kutuları iki yandan itebilirsin. Düğmenin üstünde kalması için itmeyi bırak.
+- **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir.
+- **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir.
+
 ## Oturum ve veri
 
 Hesap veya sohbet yoktur. Aynı klavyede oynarken oda açılmaz. İki mod aynı tarayıcıdaki ilerlemeyi paylaşır. Site verilerini silmek bu cihazdaki ilerlemeyi siler. Davet kodu bağlantının # bölümünde taşınır. Yeniden bağlanma anahtarı her sekme için ayrıdır. Bağlantı kesilirse çevrimiçi oyun 90 saniye bekler. Sunucunun yeniden başlaması etkin odaları sonlandırır. Tarayıcı kayıtları rekabetçi bir puan tablosu için doğrulanmış veri sayılmaz.
@@ -26,6 +34,7 @@ npm ci
 npm test
 npx playwright install chromium
 npm run smoke
+node test/workshop.js
 npm start
 ```
 

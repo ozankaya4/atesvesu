@@ -152,3 +152,46 @@ test('shared controls can load both baskets and prediction follows the server', 
   close(s.players[1].top, 584)
   close(s.crates[0].top, 584)
 })
+
+test('both icy crests transfer a climbing player to the flat ledge without falling inside it', () => {
+  const level = { ...ice, crates: [] }
+  for (const dir of [1, -1]) {
+    const s = begin(level)
+    const actor = s.players[0]
+    Object.assign(actor, { left: 600 - 245 * dir, top: 515 })
+    step(level, s, 175, dir > 0 ? 1 : 2, 0)
+    assert.ok(actor.grounded && (600 - actor.left) * dir > 370)
+    close(actor.top, 420)
+  }
+})
+
+test('a hard landing transfers an impulse through the pivot and launches the opposite crate', () => {
+  const s = begin(balance),
+    box = s.crates[0],
+    actor = s.players[0]
+  box.left = 760
+  Object.assign(actor, { left: 355, top: 405, grounded: false, velocity: 6 })
+  step(balance, s, 2)
+  assert.ok(s.seesaws[0].velocity < -0.009)
+  for (let i = 0; i < 60 && box.grounded; i++) step(balance, s, 1)
+  const beam = balance.seesaws[0]
+  const surface = beam.top + (box.left - beam.center) * Math.tan(s.seesaws[0].angle)
+  assert.ok(!box.grounded && box.velocity < 0 && box.top < surface)
+  const launch = box.top
+  step(balance, s, 8)
+  assert.ok(box.top < launch - 5)
+})
+
+test('a rising deck beside a ledge cannot carry a crate or player through the wall', () => {
+  for (const box of [true, false]) {
+    const s = begin(chain),
+      drive = s.pulleys[0]
+    drive.travel = 40
+    drive.velocity = -2
+    const rider = box ? s.crates[0] : s.players[0]
+    Object.assign(rider, { left: 255, top: 458, horizontal: -2 })
+    step(chain, s, 12, 1, 0)
+    assert.ok(rider.left >= 254)
+    assert.ok(rider.top < 458)
+  }
+})

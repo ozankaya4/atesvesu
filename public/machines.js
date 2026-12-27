@@ -31,10 +31,11 @@ function loadsOn(state, surface) {
     for (const box of state.crates) if (touching(box, box.top - box.rise)) mass += count(box.left, top - 46)
     return mass
   }
-  for (const actor of state.players) if (resting(actor, actor.top)) loads.push({ x: actor.left, mass: 1 })
+  for (const actor of state.players)
+    if (resting(actor, actor.top)) loads.push({ x: actor.left, mass: 1, impact: actor.impact })
   for (const box of state.crates)
     if (resting(box, box.top - box.rise))
-      loads.push({ x: box.left, mass: count(box.left, box.top - box.rise - 46) })
+      loads.push({ x: box.left, impact: box.impact, mass: count(box.left, box.top - box.rise - 46) })
   return loads
 }
 
@@ -80,13 +81,22 @@ export function moveMachines(level, state, gravity) {
       pivot: true,
     }
     let inertia = arm * arm * 0.38
+    let impulse = 0
     beam.torque = 0
-    for (const { x, mass } of loadsOn(state, plank)) {
+    for (const { x, mass, impact = 0 } of loadsOn(state, plank)) {
+      impulse += (x - center) * impact
       beam.torque += (x - center) * mass
       inertia += (x - center) ** 2 * mass
     }
-    beam.velocity = clamp((beam.velocity + (gravity * beam.torque) / inertia) * 0.987, -0.019, 0.019)
+    beam.velocity = clamp(
+      (beam.velocity + (gravity * beam.torque + impulse) / inertia) * 0.987,
+      -0.019,
+      0.019,
+    )
+    // When the rising end hits its stop, loose cargo keeps its upward momentum.
+    const incoming = beam.velocity
     stopAtEnds(beam, 'angle', limit)
+    plank.release = incoming - beam.velocity
     plank.grade = Math.tan(beam.angle)
     plank.top = top - arm * plank.grade
     tracks.push(plank)

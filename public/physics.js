@@ -277,8 +277,8 @@ function moveCrates(level, state, tracks) {
     let target = clamp(x + box.horizontal, 23, width - 23)
     const block = (left, right, top, bottom, margin = 23) => {
       if (top >= bottom || feet <= top + 0.01 || feet - 46 >= bottom - 0.01) return
-      if (x <= left - margin + 0.01) target = Math.min(target, left - margin)
-      if (x >= right + margin - 0.01) target = Math.max(target, right + margin)
+      if (x <= left) target = Math.min(target, Math.max(x, left - margin))
+      if (x >= right) target = Math.max(target, Math.min(x, right + margin))
     }
     for (const floor of level.floors) {
       if (track?.ice && joins(track, floor.left, floor.left + floor.width, floor.top)) continue
@@ -316,7 +316,9 @@ function moveCrates(level, state, tracks) {
     }
     for (const floor of level.floors) {
       if (target < floor.left || target > floor.left + floor.width) continue
-      land(floor.top)
+      if (box.grounded && track?.ice && joins(track, floor.left, floor.left + floor.width, floor.top))
+        surface = Math.min(surface, floor.top)
+      else land(floor.top)
       const ceiling = floor.top + floor.depth + 46
       if (feet >= ceiling && next < ceiling) {
         next = ceiling
@@ -346,7 +348,16 @@ function moveCrates(level, state, tracks) {
         }
       }
     }
-    const landed = surface !== Infinity
+    let landed = surface !== Infinity
+    box.impact = landed && !box.grounded ? Math.max(0, box.velocity) : 0
+    if (track?.release && box.grounded && landed) {
+      const launch = track.release * (x - track.left - track.width / 2)
+      if (launch < -0.65) {
+        box.velocity = launch
+        next = surface + launch
+        landed = false
+      }
+    }
     const tilt = tracks.find((t) => covers(t, target) && Math.abs(surface - along(t, target)) < 0.01)
     if (landed) {
       const impact = !box.grounded && box.velocity > 2
@@ -415,8 +426,9 @@ function motion(level, state, role, keys, tracks) {
   function wall(left, right, top, bottom) {
     if (riding?.ice && joins(riding, left, right, top)) return
     if (top >= bottom || player.top <= top || player.top - actorHeight >= bottom) return
-    if (start <= left - actorRadius && target > left - actorRadius) target = left - actorRadius
-    else if (start >= right + actorRadius && target < right + actorRadius) target = right + actorRadius
+    // A lift can bring the body alongside a ledge already inside its outer margin.
+    if (start <= left) target = Math.min(target, Math.max(start, left - actorRadius))
+    else if (start >= right) target = Math.max(target, Math.min(start, right + actorRadius))
   }
   for (const floor of level.floors) {
     wall(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth)
@@ -504,7 +516,15 @@ function motion(level, state, role, keys, tracks) {
       )
     )
       continue
-    catchOn(floor.left, floor.width, floor.top)
+    if (
+      player.grounded &&
+      riding?.ice &&
+      covers(floor, target) &&
+      joins(riding, floor.left, floor.left + floor.width, floor.top)
+    ) {
+      landed = true
+      next = floor.top
+    } else catchOn(floor.left, floor.width, floor.top)
   }
   for (const [index, pad] of level.pads.entries()) {
     if (pad.lever) continue
@@ -546,6 +566,7 @@ function motion(level, state, role, keys, tracks) {
     }
     if (player.velocity >= 0) catchOn(lift.left, lift.width, top, previous)
   }
+  player.impact = landed && !player.grounded ? Math.max(0, player.velocity) : 0
   if (landed) {
     if (!player.grounded && player.velocity > 1.6) player.landing = 7
     player.velocity = 0
