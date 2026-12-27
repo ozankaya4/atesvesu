@@ -704,6 +704,14 @@ function motion(level, state, role, keys, tracks) {
     for (const track of tracks)
       if (track.solid && track !== riding)
         wall(track.left, track.left + track.width, track.previous, track.previous + platformDepth)
+    // A slope can lift the head into a platform that has no side to run into.
+    if (!player.grounded || !riding?.fixed) return
+    const head = along(riding, target) - actorHeight
+    for (const track of tracks) {
+      const underside = track.top + platformDepth
+      if (track.solid && covers(track, target, foot) && player.top > track.top)
+        if (player.top - actorHeight >= underside - 0.01 && head < underside - 0.01) target = start
+    }
   }
   walls()
   // Whether the ground under these feet leaves too little room below a sloped ceiling.
@@ -1064,22 +1072,35 @@ function motion(level, state, role, keys, tracks) {
         landed = false
       }
   }
-  // Landing where a sloped ceiling leaves no room to stand stops the jump short of it.
-  if (landed && !player.grounded)
-    for (const ramp of ceilings(level).filter(beneath)) {
+  // Landing where a sloped ceiling or a platform leaves no room to stand stops the jump short of it.
+  if (landed && !player.grounded) {
+    const roofs = [
+      ...ceilings(level)
+        .filter(beneath)
+        .map((ramp) => (position) => rampUnderside(ramp, position, actorRadius)),
+      ...tracks
+        .filter((track) => track.solid && beneath(track))
+        .map((track) => () => track.top + platformDepth),
+    ]
+    const slope = tracks.find(
+      (track) => track.fixed && covers(track, target) && next === along(track, target),
+    )
+    for (const underside of roofs) {
       if (
-        next - actorHeight >= rampUnderside(ramp, target, actorRadius) - 0.01 ||
-        player.top - actorHeight < rampUnderside(ramp, start, actorRadius) - 0.01
+        next - actorHeight >= underside(target) - 0.01 ||
+        player.top - actorHeight < underside(start) - 0.01
       )
         continue
       player.left = target = start
       player.horizontal = 0
+      if (slope && covers(slope, start)) next = along(slope, start)
       const fall = player.top + Math.max(0, player.velocity)
       if (fall < next) {
         next = fall
         landed = false
       }
     }
+  }
   const swing =
     landed &&
     !ground &&
