@@ -1,5 +1,17 @@
 import { dragon } from './dragon.js'
-import { liftTop, gateLength, leverStrike, leverDuration, actorHeight } from './physics.js'
+import {
+  liftTop,
+  gateLength,
+  leverStrike,
+  leverDuration,
+  actorHeight,
+  plateEdge,
+  plateFace,
+  plateHeight,
+  plateRise,
+  plateDwell,
+  plateTravel,
+} from './physics.js'
 
 const image = (path) => {
   const sprite = new Image()
@@ -141,6 +153,20 @@ function base(level) {
       box(position, lift.top - 151, 5, 170, '#a37d38', 2, '#172222')
       for (let step = 0; step < 14; step++) box(position - 1, lift.top - step * 11, 7, 4, '#4f482c')
     }
+  }
+  for (const pad of level.pads) {
+    if (!pad.lever) continue
+    brush.save()
+    brush.translate(pad.left, pad.top - 7)
+    brush.beginPath()
+    brush.arc(0, 0, 32, -Math.PI / 2 - 0.89, -Math.PI / 2 + 0.89)
+    brush.lineWidth = 3
+    brush.strokeStyle = '#081a19bc'
+    brush.stroke()
+    for (const side of [-1, 1]) {
+      box(side * 24 - 5, -24, 10, 10, '#43311e', 5, '#ba9761')
+    }
+    brush.restore()
   }
   for (const gate of level.gates) {
     box(gate.left - 23, gate.top - 151, 46, 16, '#665f3b', 4, '#221e19')
@@ -369,14 +395,6 @@ function lever({ left, top, channel }, angle, ticks, active) {
   const color = metal[channel]
   brush.save()
   brush.translate(left, top - 7)
-  brush.beginPath()
-  brush.arc(0, 0, 32, -Math.PI / 2 - 0.89, -Math.PI / 2 + 0.89)
-  brush.lineWidth = 3
-  brush.strokeStyle = '#081a19bc'
-  brush.stroke()
-  for (const side of [-1, 1]) {
-    box(side * 24 - 5, -24, 10, 10, '#43311e', 5, '#ba9761')
-  }
   brush.save()
   brush.rotate(angle * 0.85)
   box(-4, -32, 8, 34, '#a58758', 3, '#101714', 3)
@@ -399,6 +417,104 @@ function lever({ left, top, channel }, angle, ticks, active) {
   box(-8, -10, 16, 16, active ? color : '#675c4b', 8, '#201b14')
   box(-3, -5, 6, 6, active ? '#fff' : '#271d11', 3)
   brush.restore()
+}
+function buttonPad({ left, top, channel }, stroke, load) {
+  const color = metal[channel]
+  const height = plateRise(0, stroke)
+  const y = top - height
+  brush.save()
+  brush.translate(left, 0)
+  box(-plateEdge, top - 3, plateEdge * 2, 6, '#775a2e', 2, '#121b15')
+  for (const sign of [-1, 1]) {
+    box(sign * 12 - 3, y, 6, height, '#a8894d', 2, '#231e16')
+    box(sign * 31 - 2, top - 2, 4, 3, '#fce493', 1)
+  }
+  const face = plateFace
+  const rim = plateEdge
+  poly(
+    [
+      [-rim, top],
+      [-face, y],
+      [face, y],
+      [rim, top],
+    ],
+    fade(y, height, '#b5a877', '#493720', '#271d14'),
+    '#101d18',
+    2,
+  )
+  poly(
+    [
+      [-rim, top],
+      [-face, y],
+      [face, y],
+      [rim, top],
+      [rim - 8, top],
+      [face - 1, Math.min(top, y + 5)],
+      [1 - face, Math.min(top, y + 5)],
+      [8 - rim, top],
+    ],
+    color,
+  )
+  box(-face, y - 1, 2 * face, 3, '#fff5c9', 1)
+  if (height > 7) {
+    box(-12, y + 6, 24, height - 6, '#1b201b', 2)
+    box(-10, y + 7, 20, Math.min(height - 7, 2 + load * 5), color, 1)
+  }
+  brush.restore()
+}
+
+function exertion(actor, time, grip) {
+  const force = actor.strain
+  if (force < 0.12 || !actor.grounded) return
+  brush.save()
+  brush.translate(actor.left, actor.top)
+  brush.scale(actor.face, 1)
+  // Puffs kick back from the planted hind foot and fade as the latch gives.
+  for (let i = 0; i < 5; i++) {
+    const t = (time * 3.25 + i * 0.2) % 1
+    const x = -17 - t * (15 + i * 3)
+    const y = -2 - t * t * (4 + i * 2)
+    const r = 1.6 + 3 * t
+    brush.globalAlpha = force * (1 - t) * 0.92
+    box(x - r, y - r, 2 * r, r * 1.7, '#e6cc8c', r)
+  }
+  if (grip) {
+    brush.globalAlpha = force
+    for (let i = 0; i < 2; i++) {
+      const t = (time * 2.6 + i * 0.5) % 1
+      const x = -7 - t * (i ? 16 : 11)
+      const y = -38 - t * (i ? 8 : 19)
+      brush.globalAlpha = force * (1 - t)
+      poly(
+        [
+          [x - 2, y - 3],
+          [x + 2, y],
+          [x + 3, y + 5],
+          [x - 2, y + 2],
+        ],
+        '#baf9ff',
+        '#234652',
+        1,
+      )
+    }
+  }
+  brush.restore()
+}
+function contactPose(level, state, actor, role) {
+  if (!actor.grounded) return null
+  for (const [index, pad] of level.pads.entries()) {
+    if (
+      !pad.lever &&
+      Math.abs(actor.left - pad.left) < plateEdge + 20 &&
+      Math.abs(actor.top - pad.top) <= plateHeight + 0.01
+    )
+      return { plate: pad, depression: state.switches[index] }
+    if (!pad.lever || state.drivers[index] !== role || !actor.shove) continue
+    const angle = state.switches[index] * 0.85
+    const x = (pad.left - actor.left + 32 * Math.sin(angle)) * actor.face
+    if (x >= 9 && x <= 38) return { grip: { x, y: -7 - 32 * Math.cos(angle) } }
+  }
+  return null
 }
 function mechanisms(level, state) {
   for (const [index, gate] of level.gates.entries()) {
@@ -429,11 +545,10 @@ function mechanisms(level, state) {
     const color = metal[channel]
     if (state.active & (1 << channel)) light(left, top - 10, 45, color + '70')
     if (pad.lever) continue
-    const offset = 13 - 9 * state.switches[index]
-    box(left - 23, top - offset, 46, offset, color, [6, 6, 1, 1], '#241f13', 3)
-    box(left - 21, top - offset, 42, 3, '#fff9', 2)
+    buttonPad(pad, state.switches[index], state.loads[index] / (plateDwell + plateTravel))
   }
-  for (const { left, top } of state.crates) {
+  for (const { left, top: base, rise } of state.crates) {
+    const top = base - rise
     box(left - 23, top - 46, 46, 46, '#965628', 4, '#291d15', 3)
     box(left - 18, top - 41, 36, 36, '#563620', 2, '#e6ab5e')
     for (const dir of [-1, 1])
@@ -550,6 +665,8 @@ export function render(level, state, me, time, effects) {
       ? ease(Math.min(1, Math.max(0, (state.ticks - state.finishedAt - 10) / 26)))
       : 0
     const bump = actor.bump / 11
+    const contact = contactPose(level, state, actor, role)
+    exertion(actor, time, contact?.grip)
     brush.save()
     brush.translate(
       actor.left + (level.exits[role].left - actor.left) * entering,
@@ -586,7 +703,7 @@ export function render(level, state, me, time, effects) {
         )
       }
     }
-    dragon(brush, actor, role, time)
+    dragon(brush, actor, role, time, false, contact)
     brush.restore()
   }
   if (state.dead >= 0) defeat(state.players[state.dead], state.dead, time - effects.deathAt, time)

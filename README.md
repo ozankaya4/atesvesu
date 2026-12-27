@@ -9,7 +9,7 @@
 - **Rastgele Eşleş** yalnızca sırada bekleyen diğer oyuncularla eşleştirir. İki oyuncunun da erişebildiği ilk bitmemiş bölümden başlanır.
 - **Ayarlar → Çevrimiçi** bölümünde WASD veya yön tuşlarını seç. Çevrimiçi oynarken boşluk tuşuyla da zıplayabilirsin. Sarı ok seni gösterir. Telefonda ekrandaki tuşları kullan. Esc her iki modda da oyunu duraklatır.
 - Ateş lavda, Su suda yürür. Yeşil zehir iki karakteri de düşürür. Koşarken hız kazanırsın. Alçak bir tavana çarparsan zıplaman yarıda kalır.
-- Kolu itmek için yanından geç, geri almak için ters taraftan it. İkinci oyuncu aynı yönden geçerse kol yerinde kalır. Basınç düğmelerinde birinizin veya bir sandığın ağırlığı gerekir.
+- Kolu ortayı geçene kadar yön tuşuyla it. Erken bırakırsan geri döner. Kapatmak için ters taraftan it. İkinci oyuncu aynı yönden geçerse kol yerinde kalır. Basınç düğmesinin eğimli kenarından çıkıp ortasında bir an dur veya üzerine sandık it. Düğme aşağı indiğinde geçit açılır.
 - Kendi kapına vardığında kanatlar açılır. Elmas biçimli bölümlerde bütün beyaz elmasları toplayın. İkiniz de kendi kapınıza vardığınız anda süre durur ve kapılar arkanızdan kapanır. En iyi derece için taşların tamamını hedef süre içinde toplayın.
 - Dördüncü taşı geçince beş yol açılır. Bölüm bitince iki tarayıcı da oda haritasındaki ilerlemeyi kendi kayıtlarıyla birleştirir. Yeni davet oda sahibinin kayıtlarını kullanır. En iyi süre ve derece ayrı ayrı saklanır.
 

@@ -1,7 +1,16 @@
 import * as view from './views.js'
 import { levels } from './levels.js'
 import { cleanScores, combine, unlocked } from './tree.js'
-import { formatTime, elapsed, predict, stepMs, closeAfter, leverStrike } from './physics.js'
+import {
+  formatTime,
+  elapsed,
+  predict,
+  stepMs,
+  closeAfter,
+  leverStrike,
+  plateDwell,
+  plateTravel,
+} from './physics.js'
 import { render, dust } from './render.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
@@ -95,6 +104,7 @@ function motionCues(game, level, time) {
     if (!out && game.dead < 0) tone(role ? [527, 830, 610] : [185, 236], 0.045)
   }
   const strokes = game.leverTicks.slice()
+  const loads = game.loads.slice()
   const [fire, water] = game.players
   const bump = Math.max(fire.bump, water.bump)
   const shove = Math.max(fire.shove, water.shove)
@@ -102,14 +112,17 @@ function motionCues(game, level, time) {
   const closing = game.finishedAt && game.ticks - game.finishedAt >= closeAfter
   if (effects) {
     if (bump > effects.bump) tone([153, 92], 0.047)
-    if (shove > effects.shove) tone([165, 120], 0.067)
+    if (shove > effects.shove) tone([158, 124, 98], 0.087)
+    if (loads.some((t, i) => t > plateDwell && effects.loads[i] <= plateDwell)) tone([118, 99], 0.075)
+    const clicked = plateDwell + plateTravel - 1
+    if (loads.some((t, i) => t >= clicked && effects.loads[i] < clicked)) tone([142, 72], 0.081)
     if (strokes.some((tick, i) => tick >= leverStrike && effects.strokes[i] < leverStrike))
       tone([145, 79, 56], 0.058)
     else if (game.active !== effects.active) tone([290, 410])
     if (doors > effects.doors) tone([440, 659, 880], 0.085)
     if (doors < effects.doors || (closing && !effects.closing)) tone([330, 196], 0.07)
   }
-  effects = { bump, shove, doors, closing, active: game.active, deathAt, pools, splashes, strokes }
+  effects = { bump, shove, doors, closing, active: game.active, deathAt, pools, splashes, strokes, loads }
 }
 document.addEventListener('pointerdown', enableAudio)
 function modalView(type, content) {
@@ -303,7 +316,7 @@ function pauseMenu() {
 let transit = 0
 function updateFrame(game, ack) {
   if (frame && game.found !== frame.found) tone([880, 1320], 0.085)
-  previous = frame
+  previous = frame ? room.game : null
   room.game = game
   frame = structuredClone(game)
   frameAt = localAt = performance.now()
@@ -348,27 +361,33 @@ function loop(stamp) {
     if (game.dead !== dead) tone([220, 147, 98], 0.15)
     updateHud(game)
   } else if (game.dead < 0 && !room.paused && stamp >= readyAt) {
-    // Keep visual tweening out of the next collision test.
-    for (let i = 0; i < frame.gates.length; i++) frame.gates[i] = game.gates[i]
     while (localAt + stepMs <= Math.min(stamp, frameAt + 100)) {
       predict(level, frame, role, localKeys)
       localAt += stepMs
     }
   }
-  const other = 1 - role,
-    remote = frame.players[other]
+  // Keep interpolated positions separate from the next physics prediction.
+  let pose = frame
   if (previous) {
     const portion = Math.min(1, Math.max(0, (stamp - frameAt) / 50))
     const smooth = (before, now) => before + (now - before) * portion
-    for (const key of ['top', 'left', 'distance', 'depth', 'horizontal'])
-      remote[key] = smooth(previous.players[other][key], game.players[other][key])
-    for (const key of ['switches', 'gates']) {
-      for (let i = 0; i < frame[key].length; i++) frame[key][i] = smooth(previous[key][i], game[key][i])
-    }
-    for (const i of [0, 1]) frame.players[i].door = smooth(previous.players[i].door, game.players[i].door)
+    const other = 1 - role
+    const players = frame.players.map((actor) => ({ ...actor }))
+    for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load'])
+      players[other][key] = smooth(previous.players[other][key], game.players[other][key])
+    for (const i of [0, 1]) players[i].door = smooth(previous.players[i].door, game.players[i].door)
+    const switches = game.switches.map((amount, i) => {
+      const pad = level.pads[i]
+      const local = pad.lever
+        ? frame.drivers[i] === role
+        : Math.abs(players[role].left - pad.left) < 54 && Math.abs(players[role].top - pad.top) < 22
+      return local ? frame.switches[i] : smooth(previous.switches[i], amount)
+    })
+    const gates = game.gates.map((amount, i) => smooth(previous.gates[i], amount))
+    pose = { ...frame, players, switches, gates }
   }
   motionCues(game, level, stamp / 1000)
-  render(level, frame, room.local ? null : role, stamp / 1000, effects)
+  render(level, pose, room.local ? null : role, stamp / 1000, effects)
   const cue =
     game.dead >= 0
       ? 'lost'

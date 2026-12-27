@@ -57,7 +57,7 @@ export function options(wasd, sound, fireWasd, mode) {
 export function help() {
   return `<h2>Nasıl oynanır?</h2>
   <p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>
-  <p>Kendi rengindeki taşları topla. Kolu itmek için yanından geç. Geri kapatmak için ters yönden it. Bir düğmeyi basılı tutmak için üstünde dur veya üzerine sandık it.</p>
+  <p>Kendi rengindeki taşları topla. Kolu sonuna kadar itmek için yön tuşunu basılı tut. Ters yönden iterek geri çevir. Düğmenin ortasında ağırlığını ver veya üzerine sandık it.</p>
   <p>İkiniz kendi kapınızda buluşunca bölüm biter ve bağlı yollar açılır. Elmas biçimli bölümlerde beyaz elmasları da almalısınız.</p>
   <p class="small">Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. Çevrimiçi oyunda sarı ok seni gösterir. İlerleme bu tarayıcıda saklanır.</p>
   ${button('close', 'Anladım', 'check')}`

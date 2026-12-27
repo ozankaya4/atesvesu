@@ -1,4 +1,4 @@
-import { speed } from './physics.js'
+import { speed, plateRise } from './physics.js'
 
 // Our menu dragons use a 102 × 88 drawing grid. The ankles and spine are
 // posed here independently, with the origin directly below the hips.
@@ -84,16 +84,30 @@ function oval(ctx, x, y, w, h, fill, edge) {
   }
 }
 
-function leg(ctx, c, actor, front, near, bob) {
+function leg(ctx, c, actor, front, near, bob, contact) {
   const pose = footPose(actor, front, near)
   const hip = (front ? 65 : 39) + (near ? -2 : 4)
   const shoulder = 58 + bob
-  const foot = hip + pose.x / scale + (front ? 1 : -2)
-  const ankle = 78 - pose.lift / scale
+  const brace = actor.grounded ? actor.strain : 0
+  const spread = brace * (front ? 5 : -14)
+  let foot = hip + (pose.x * (1 - brace * 0.7)) / scale + (front ? 1 : -2) + spread
+  let ankle = 78 - (pose.lift * (1 - brace * 0.88)) / scale
+  if (contact?.plate) {
+    // Rest each paw on the bevel, even when the two feet straddle its crest.
+    const dx = actor.left - contact.plate.left + actor.face * (foot - 54) * scale
+    const support = plateRise(dx, contact.depression)
+    ankle -= (support - (contact.plate.top - actor.top)) / scale
+  }
+  if (front && near && contact?.grip) {
+    const reach = Math.min(1, brace * 1.8)
+    foot += (54 + (contact.grip.x - 5) / scale - foot) * reach
+    ankle += (84 + (contact.grip.y + 9) / scale - ankle) * reach
+    pose.tilt = -0.62 * reach
+  }
   // Opposing elbow and knee bends keep the leg connected while the paw swings.
   const bend = Math.sqrt(Math.max(0, 26 ** 2 - (ankle - shoulder) ** 2 - (foot - hip) ** 2)) * 0.4
   const knee = (hip + foot) * 0.5 + (front ? -1 : 1) * bend
-  const mid = (shoulder + ankle) * 0.5 - 1
+  const mid = (shoulder + ankle) * 0.5 + (near && front && contact?.grip ? 13 : -1)
   const color = near ? shade(ctx, shoulder - 3, ankle + 5, c.light, c.base, c.dark) : c.shadow
   for (const [line, width] of [
     [c.ink, 16],
@@ -117,7 +131,7 @@ function leg(ctx, c, actor, front, near, bob) {
   ctx.restore()
 }
 
-function head(ctx, c, role, blink, ouch) {
+function head(ctx, c, role, blink, ouch, effort) {
   const draw = (shape, color, edge = c.ink, width) => paint(ctx, shape, color, edge, width)
   draw(
     'M49 32 Q41 21 29 23 Q25 28 21 31 Q20 18 34 17 C50 17 57 16 45 2 Q67 6 70 19 Q76 9 74 7 Q86 14 83 32Z',
@@ -133,7 +147,12 @@ function head(ctx, c, role, blink, ouch) {
   draw('M58 54 Q62 49 79 49 Q88 46 96 46 Q103 54 89 59 Q70 67 56 56Z', c.belly, null)
   draw('M44 44 34 41 Q33 52 51 54', c.light)
   draw('M49 51l5 -1', null, c.rim, 3)
-  if (ouch) {
+  if (effort > 0.52 && !ouch) {
+    // Narrow the eyes, lower the brow and clench the jaw under load.
+    draw('M59 37 Q66 39 74 43 L62 45 M85 37 L90 41', null, c.ink, 3.8)
+    draw('M78 54 Q85 50 92 53 L91 57 Q85 56 79 58Z', '#fffdf2', c.ink, 1.8)
+    draw('M85 53 L85 56', null, c.ink, 1.2)
+  } else if (ouch) {
     draw('M60 35 L73 42 61 46 M86 36 L91 41 86 43', null, c.ink, 3.6)
     oval(ctx, 85, 55, 3.6, 4, c.ink)
   } else {
@@ -149,32 +168,39 @@ function head(ctx, c, role, blink, ouch) {
   }
 }
 
-export function dragon(ctx, actor, role, time, dying = false) {
+export function dragon(ctx, actor, role, time, dying = false, contact = null) {
   const c = palettes[role]
   const run = Math.abs(actor.horizontal) / speed
   const phase = (actor.distance / stride) * 2 * Math.PI
   const breath = Math.sin(time * 4 + role * 2)
   const landing = actor.landing / 7
   const bump = actor.bump / 11
-  const push = actor.shove / 16
-  const compress = Math.max(landing * 0.16, bump * 0.22, push * 0.06)
-  const bob = actor.grounded ? Math.sin(phase * 2) * run * 3.5 + breath * (1 - run) * 1.3 : 0
-  const pitch = actor.grounded ? run * 0.08 + push * 0.17 : actor.velocity * 0.024
+  const push = actor.grounded && !dying ? actor.strain : 0
+  const shake = push * Math.sin(time * 64)
+  const load = actor.load
+  const slope = actor.slope
+  const compress = Math.max(landing * 0.16, bump * 0.22, push * 0.21, load * 0.18)
+  const bob = actor.grounded ? Math.sin(phase * 2) * run * 3.5 + breath * (1 - run) * 1.3 + shake * 1.45 : 0
+  const pitch = actor.grounded ? run * 0.08 + push * 0.23 - slope * 0.38 + load * 0.1 : actor.velocity * 0.024
   ctx.save()
   ctx.scale(actor.face * scale, scale)
   ctx.translate(-54, -84)
   ctx.lineJoin = ctx.lineCap = 'round'
   // Far legs, tail, trunk, near legs and head overlap in that order.
-  for (const front of [true, false]) leg(ctx, c, actor, front, false, bob + compress * 34)
+  for (const front of [true, false]) leg(ctx, c, actor, front, false, bob + compress * 34, contact)
   ctx.save()
-  ctx.translate(53, 59 + bob + compress * 34)
+  ctx.translate(53 + push * 4, 59 + bob + compress * 34)
   ctx.scale(1 + compress * 0.32, 1 - compress)
   ctx.rotate(pitch * 0.48)
   ctx.translate(-53, -59)
   ctx.save()
   ctx.translate(43, 61)
   ctx.rotate(
-    0.15 * breath + run * (0.34 + 0.14 * Math.sin(phase)) + (actor.grounded ? 0 : -actor.velocity * 0.048),
+    0.15 * breath +
+      push * 0.46 +
+      shake * 0.06 +
+      run * (0.34 + 0.14 * Math.sin(phase)) +
+      (actor.grounded ? 0 : -actor.velocity * 0.048),
   )
   ctx.translate(-43, -61)
   paint(ctx, 'M47 56 Q17 75 12 44 C0 63 19 81 50 70', shade(ctx, 44, 74, c.light, c.base, c.dark), c.ink)
@@ -197,11 +223,15 @@ export function dragon(ctx, actor, role, time, dying = false) {
   paint(ctx, 'M48 64 Q61 62 74 54 Q78 68 56 69Z', c.belly, null)
   paint(ctx, 'M24 56 Q38 58 44 45 Q43 62 24 56Z', c.light, c.ink)
   ctx.restore()
-  for (const front of [false, true]) leg(ctx, c, actor, front, true, bob + compress * 34)
-  ctx.translate(62 + run * 2, 51 + bob * 0.68 + compress * 45)
+  leg(ctx, c, actor, false, true, bob + compress * 34, contact)
+  if (!contact?.grip) leg(ctx, c, actor, true, true, bob + compress * 34, contact)
+  ctx.save()
+  ctx.translate(62 + run * 2 + push * 3 + shake * 1.3, 51 + bob * 0.68 + compress * 45 - slope * 3)
   ctx.rotate(pitch)
   ctx.scale(1 + compress * 0.23, 1 - compress * 0.38)
   ctx.translate(-62, -53)
-  head(ctx, c, role, (time + 0.61 * role) % 3.75 < 0.1, dying || bump > 0.36)
+  head(ctx, c, role, (time + 0.61 * role) % 3.75 < 0.1, dying || bump > 0.36, Math.max(push, load * 0.6))
+  ctx.restore()
+  if (contact?.grip) leg(ctx, c, actor, true, true, bob + compress * 34, contact)
   ctx.restore()
 }
