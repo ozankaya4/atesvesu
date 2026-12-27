@@ -18,6 +18,8 @@
 [Atölyeyi aç](https://atesvesu.ozankaya.net/?atolye) ve bir düzenek seç. Aynı klavyede oyna veya bir arkadaşına davet gönder. Atölyede kapı yok, toplanan taşlar bölüm haritasını etkilemez. Sağ üstten düzeneği sıfırlayabilirsin. Aynı odada başka bir deneme için duraklatıp Bölümler → Atölye yolunu izle.
 
 - **Kaygan Yamaç** üzerinde yönü bırakınca kayarsın. Yukarı çıkarken zıplayabilirsin. Kutuları iki yandan itebilirsin. Düğmenin üstünde kalması için itmeyi bırak.
+- **Rampa** kaymadan yürünen eğimli taştır. Kutular üzerinde durur ve iki yöne itilebilir. **Tavan rampası** bir zeminin altını eğimle doldurur.
+- **Platform** aynı renkteki kol veya düğme çalışınca hareket değeri kadar gider, bırakılınca döner. Altındaki veya tavana sıkışacak biri varsa bekler.
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir.
 - **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir.
 
@@ -27,7 +29,7 @@ Ana menüde sol üstteki **Bölüm Editörü** düğmesiyle giriş yapabilirsin.
 
 1. Sol üstten bir bölüm seç. **Dosya** menüsünden yeni sahne oluşturabilir, başka bir bölümün taslağını kopyalayabilir veya JSON dosyası yükleyebilirsin.
 2. Nesneyi soldan sahneye sürükle. Sağ panelden konumunu ve ölçülerini düzenle. Oklar 1 piksel, Shift ile oklar 10 piksel taşır. Alt tuşu hizalamayı geçici olarak kapatır. Shift ile birden fazla nesneyi seçebilirsin.
-3. Düğme veya kolla açacağı geçide aynı bağlantı rengini ver. Bağlantı simgesi eşleşmeleri gösterir. Yamaç uçlarını, zemin kenarlarını ve terazinin kefelerini tutup taşıyabilirsin.
+3. Düğme veya kolla açacağı geçide aynı bağlantı rengini ver. Bağlantı simgesi eşleşmeleri gösterir. Platformu da aynı renkle bağla, gideceği yeri kesik çizgili gölgesinden sürükle. Yamaç ve rampa uçlarını, zemin kenarlarını ve terazinin kefelerini tutup taşıyabilirsin.
 4. **Dene** veya P ile iki karakteri aynı klavyede kontrol et. Sağ tıkla veya Mac’te Ctrl+tıkla istediğin noktadan başlat. Eksi ve artı tuşlarıyla uzaklaş ve yakınlaş. R yeniden başlatır. Esc ile taslağa dön. Yerleşim kontrolü bölümün bitirilebildiğini garanti etmez.
 5. Taslak otomatik kaydedilir. Geçmişten kayıt noktası ekleyebilir veya önceki sürümleri taslağa alabilirsin. **Yayımla** onayı yeni oyunlara uygulanır. Eski sekmelerde güncellemeyi görmek için sayfayı yenile. **Dosya → Yayını geri al** ilk tasarımı geri yükler.
 
