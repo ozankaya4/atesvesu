@@ -184,6 +184,8 @@ const scenarios = {
   },
   'a second visit downloads almost nothing': async () => {
     const page = await open()
+    // The first visit has to be over, fonts included, before anything can come from the cache.
+    await page.waitForFunction(() => document.readyState === 'complete' && document.fonts.status === 'loaded')
     const session = await page.context().newCDPSession(page)
     await session.send('Network.enable')
     let bytes = 0
