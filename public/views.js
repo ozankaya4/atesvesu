@@ -57,6 +57,13 @@ export function options(wasd, sound, fireWasd, mode) {
     ${button('sound', 'Ses efektleri <b>' + (sound ? 'Açık' : 'Kapalı') + '</b>', sound ? 'volume-2' : 'volume-x', 'tool wide')}
     ${button('close', 'Tamam', 'check')}`
 }
+export function keyboardNeeded(id) {
+  return `<h2>Bu mod için klavye gerekiyor</h2>
+    <p>İki oyuncu aynı klavyeyi paylaşır. Telefondan oynamak için arkadaşını davet et, ikinizde de ekran tuşları çıkar.</p>
+    ${button('invite', 'Arkadaşını Davet Et', 'users-round')}
+    ${button('keyboard' + id, 'Klavyem Var, Başla', 'keyboard', 'big alt')}
+    ${button('close', 'Geri', 'arrow-left', 'minor')}`
+}
 export function help() {
   return `<h2>Nasıl oynanır?</h2>
   <p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>

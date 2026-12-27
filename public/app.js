@@ -78,6 +78,8 @@ let frame,
   modal = '',
   mapSource = 'menu',
   invited = ''
+const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
+let keyboardSeen = false
 const held = new Set(),
   pointers = new Map()
 function toast(message) {
@@ -182,6 +184,12 @@ function send(data) {
 function playLocal(id) {
   const next = startLocal(id, scores, performance.now())
   if (next) showRoom(next)
+}
+// The shared mode has no touch controls. Tablets may still have a keyboard attached.
+function offerLocal(id) {
+  if (!touchOnly || keyboardSeen) return playLocal(id)
+  selected = id
+  modalView('keyboard', view.keyboardNeeded(id))
 }
 function command(data) {
   if (room?.mode === 'game' && room.game.finishedAt) return
@@ -463,7 +471,7 @@ const actions = {
   workshop: () => modalView('workshop', view.workshop()),
   back: () => (mapSource === 'menu' ? home() : invitation()),
   invite: invitation,
-  local: () => playLocal(levels.find((level) => unlocked(level.id, scores) && !scores[level.id])?.id || 1),
+  local: () => offerLocal(levels.find((level) => unlocked(level.id, scores) && !scores[level.id])?.id || 1),
   swap: () => {
     fireWasd = !fireWasd
     save('fire-wasd', fireWasd)
@@ -565,7 +573,7 @@ document.addEventListener('click', (event) => {
     actions[action]()
     return
   }
-  const found = action.match(/^(stone|select|local)(\d+)$/)
+  const found = action.match(/^(stone|select|local|keyboard)(\d+)$/)
   if (!found) return
   const id = Number(found[2])
   if (found[1] === 'stone')
@@ -578,7 +586,8 @@ document.addEventListener('click', (event) => {
         !room && (screen === 'menu' || mapSource === 'menu'),
       ),
     )
-  else if (found[1] === 'local') playLocal(id)
+  else if (found[1] === 'local') offerLocal(id)
+  else if (found[1] === 'keyboard') playLocal(id)
   else if (room) command({ type: 'level', id })
   else {
     selected = id
@@ -617,6 +626,7 @@ function binding(code) {
   return code === 'Space' ? 4 : direction(code, wasd)
 }
 window.addEventListener('keydown', (event) => {
+  keyboardSeen = true
   if (screen !== 'play' || dialog.open || event.metaKey || event.ctrlKey || event.altKey) return
   if (event.code === 'Escape' && !event.repeat) {
     event.preventDefault()
