@@ -26,7 +26,7 @@ function countTones() {
     return wave
   }
 }
-async function open({ delay = 0, script, faults = [], ...options } = {}) {
+async function open({ delay = 0, script, watch, faults = [], ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 760 }, ...options })
   if (script) await context.addInitScript(script)
   const page = await context.newPage()
@@ -37,6 +37,16 @@ async function open({ delay = 0, script, faults = [], ...options } = {}) {
       const server = client.connectToServer()
       client.onMessage((message) => setTimeout(() => server.send(message), delay))
       server.onMessage((message) => setTimeout(() => client.send(message), delay))
+    })
+  // Note where every character is drawn in each frame.
+  if (watch)
+    await page.route('**/render.js', async (route) => {
+      const response = await route.fetch()
+      const body = (await response.text()).replace(
+        /export function render\(level, state, .*\{/,
+        '$&;(window.drawn ||= []).push([performance.now(), ...state.players.map(({ left, top }) => ({ left, top }))])',
+      )
+      await route.fulfill({ response, body })
     })
   await page.goto(origin)
   return page
@@ -130,6 +140,27 @@ const scenarios = {
       await visible(host, '.banner.defeat')
       await host.locator('.banner.defeat').waitFor({ state: 'hidden' })
     }
+  },
+  'a jump over a slow line neither leaps ahead nor falls back': async () => {
+    const [host] = await pair({ delay: 60, watch: true })
+    await wait(2200)
+    // The first key starts the clock of the connection.
+    await host.keyboard.press('KeyD', { delay: 60 })
+    await wait(900)
+    await host.evaluate(() => (window.drawn = []))
+    for (let hop = 0; hop < 5; hop++) {
+      await host.keyboard.press('KeyW', { delay: 120 })
+      await wait(1500)
+    }
+    const drawn = await host.evaluate(() => window.drawn)
+    const top = (frame) => frame[1 + Number(drawn[0][1].left === drawn.at(-1)[1].left)].top
+    const leaps = drawn.slice(1).flatMap((frame, index) => {
+      const ticks = ((frame[0] - drawn[index][0]) * 60) / 1000
+      const step = Math.abs(top(frame) - top(drawn[index]))
+      return step > 6 * (ticks + 0.5) + 6 ? [step] : []
+    })
+    assert.ok(Math.max(...drawn.map(top)) - Math.min(...drawn.map(top)) > 60)
+    assert.deepEqual(leaps, [])
   },
   'a touch screen explains the shared keyboard and still lets one in': async () => {
     const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })

@@ -364,6 +364,7 @@ function showRoom(message) {
   <div class="corner">${round('restart', 'Tekrar başlat', 'rotate-ccw')}${round('pause', 'Duraklat', 'pause')}</div>`
   lastHud = ''
   sent = []
+  settled = 0
   effects = frame = previous = null
   drift = { left: 0, top: 0 }
   readyAt = performance.now() + (room.game.ticks === 0 ? 1550 : wasPlaying ? 720 : 1000)
@@ -387,6 +388,8 @@ function pauseMenu() {
   )
 }
 let transit = 0
+// The last keys the server confirmed. They hold until the first change still in flight.
+let settled = 0
 // How closely the partner is tied to a moving machine or a ball, from 0 to 1.
 let coupled = 0
 // What the last snapshots corrected in the partner's predicted position, fading out.
@@ -410,7 +413,9 @@ function nearMachine(level, state, actor) {
     ) ||
     (level.seesaws || []).some(({ center, width, top }) => close(center, width, top)) ||
     state.crates.some((crate) => close(crate.left, 60, crate.top)) ||
-    (state.balls || []).some((ball) => close(ball.left, 2 * ballRadius, ball.top))
+    (state.balls || []).some(
+      (ball) => Math.abs(actor.top - ball.top) < 60 && close(ball.left, 2 * ballRadius, ball.top),
+    )
   )
 }
 function updateFrame(game, ack) {
@@ -429,13 +434,14 @@ function updateFrame(game, ack) {
       transit = transit ? transit * 0.7 + estimate * 0.3 : estimate
     }
   }
+  if (confirmed) settled = confirmed.keys
   sent = sent.filter((item) => item.number > ack)
   // Replay changes still in flight, but never let speculative movement decide a result.
   if (game.ticks > 0 && game.dead < 0 && !room.paused) {
     const start = Math.max(frameAt - 160, Math.min(frameAt - transit, sent[0]?.stamp ?? frameAt))
     for (let stamp = start; stamp < frameAt; stamp += stepMs) {
       const item = sent.findLast((input) => input.stamp <= stamp)
-      predict(course(room.level), frame, role, item?.keys ?? confirmed?.keys ?? localKeys)
+      predict(course(room.level), frame, role, item?.keys ?? settled)
     }
   }
   if (before) {
