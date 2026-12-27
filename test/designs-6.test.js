@@ -62,3 +62,46 @@ test('both run design 6 at the same time and reach the doors within the target t
   assert.ok(state.finishedAt < level.par * 60 * 0.8, 'finished after ' + state.finishedAt / 60)
   assert.ok(state.finishedAt > level.par * 60 * 0.65, 'finished after ' + state.finishedAt / 60)
 })
+
+// The ticks at which someone who simply keeps running can press jump and land beyond the pool.
+function takeOffs(level, role, direction, start, pool) {
+  const steer = direction > 0 ? 2 : 1
+  const far = direction > 0 ? pool.left + pool.width : pool.left
+  const send = (state, keys) => advance(level, state, role ? [0, keys] : [keys, 0])
+  const running = begin(level)
+  Object.assign(running.players[role], start)
+  for (let time = 0; time < 20; time++) send(running, 0)
+  let ticks = 0
+  for (let time = 0; time < 300 && running.dead < 0; time++) {
+    const jumping = structuredClone(running)
+    const actor = jumping.players[role]
+    for (let air = 0; air < 200 && jumping.dead < 0; air++) {
+      send(jumping, steer | (air < 8 ? 4 : 0))
+      if (air > 14 && actor.grounded) break
+    }
+    if (jumping.dead < 0 && actor.grounded && (actor.left - far) * direction > -4) ticks++
+    send(running, steer)
+  }
+  assert.equal(running.dead, role, 'the pool does not stop a runner')
+  return ticks
+}
+
+test('a running player has time to jump the pools of design 6, and both have about as much', () => {
+  const level = design(6)
+  const poolAt = (role, top, order) =>
+    level.pools.filter((pool) => pool.role !== role && pool.top === top).sort(order)[0]
+  const fromLeft = (first, second) => first.left - second.left
+  const fromRight = (first, second) => second.left - first.left
+  const upper = [
+    takeOffs(level, 0, -1, level.spawns[0], poolAt(0, 150, fromRight)),
+    takeOffs(level, 1, 1, level.spawns[1], poolAt(1, 444, fromLeft)),
+  ]
+  const lower = [
+    takeOffs(level, 0, 1, { left: 300, top: 220 }, poolAt(0, 286, fromLeft)),
+    takeOffs(level, 1, -1, { left: 878, top: 512 }, poolAt(1, 580, fromLeft)),
+  ]
+  for (const [fire, water] of [upper, lower]) {
+    assert.ok(Math.min(fire, water) >= 18, 'too little time ' + fire + ' ' + water)
+    assert.ok(Math.abs(fire - water) <= 3, 'uneven race ' + fire + ' ' + water)
+  }
+})

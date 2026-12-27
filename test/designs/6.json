@@ -54,6 +54,12 @@
       "depth": 24
     },
     {
+      "left": 276,
+      "top": 0,
+      "width": 924,
+      "depth": 14
+    },
+    {
       "left": 0,
       "top": 286,
       "width": 985,
@@ -74,7 +80,7 @@
     {
       "left": 345,
       "top": 264,
-      "width": 85,
+      "width": 95,
       "depth": 22
     },
     {
@@ -192,21 +198,21 @@
       "depth": 22
     },
     {
-      "left": 845,
+      "left": 850,
       "top": 512,
-      "width": 65,
+      "width": 60,
       "depth": 22
     },
     {
-      "left": 845,
+      "left": 850,
       "top": 534,
-      "width": 65,
+      "width": 60,
       "depth": 46
     },
     {
-      "left": 782,
+      "left": 772,
       "top": 558,
-      "width": 63,
+      "width": 78,
       "depth": 22
     },
     {
@@ -455,7 +461,7 @@
     {
       "left": 345,
       "top": 220,
-      "width": 85,
+      "width": 95,
       "end": 264,
       "ceiling": false
     },
@@ -579,6 +585,13 @@
       "ceiling": false
     },
     {
+      "left": 0,
+      "top": 450,
+      "width": 41,
+      "end": 426,
+      "ceiling": true
+    },
+    {
       "left": 138,
       "top": 402,
       "width": 64,
@@ -670,9 +683,9 @@
       "ceiling": false
     },
     {
-      "left": 782,
+      "left": 772,
       "top": 558,
-      "width": 63,
+      "width": 78,
       "end": 512,
       "ceiling": false
     },
@@ -770,7 +783,7 @@
       "left": 468,
       "top": 286,
       "role": 1,
-      "width": 94
+      "width": 76
     },
     {
       "left": 230,
@@ -791,10 +804,10 @@
       "width": 114
     },
     {
-      "left": 650,
+      "left": 668,
       "top": 580,
       "role": 0,
-      "width": 94
+      "width": 76
     }
   ],
   "lifts": [],
@@ -834,7 +847,7 @@
     },
     {
       "left": 306,
-      "top": 28,
+      "top": 32,
       "role": 0
     },
     {
@@ -848,7 +861,7 @@
       "role": 0
     },
     {
-      "left": 515,
+      "left": 506,
       "top": 241,
       "role": 0
     },
@@ -888,7 +901,7 @@
       "role": 1
     },
     {
-      "left": 697,
+      "left": 706,
       "top": 537,
       "role": 1
     },
