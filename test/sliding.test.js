@@ -192,3 +192,41 @@ test('a crate on a sliding platform stops at a rider who leans against a wall', 
   )
   assert.equal(state.players[0].left, 588)
 })
+test('a slope that leads up under a closed platform ends for the head at its underside', () => {
+  for (const mirrored of [false, true]) {
+    const place = (left, width) => (mirrored ? 1200 - left - width : left)
+    const level = scene({
+      floors: [ground, { left: place(100, 200), top: 540, width: 200, depth: 100 }],
+      ramps: [{ left: place(300, 200), top: mirrored ? 640 : 540, width: 200, end: mirrored ? 540 : 640 }],
+      platforms: [{ ...deck, left: place(290, 130), top: 500, travel: mirrored ? -200 : 200 }],
+      pads: [{ left: 1000, top: 640, channel: 1, lever: true, rest: -1 }],
+    })
+    const uphill = mirrored ? 2 : 1
+    const underside = 500 + platformDepth
+    const [hatch] = level.platforms
+    const beneath = ({ left }) =>
+      left + actorRadius > hatch.left + 0.01 && left - actorRadius < hatch.left + hatch.width - 0.01
+    for (let press = 0; press < 150; press += 3) {
+      const state = start(level, { left: place(480, 0), top: 630, grounded: true })
+      const [walker] = state.players
+      run(level, state, press, [uphill, 0])
+      for (const keys of [uphill, 3 - uphill])
+        run(level, state, 60, [keys | 4, 0], () =>
+          assert.ok(
+            !beneath(walker) || walker.top - actorHeight >= underside - 0.01,
+            press + ' ' + walker.left + ' ' + walker.top,
+          ),
+        )
+    }
+    // Whoever waits there can go on as soon as the platform is gone.
+    const state = start(level, { left: place(480, 0), top: 630, grounded: true })
+    const [walker] = state.players
+    run(level, state, 150, [uphill, 0])
+    assert.ok(walker.top - actorHeight < underside + 3)
+    state.latches = 2
+    run(level, state, 160)
+    assert.equal(state.platforms[0].offset, hatch.travel)
+    run(level, state, 60, [uphill, 0])
+    assert.equal(walker.top, 540)
+  }
+})

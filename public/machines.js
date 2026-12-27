@@ -114,12 +114,21 @@ function bodiesOf(state) {
 }
 
 // A sliding platform passes through stone, but it stops for anyone in front of its edge.
-function inTheWay(state, shaft, from, to) {
+function inTheWay(level, state, shaft, from, to) {
   const { left, top } = deckAt(shaft, to)
   const middle = shaft.left + from + shaft.width / 2
+  const onStone = ({ left: center, feet, reach }) =>
+    level.floors.some((floor) => covers(floor, center, reach) && Math.abs(feet - floor.top) < 0.01) ||
+    (level.ramps || []).some(
+      ({ left: start, top: crest, width, end, ceiling }) =>
+        !ceiling &&
+        center >= start &&
+        center <= start + width &&
+        Math.abs(feet - crest - ((end - crest) * (center - start)) / width) < 0.01,
+    )
   return bodiesOf(state).some((body) => {
-    // Someone may still rise during this tick with a lift or a basket.
-    const head = body.feet - body.height - (body.grounded ? 3 : 0)
+    // Someone may still rise during this tick with a lift or a basket, but not on firm ground.
+    const head = body.feet - body.height - (body.grounded && !onStone(body) ? 3 : 0)
     return (
       body.feet > top + 0.01 &&
       head < top + platformDepth - 0.01 &&
@@ -200,7 +209,7 @@ function movePlatform(level, state, shaft, drive) {
     const arrives = Math.abs(gap) <= Math.max(0.2, drive.velocity * Math.sign(gap))
     const next = arrives ? goal : drive.offset + drive.velocity
     const blocked = shaft.sideways
-      ? inTheWay(state, shaft, from, next)
+      ? inTheWay(level, state, shaft, from, next)
       : obstructed(level, state, shaft, before.top, shaft.top + next)
     if (blocked) drive.velocity = 0
     else drive.offset = next
