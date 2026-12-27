@@ -35,6 +35,15 @@ function save(name, value, storage = localStorage) {
     toast('Bu tarayıcıda ilerleme kaydedilemiyor.')
   }
 }
+const published = await fetch('/campaign.json', { cache: 'no-store' })
+  .then((res) => res.json())
+  .catch(() => [])
+function install(level) {
+  const text = (str) =>
+    str.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  levels[level.id - 1] = { ...level, name: text(level.name), hint: text(level.hint) }
+}
+for (const level of published) install(level)
 let scores = cleanScores(load('scores', {})),
   sound = load('sound', true),
   wasd = load('wasd', true),
@@ -260,6 +269,7 @@ function openRoom(packet) {
 function showRoom(message) {
   const wasPlaying = room?.mode === 'game'
   room = message
+  if (room.layout && !room.layout.practice) install(room.layout)
   selected = room.level
   find('#pad').hidden = !!room.local
   if (room.alone) {

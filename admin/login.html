@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editör girişi · Ateş ve Su</title>
+<link rel="icon" href="/art/mark.svg"><link rel="stylesheet" href="/admin/theme.css"><script type="module" src="/admin/login.js"></script></head>
+<body class="gate">
+<main class="login">
+<img width="183" src="/art/logo.svg" alt="Ateş ve Su">
+<div class="eyebrow">BÖLÜM EDİTÖRÜ</div>
+<h1>Hoş geldin</h1>
+<form method="post" action="/admin/login">
+<label>Kullanıcı adı<input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+<label><span id="caption">Şifre</span><input name="password" type="password" required maxlength="256" autocomplete="current-password"></label>
+<label hidden>Yeni şifre tekrar<input name="confirm" type="password" maxlength="256" autocomplete="new-password"></label>
+<label class="reveal"><input type="checkbox">Şifreyi göster</label>
+<p id="error" role="alert"></p><button class="gold" type="submit">Giriş yap</button></form>
+<a href="/">← Oyuna dön</a>
+</main></body></html>

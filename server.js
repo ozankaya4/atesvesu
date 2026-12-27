@@ -1,3 +1,4 @@
+import { editorStore } from './editor-server.js'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -32,12 +33,21 @@ const send = (socket, data) => {
     socket.send(JSON.stringify(data))
 }
 
-export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) {
+export function createGame({ origin = process.env.ORIGIN, grace = 90000, directory, bootstrap } = {}) {
+  const editor = directory || bootstrap ? editorStore({ origin, directory, bootstrap }) : null
   const files = assets()
   const http = createServer((req, res) => {
     const path = req.url.split('?')[0]
     res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     res.setHeader('Cache-Control', 'no-cache')
+    if (path === '/admin' || path.startsWith('/admin/')) {
+      if (!editor) return res.writeHead(404).end()
+      return editor.serve(req, res, path)
+    }
+    if (path === '/campaign.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
+      return res.end(JSON.stringify(editor ? [...editor.live.values()] : []))
+    }
     if (path === '/healthz') {
       res.writeHead(200, { 'Content-Type': 'application/json' })
       return res.end(JSON.stringify({ status: 'ok', revision: process.env.REVISION || 'local' }))
@@ -77,6 +87,7 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
     const { mode, level, scores, invite, players, paused, until, game } = room
     tell(room, {
       type: 'room',
+      layout: room.layout,
       mode,
       level,
       scores,
@@ -100,9 +111,11 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
   }
   function start(room, id) {
     if (!Number.isInteger(id) || (!course(id)?.practice && !unlocked(id, room.scores))) return
+    // Pin the course for both clients, even if a new revision is published mid-run.
+    if (room.mode !== 'game' || room.level !== id) room.layout = editor?.live.get(id) || course(id)
     room.level = id
     room.mode = 'game'
-    room.game = begin(course(id))
+    room.game = begin(room.layout)
     room.paused = false
     room.until = Date.now() + 1700
     for (const seat of room.players) seat.input = seat.tap = 0
@@ -219,6 +232,7 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
     } else if (type === 'map' && room.mode !== 'map') {
       room.mode = 'map'
       room.game = null
+      room.layout = null
       room.paused = false
       snapshot(room)
     } else if (type === 'level' && ['map', 'won'].includes(room.mode)) {
@@ -271,7 +285,7 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
         continue
       }
       advance(
-        course(level),
+        room.layout,
         game,
         players.map((seat) => seat.input | seat.tap),
       )
@@ -321,11 +335,14 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000 } = {}) 
       for (const client of sockets.clients) client.terminate()
       sockets.close()
       http.close()
+      editor?.close()
     },
   }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3100)
-  createGame().http.listen(port, process.env.HOST || '127.0.0.1', () => console.log('Listening on', port))
+  createGame({ directory: process.env.EDITOR_DATA }).http.listen(port, process.env.HOST || '127.0.0.1', () =>
+    console.log('Listening on', port),
+  )
 }
