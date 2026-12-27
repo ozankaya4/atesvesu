@@ -21,18 +21,19 @@ const main = find('#main'),
   field = find('#playfield'),
   dialog = find('#dialog')
 const { button, round, icon, roleName } = view
-function load(name, initial, storage = localStorage) {
+// Reading window.localStorage throws when the browser blocks site data, so look it up inside the guard.
+function load(name, initial, storage = 'localStorage') {
   try {
-    return JSON.parse(storage.getItem('av-' + name)) ?? initial
+    return JSON.parse(window[storage].getItem('av-' + name)) ?? initial
   } catch {
     return initial
   }
 }
-function save(name, value, storage = localStorage) {
+function save(name, value, storage = 'localStorage') {
   try {
-    storage.setItem('av-' + name, JSON.stringify(value))
+    window[storage].setItem('av-' + name, JSON.stringify(value))
   } catch {
-    toast('Bu tarayıcıda ilerleme kaydedilemiyor.')
+    if (storage === 'localStorage') toast('Bu tarayıcıda ilerleme kaydedilemiyor.')
   }
 }
 let version, editorEnabled
@@ -193,7 +194,7 @@ function command(data) {
 }
 function forget() {
   clearTimeout(rejoin)
-  save('seat', null, sessionStorage)
+  save('seat', null, 'sessionStorage')
   const active = socket
   socket = room = frame = previous = null
   active?.close()
@@ -232,7 +233,7 @@ function connect(packet) {
     if (message.type === 'queued') pending('Oyuncu aranıyor…')
     if (message.type === 'seat') {
       role = message.role
-      save('seat', message.key, sessionStorage)
+      save('seat', message.key, 'sessionStorage')
     }
     if (message.type === 'room') showRoom(message)
     if (message.type === 'frame' && room) updateFrame(message.game, message.acks[role])
@@ -258,7 +259,7 @@ function connect(packet) {
       return
     }
     pending('Yeniden bağlanılıyor…')
-    const key = load('seat', null, sessionStorage)
+    const key = load('seat', null, 'sessionStorage')
     rejoin = setTimeout(
       () => connect(key ? { type: 'resume', key } : packet),
       Math.min(500 * 2 ** attempt++, 5000),
@@ -295,7 +296,7 @@ function showRoom(message) {
     return
   }
   if (room.mode === 'won') {
-    scores = combine(cleanScores(load('scores', {})), room.scores)
+    scores = combine(cleanScores(load('scores', scores)), room.scores)
     save('scores', scores)
     tone([392, 494, 587, 784], 0.14)
     display('won', view.result(room))
@@ -641,7 +642,7 @@ window.addEventListener('storage', (event) => {
 dust()
 requestAnimationFrame(loop)
 const invite = location.hash.slice(1)
-const key = load('seat', null, sessionStorage)
+const key = load('seat', null, 'sessionStorage')
 if (invite) history.replaceState(null, '', '/')
 if (/^[\w-]{32}$/.test(invite)) openRoom({ type: 'join', invite })
 else if (key) {
