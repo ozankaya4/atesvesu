@@ -48,8 +48,9 @@ test('design 10 can be finished with every gem', () => {
     if (role) {
       // Water climbs on to the ball while Fire wades to the island.
       go(1, 112)
-      leap(1, -1, [40, 104, 208])
-      leap(1, 1, [148, 250, 164], true)
+      leap(1, -1, [40, 104, 212])
+      leap(1, 1, [138, 260, 164], true)
+      leap(1, 1, [318, 480, 164], true)
       until(1, 2, (actor) => actor.left > 1000)
       leap(1, 1, [1052, 1097, 74], true)
     }
@@ -76,13 +77,14 @@ test('design 10 can be finished with every gem', () => {
   leap(0, -1, [118, 160, 270])
   until(0, 1, (actor) => actor.left < 118)
   go(0, 112)
-  leap(0, -1, [40, 104, 208])
-  leap(0, 1, [148, 250, 164], true)
+  leap(0, -1, [40, 104, 212])
+  leap(0, 1, [138, 260, 164], true)
   go(0, 210)
   leap(0, -1, [88, 142, 83], true)
   go(0, 50)
   assert.equal(state.found, 1)
   until(0, 2, (actor) => actor.top === 164 && actor.grounded)
+  leap(0, 1, [318, 420, 164], true)
   go(0, 360)
   leap(0, 1, [437, 520, 83], true)
   go(0, 539)
@@ -276,7 +278,7 @@ test('only the ball of design 10 fits below the triangle and over the poison', (
   for (const role of [0, 1])
     for (let press = 0; press < 60; press++) {
       // Right of the poison nobody gets past the tip of the triangle.
-      const state = stage(level, role ? aside : [1012, 287], role ? [1012, 287] : aside)
+      const state = stage(level, role ? aside : [1045, 289.6], role ? [1045, 289.6] : aside)
       for (let time = 0; time < 240; time++) {
         const keys = 2 | (time >= press && time < press + 6 ? 4 : 0)
         advance(level, state, role ? [0, keys] : [keys, 0])
@@ -308,4 +310,80 @@ test('whoever follows the ball of design 10 down the triangle can climb back', (
     leap(role, -1, [1097, 1166, 90])
     leap(role, -1, [1052, 1097, 74])
   }
+})
+
+test('the ball of design 10 stays on the fifth floor when it is headed back over the crest', () => {
+  const level = design(10)
+  let returned = 0
+  // One pushes the ball off, the other jumps below the shelf and heads it back up.
+  for (const role of [0, 1])
+    for (let first = 66 + 2 * role; first < 100; first += 4)
+      for (const rhythm of [42, 45, 52])
+        for (const stop of [25, 30]) {
+          const below = [1184, 162.2]
+          const state = stage(level, role ? [1080, 74] : below, role ? below : [1080, 74])
+          const [ball] = state.balls
+          for (let time = 0; time < 1500; time++) {
+            const jump = time >= first && time < 500 && (time - first) % rhythm < 6 ? 4 : 0
+            const push = time < stop ? 2 : 0
+            advance(level, state, role ? [push, jump] : [jump, push])
+            assert.ok(ball.top < 200 || ball.left > 140, 'lost at ' + ball.left + ',' + ball.top)
+          }
+          if (ball.top !== 164) continue
+          returned++
+          assert.ok(ball.left >= 333.9, 'at ' + ball.left)
+        }
+  assert.ok(returned > 0)
+})
+
+test('Water can bring the ball of design 10 back from the lip of the fifth floor', () => {
+  const { state, until, leap } = player(design(10))
+  const [ball] = state.balls
+  Object.assign(ball, { left: 334, top: 164 })
+  Object.assign(state.players[0], { left: aside[0], top: aside[1] })
+  Object.assign(state.players[1], still, { left: 200, top: 164 })
+  leap(1, 1, [290, 325, 148])
+  until(1, 2, () => ball.left > 1100, 1800)
+  until(1, 0, () => ball.top === 286 && ball.left < 700, 1800)
+})
+
+test('a partner on the right shore of design 10 cannot send the ball straight into the niche', () => {
+  const level = design(10)
+  for (const role of [0, 1])
+    for (const [left, top] of [
+      [1042, 288.6],
+      [1050, 291.2],
+      [1058, 293.8],
+    ])
+      for (let delay = 60 + 12 * role; delay < 480; delay += 24) {
+        const spot = [left, top]
+        const state = stage(level, role ? [1080, 74] : spot, role ? spot : [1080, 74])
+        for (let time = 0; time < 1400 && state.dead < 0; time++) {
+          const push = state.balls[0].top < 91 ? 2 : 0
+          const steer = time >= delay ? 2 : 0
+          advance(level, state, role ? [push, steer] : [steer, push])
+          assert.ok(state.gates[0] < 1, 'open from ' + left + ' after ' + delay)
+        }
+      }
+})
+
+test('the jump from the ledge of design 10 to the fifth floor leaves room for the thumb', () => {
+  const level = design(10)
+  level.balls = []
+  for (const role of [0, 1])
+    for (const left of [30, 50, 70]) {
+      let good = 0
+      for (let press = 0; press < 50; press++) {
+        const state = stage(level, role ? aside : [left, 212], role ? [left, 212] : aside)
+        const actor = state.players[role]
+        let landed = 0
+        for (let time = 0; time < 200 && !landed; time++) {
+          const keys = 2 | (time >= press && time < press + 6 ? 4 : 0)
+          advance(level, state, role ? [0, keys] : [keys, 0])
+          if (time > press + 5 && actor.grounded) landed = actor.top
+        }
+        if (landed === 164 || landed === 148) good++
+      }
+      assert.ok(good >= 20, good + ' ticks from ' + left)
+    }
 })
