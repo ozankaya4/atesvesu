@@ -673,6 +673,59 @@ check(
   },
   realSlots,
 )
+check(
+  30,
+  'Taslağı silme onayı, vazgeçme ve yayındaki sürüme dönüş',
+  async () => {
+    await set('name', 'Silme denemesi')
+    await action('save')
+    await saved()
+    const previous = await getSlot(13)
+    await action('file')
+    await action('discard')
+    assert.match(await page.locator('dialog').innerText(), /silin/)
+    await action('close')
+    assert.equal((await getSlot(13)).rev, previous.rev)
+    assert.equal(await field('name').inputValue(), 'Silme denemesi')
+    await set('par', 512)
+    await action('file')
+    await action('discard')
+    await action('accept')
+    await page.locator('#sync').filter({ hasText: 'Yayındaki sürüm' }).waitFor()
+    assert.equal(await field('name').inputValue(), original.name)
+    assert.equal(await field('par').inputValue(), String(original.par))
+    assert.ok(await control('undo').isDisabled())
+    await page.waitForTimeout(1050)
+    assert.equal((await getSlot(13)).draft, null)
+    await action('open')
+    assert.doesNotMatch(await control('slot13').innerText(), /Taslak/)
+    await action('slot13')
+    await page.locator('dialog').waitFor({ state: 'hidden' })
+    await set('name', 'Silme sonrası yeni taslak')
+    await saved()
+    assert.equal((await getSlot(13)).draft.name, 'Silme sonrası yeni taslak')
+  },
+  realSlots,
+)
+check(
+  30,
+  'Eski sekme güncel taslağı silemez',
+  async () => {
+    await set('name', 'Eski sürüm')
+    await action('save')
+    await saved()
+    await action('file')
+    await action('discard')
+    const current = await getSlot(13)
+    const newer = { ...original, name: 'Yeni sürüm korunmalı' }
+    assert.equal((await post('save', { id: 13, rev: current.rev, level: newer })).status(), 200)
+    await action('accept')
+    await page.locator('#sync.bad').waitFor()
+    assert.equal((await getSlot(13)).draft.name, newer.name)
+    assert.equal(await field('name').inputValue(), 'Eski sürüm')
+  },
+  realSlots,
+)
 try {
   for (const level of levels) assert.deepEqual(validate(normalize(level, level)), [])
   assert.equal(levels.length, 32)

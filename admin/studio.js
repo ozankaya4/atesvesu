@@ -1171,6 +1171,22 @@ const fileActions = {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   },
   import: () => $('#import').click(),
+  discard: () =>
+    ask(
+      'Özel taslak silinsin mi?',
+      level.id +
+        '. bölümün taslağı ve bu sekmedeki değişiklikler silinecek. Yayındaki tasarım açılacak. Yayın ve geçmiş kayıt noktaları korunacak. Bu işlemi geri alamazsın.',
+      'Taslağı sil',
+      async () => {
+        await switchSlot(async () => {
+          clearTimeout(saveTimer)
+          while (saving) await saving
+          if (conflict) throw Error('Taslak başka bir sekmede değişti. Önce güncel sürümü aç.')
+          return api('discard', { id: level.id, rev: meta.rev })
+        })
+        toast('Taslak silindi. Yayındaki tasarım açıldı.')
+      },
+    ),
   original: () => replace(meta.original, 'İlk tasarıma dön'),
   live: () => replace(meta.published || meta.original, 'Yayındaki tasarımı aç'),
   from: async () => list(true),
@@ -1308,6 +1324,7 @@ const actions = {
         button('download', 'JSON indir', 'download') +
         button('live', 'Yayındaki tasarımı aç', 'cloud-check') +
         button('original', 'İlk tasarıma dön', 'rotate-ccw') +
+        ((meta.draft || dirty) && !conflict ? button('discard', 'Taslağı sil', 'trash-2', 'bad') : '') +
         (meta.published ? button('reset', 'Yayını geri al', 'history', 'bad') : '') +
         '</div>',
     ),

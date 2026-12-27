@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { createGame } from '../server.js'
-import { encode } from '../editor-server.js'
+import { DatabaseSync } from 'node:sqlite'
+import { encode, editorStore } from '../editor-server.js'
 import { normalize, validate } from '../admin/model.js'
 import { levels } from '../public/levels.js'
 
@@ -88,4 +89,59 @@ test('only the owner can open drafts, first login rotates the session, publishin
   await request('/admin/slot/1', undefined, 401)
   await request('/admin/login', { username: 'ozan', password: temp }, 401)
   await request('/admin/login', { username: 'ozan', password: pass })
+})
+
+test('discard removes only the draft and keeps the live level, revision and checkpoints', async (suite) => {
+  const directory = mkdtempSync(join(tmpdir(), 'editor-discard-'))
+  const temporary = randomUUID()
+  suite.after(() => rmSync(directory, { recursive: true, force: true }))
+  editorStore({ directory, bootstrap: await encode(temporary) }).close()
+  const original = levels[12]
+  const fixture = new DatabaseSync(join(directory, 'editor.sqlite'))
+  const published = { ...original, name: 'Yayındaki sahne' }
+  const draft = { ...original, name: 'Özel sahne' }
+  fixture
+    .prepare('INSERT INTO slots(id,rev,draft,live) VALUES (13,7,?,?)')
+    .run(JSON.stringify(draft), JSON.stringify(published))
+  fixture
+    .prepare('INSERT INTO history(slot,stamp,label,design) VALUES (13,?,?,?)')
+    .run(Date.now(), 'Önceki kayıt', JSON.stringify(original))
+  fixture.close()
+  const app = createGame({ directory })
+  suite.after(() => app.close())
+  app.http.listen(0, '127.0.0.1')
+  await once(app.http, 'listening')
+  const root = 'http://127.0.0.1:' + app.http.address().port
+  let cookie = ''
+  async function request(path, data, status = 200) {
+    const response = await fetch(root + path, {
+      method: data ? 'POST' : 'GET',
+      headers: { origin: root, cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    assert.equal(response.status, status, path)
+    if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0]
+    return response.json()
+  }
+  const discard = { id: 13, rev: 7 }
+  await request('/admin/discard', discard, 403)
+  await request('/admin/login', { username: 'ozan', password: temporary })
+  await request('/admin/discard', discard, 403)
+  await request('/admin/password', { password: randomUUID() })
+  await request('/admin/discard', { id: 13, rev: 6 }, 409)
+  assert.equal((await request('/admin/slot/13')).draft.name, draft.name)
+  const result = await request('/admin/discard', discard)
+  assert.equal(result.rev, 8)
+  assert.equal(result.draft, null)
+  assert.deepEqual(result.published, published)
+  assert.equal(result.history.length, 1)
+  assert.deepEqual(await request('/admin/slot/13/' + result.history[0].id), original)
+  await request('/admin/save', { ...discard, level: draft }, 409)
+  await request('/admin/discard', discard, 409)
+  const list = await request('/admin/slots')
+  assert.deepEqual(list[12], { id: 13, name: published.name, published: true, saved: false })
+  assert.deepEqual(await request('/campaign.json'), [published])
+  const reopened = editorStore({ directory })
+  assert.deepEqual(reopened.live.get(13), published)
+  reopened.close()
 })

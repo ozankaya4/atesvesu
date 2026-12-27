@@ -145,10 +145,11 @@ export function editorStore({ directory, bootstrap, origin }) {
         return send(
           levels.map(({ id, name }) => {
             const row = rowFor(id)
+            const draft = row ? JSON.parse(row.draft) : null
             return {
               id,
-              name: row ? JSON.parse(row.draft).name : name,
-              saved: !!row,
+              name: draft?.name ?? live.get(id)?.name ?? name,
+              saved: !!draft,
               published: live.has(id),
             }
           }),
@@ -236,11 +237,21 @@ export function editorStore({ directory, bootstrap, origin }) {
     if (
       !Number.isInteger(id) ||
       !levels[id - 1] ||
-      !['/admin/save', '/admin/publish', '/admin/reset', '/admin/checkpoint'].includes(path)
+      !['/admin/save', '/admin/publish', '/admin/reset', '/admin/checkpoint', '/admin/discard'].includes(path)
     )
       fail(400, 'Geçersiz bölüm.')
     const row = rowFor(id)
-    if (rev !== (row?.rev ?? 0)) fail(409, 'Başka bir sekme bu bölümü değiştirdi. Bölüm listesinden güncel taslağı açabilirsin.')
+    if (rev !== (row?.rev ?? 0))
+      fail(409, 'Başka bir sekme bu bölümü değiştirdi. Bölüm listesinden güncel taslağı açabilirsin.')
+    if (path === '/admin/discard') {
+      // Keep the revision even without a draft. An old tab must never recreate a discarded draft.
+      // The existing draft column is NOT NULL and contains JSON, so encode absence as JSON null.
+      if (row && row.draft !== 'null') {
+        const removed = run("UPDATE slots SET draft='null', rev=rev+1 WHERE id=? AND rev=?", id, rev)
+        if (!removed.changes) fail(409, 'Taslak başka bir sekmede değişti.')
+      }
+      return send(info(id))
+    }
     let level
     try {
       level = normalize(data.level, levels[id - 1])

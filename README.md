@@ -28,8 +28,12 @@ Ana menüde sol üstteki **Bölüm Editörü** düğmesiyle giriş yapabilirsin.
 1. Sol üstten bir bölüm seç. **Dosya** menüsünden yeni sahne oluşturabilir, başka bir bölümün taslağını kopyalayabilir veya JSON dosyası yükleyebilirsin.
 2. Nesneyi soldan sahneye sürükle. Sağ panelden konumunu ve ölçülerini düzenle. Oklar 1 piksel, Shift ile oklar 10 piksel taşır. Alt tuşu hizalamayı geçici olarak kapatır. Shift ile birden fazla nesneyi seçebilirsin.
 3. Düğme veya kolla açacağı geçide aynı bağlantı rengini ver. Bağlantı simgesi eşleşmeleri gösterir. Yamaç uçlarını, zemin kenarlarını ve terazinin kefelerini tutup taşıyabilirsin.
-4. **Dene** veya P ile iki karakteri aynı klavyede kontrol et. Sağ tıkla istediğin noktadan başlat. R yeniden başlatır. Esc ile taslağa dön. Yerleşim kontrolü bölümün bitirilebildiğini garanti etmez.
+4. **Dene** veya P ile iki karakteri aynı klavyede kontrol et. Sağ tıkla veya Mac’te Ctrl+tıkla istediğin noktadan başlat. Eksi ve artı tuşlarıyla uzaklaş ve yakınlaş. R yeniden başlatır. Esc ile taslağa dön. Yerleşim kontrolü bölümün bitirilebildiğini garanti etmez.
 5. Taslak otomatik kaydedilir. Geçmişten kayıt noktası ekleyebilir veya önceki sürümleri taslağa alabilirsin. **Yayımla** onayı yeni oyunlara uygulanır. Eski sekmelerde güncellemeyi görmek için sayfayı yenile. **Dosya → Yayını geri al** ilk tasarımı geri yükler.
+
+**Dosya → Taslağı sil** onaydan sonra özel taslağı kaldırır ve yayındaki bölümü açar. Kayıt noktaları ve oyuncuların gördüğü sürüm korunur.
+
+**Sürüm çakıştı** uyarısına veya bölüm adına tıkla. Güncel sürümü ya da başka bir bölümü seçebilirsin. Kaydedilmemiş değişikliklerini saklamak için geçişi onaylamadan önce **Yerel kopyayı JSON olarak indir** düğmesine bas.
 
 Sunucu özel verileri EDITOR_DATA dizinindeki SQLite dosyasına kaydeder. Dizin belirtilmemişse editör kapalıdır. İlk kurulumda yalnızca şifre özeti içeren bootstrap dosyası okunur ve silinir. Veritabanını dağıtım dizininin dışında kalıcı tut. Test ortamında yönetici geçici, bellekteki veritabanında oluşturulur.
 
@@ -48,6 +52,7 @@ npx playwright install chromium
 npm run smoke
 node test/workshop.js
 node test/studio.js
+node test/studio-regression.js
 npm start
 ```
 
