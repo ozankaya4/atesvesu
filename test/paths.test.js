@@ -250,6 +250,9 @@ for (const level of levels)
         if (level.id === 32) {
           go(0, 5.24)
           go(1, 18.76)
+          // The boxes can now be pushed past the plates. Leave both on their switches.
+          go(0, 7.2, true)
+          go(1, 16.8, true)
         } else {
           go(0, 3)
           go(1, 21)
