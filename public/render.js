@@ -890,7 +890,6 @@ function mechanisms(level, state) {
       for (const y of [-42, -8]) box(left + x, top + y, 5, 5, '#ffc66d', 2, '#422409', 1)
     brush.restore()
   }
-  for (const ball of state.balls || []) stoneBall(ball)
   for (const [index, shaft] of (level.platforms || []).entries())
     platform(shaft, state.platforms[index].offset, state.active & (1 << shaft.channel))
   for (const lift of level.lifts) {
@@ -1198,6 +1197,8 @@ export function render(level, state, me, time, effects) {
     dragon(brush, actor, role, time, false, contact)
     brush.restore()
   }
+  // In front of the characters, or a pushing snout would cover the ball.
+  for (const ball of state.balls || []) stoneBall(ball)
   if (state.dead >= 0) defeat(state.players[state.dead], state.dead, time - effects.deathAt, time)
   for (const actor of state.players) {
     if (actor.pool >= 0 && actor.depth > 0) surface(level.pools[actor.pool], actor, time)
