@@ -7,10 +7,15 @@ export const platformDepth = 22
 const platformSpeed = 1.7
 const platformPull = 0.055
 export const along = (track, x, past = false) =>
-  (past ? track.previous : track.top) +
-  (past ? track.oldGrade : track.grade) * clamp(x - track.left, 0, track.width)
+  past && track.before
+    ? along(track.before, x)
+    : (past ? track.previous : track.top) +
+      (past ? track.oldGrade : track.grade) * clamp(x - track.left, 0, track.width)
 export const covers = (track, x, margin = 0) =>
   x >= track.left - margin && x <= track.left + track.width + margin
+
+// Whether a surface was under this position before it moved.
+export const covered = (track, x) => covers(track.before || track, x)
 
 export function mechanisms(level) {
   return {
@@ -19,6 +24,7 @@ export function mechanisms(level) {
       velocity: 0,
       loads: [0, 0],
     })),
+    swings: (level.swings || []).map(({ start = 0 }) => ({ angle: start, velocity: 0, gait: [0, 0] })),
     platforms: (level.platforms || []).map(() => ({ offset: 0, velocity: 0 })),
     seesaws: (level.seesaws || []).map(() => ({ angle: 0, velocity: 0, torque: 0 })),
   }
@@ -136,11 +142,97 @@ function movePlatform(level, state, shaft, drive) {
   return { left: shaft.left, width: shaft.width, top, previous: from, grade: 0, oldGrade: 0, solid: true }
 }
 
+// Air from a fan. The jet slows down with height, and the push follows the square of
+// the wind speed past the body, so a rider settles where the push equals the weight.
+const hoverWind = 3
+export function windAt({ top, reach }, feet, ticks) {
+  const share = Math.max(0, top - feet) / reach
+  const gust = 1 + 0.025 * Math.sin(ticks * 0.047) + 0.015 * Math.sin(ticks * 0.113)
+  return hoverWind * gust * Math.max(0, 1 + 0.8 * (1 - share ** 3))
+}
+export function updraft(level, state, body, reach, feet, gravity) {
+  let push = 0
+  for (const fan of level.fans || []) {
+    const right = fan.left + fan.width
+    if (feet > fan.top + 0.01 || body.left + reach <= fan.left || body.left - reach >= right) continue
+    const beneath = (top, bottom) => top >= feet - 0.01 && bottom < fan.top
+    const sheltered =
+      level.floors.some((floor) => covers(floor, body.left) && beneath(floor.top, floor.top + floor.depth)) ||
+      state.crates.some(
+        (box) => box !== body && Math.abs(box.left - body.left) < 23 + reach && box.top - 46 >= feet - 0.01,
+      )
+    if (sheltered) continue
+    const exposed = (Math.min(right, body.left + reach) - Math.max(fan.left, body.left - reach)) / (2 * reach)
+    const wind = windAt(fan, feet, state.ticks)
+    // Still air above the jet does not slow anyone down.
+    if (!wind) continue
+    const flow = wind + body.velocity
+    push += (exposed * gravity * flow * Math.abs(flow)) / hoverWind ** 2
+  }
+  return push
+}
+
+// A bar fixed to the end of a chain: one rigid pendulum. Positive angles swing it to the right.
+const barMass = 3
+const swingLimit = 0.62
+export function swingBar({ center, top, width, drop }, angle) {
+  const sine = Math.sin(angle)
+  const cosine = Math.cos(angle)
+  return {
+    left: center + drop * sine - (width / 2) * cosine,
+    top: top + drop * cosine + (width / 2) * sine,
+    width: width * cosine,
+    grade: -Math.tan(angle),
+  }
+}
+function moveSwing(level, state, index, gravity) {
+  const chain = level.swings[index]
+  const drive = state.swings[index]
+  const { center, top, width, drop } = chain
+  const before = swingBar(chain, drive.angle)
+  let inertia = barMass * (drop ** 2 + width ** 2 / 12)
+  let torque = -barMass * gravity * drop * Math.sin(drive.angle)
+  let impulse = 0
+  for (const { x, mass, impact = 0 } of loadsOn(state, before)) {
+    const across = x - center
+    const down = along(before, x) - top
+    inertia += mass * (across ** 2 + down ** 2)
+    torque -= mass * gravity * across
+    impulse -= impact * across
+  }
+  state.players.forEach((actor, role) => {
+    const riding =
+      actor.grounded && covers(before, actor.left) && Math.abs(actor.top - along(before, actor.left)) < 0.01
+    // Feet that speed the rider up push the bar the other way. Braking drags it along.
+    if (riding) impulse -= (actor.horizontal - drive.gait[role]) * (actor.top - top)
+    drive.gait[role] = riding ? actor.horizontal : 0
+  })
+  // A faint draught keeps an empty bar alive.
+  const draught = 0.0000026 * Math.sin(state.ticks * Math.sqrt(gravity / drop) + index * 1.7)
+  drive.velocity = clamp((drive.velocity + torque / inertia + impulse / inertia + draught) * 0.996, -0.03, 0.03)
+  const old = drive.angle
+  stopAtEnds(drive, 'angle', swingLimit)
+  const now = swingBar(chain, drive.angle)
+  const middle = (angle) => center + drop * Math.sin(angle)
+  return {
+    ...now,
+    previous: before.top,
+    oldGrade: before.grade,
+    before,
+    // The spot under the feet turns with the bar.
+    shift: (x) => middle(drive.angle) + ((x - middle(old)) * Math.cos(drive.angle)) / Math.cos(old) - x,
+    drive,
+  }
+}
+
 function stopAtEnds(device, key, limit) {
   const next = device[key] + device.velocity
   device[key] = clamp(next, -limit, limit)
   if (Math.abs(next) >= limit) device.velocity = 0
 }
+
+// The right basket may hang at another height than the left one.
+export const basketTop = ({ top, offset = 0 }, side, travel) => (side ? top + offset - travel : top + travel)
 
 export function moveMachines(level, state, gravity) {
   const tracks = (level.slopes || []).map(({ left, top, width, end }) => {
@@ -153,10 +245,11 @@ export function moveMachines(level, state, gravity) {
   }
   for (const [index, shaft] of (level.platforms || []).entries())
     tracks.push(movePlatform(level, state, shaft, state.platforms[index]))
+  state.swings.forEach((drive, index) => tracks.push(moveSwing(level, state, index, gravity)))
   state.pulleys.forEach((drive, index) => {
-    const { centers, top, width, travel } = level.pulleys[index]
+    const { centers, width, travel } = level.pulleys[index]
     const decks = centers.map((x, side) => {
-      const previous = top + (side ? -1 : 1) * drive.travel
+      const previous = basketTop(level.pulleys[index], side, drive.travel)
       return { left: x - width / 2, width, previous, top: previous, grade: 0, oldGrade: 0 }
     })
     drive.loads = decks.map((deck) => loadsOn(state, deck).reduce((n, load) => n + load.mass, 0))
@@ -165,7 +258,7 @@ export function moveMachines(level, state, gravity) {
     drive.velocity = clamp(drive.velocity + (gravity * (a - b)) / (a + b + 1), -2.8, 2.8)
     stopAtEnds(drive, 'travel', travel)
     decks.forEach((deck, side) => {
-      deck.top = top + (side ? -1 : 1) * drive.travel
+      deck.top = basketTop(level.pulleys[index], side, drive.travel)
       tracks.push(deck)
     })
   })

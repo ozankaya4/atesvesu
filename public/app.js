@@ -425,7 +425,7 @@ function loop(stamp) {
     const other = 1 - role
     const players = frame.players.map((actor) => ({ ...actor }))
     // Render riders and their support at the same predicted instant.
-    if (!level.practice && !frame.crates.length && !frame.platforms.length)
+    if (!level.practice && !frame.crates.length && !frame.platforms.length && !frame.swings.length)
       for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load'])
         players[other][key] = smooth(previous.players[other][key], game.players[other][key])
     for (const i of [0, 1]) players[i].door = smooth(previous.players[i].door, game.players[i].door)

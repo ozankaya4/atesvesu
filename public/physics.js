@@ -2,6 +2,8 @@ import {
   mechanisms,
   moveMachines,
   covers,
+  covered,
+  updraft,
   along,
   ride,
   ceilings,
@@ -264,7 +266,7 @@ function moveCrates(level, state, tracks) {
   }
   for (const box of [...state.crates].sort((a, b) => b.oldY - a.oldY)) {
     const { oldX: x, oldY: feet } = box
-    const track = tracks.find((t) => covers(t, x) && Math.abs(along(t, x, true) - feet) < 0.01)
+    const track = tracks.find((t) => covered(t, x) && Math.abs(along(t, x, true) - feet) < 0.01)
     const grade = track?.oldGrade || 0
     let push = 0
     for (const actor of state.players) {
@@ -292,7 +294,8 @@ function moveCrates(level, state, tracks) {
       )
       if (slide) box.horizontal = clamp(box.horizontal + (gravity * grade) / (1 + grade * grade), -3, 3)
     }
-    let target = clamp(x + box.horizontal, 23, width - 23)
+    const carry = (box.grounded && track?.shift?.(x)) || 0
+    let target = clamp(x + box.horizontal + carry, 23, width - 23)
     const block = (left, right, top, bottom, margin = 23) => {
       if (top >= bottom || feet <= top + 0.01 || feet - 46 >= bottom - 0.01) return
       if (x <= left) target = Math.min(target, Math.max(x, left - margin))
@@ -323,19 +326,26 @@ function moveCrates(level, state, tracks) {
       // Someone walking ahead of the crate gives way, unless a wall already holds them.
       if (directionOf(actor.keys) !== Math.sign(target - x) || Math.abs(actor.horizontal) < 0.01)
         block(actor.left, actor.left, actor.top - actorHeight, actor.top, 38)
-    box.horizontal = target - x
+    box.horizontal = target - x - carry
     box.left = target
-    box.velocity = Math.min(8, box.velocity + gravity)
+    // A crate weighs as much as a player but catches less of the wind. Riders weigh it down.
+    const riders = state.players.filter(
+      (actor) =>
+        actor.grounded && Math.abs(actor.left - x) < 34 && Math.abs(actor.top - feet + 46) < 0.01,
+    ).length
+    const lift = (updraft(level, state, box, 23, feet, gravity) * 0.6) / (1 + riders)
+    box.velocity = Math.min(8, box.velocity + gravity - lift)
+    const settled = box.grounded && lift <= gravity
     let next = feet + box.velocity
     let surface = Infinity
     let rise = 0
     const land = (top, previous = top) => {
-      if (feet <= previous + 0.01 && (next >= top || (box.grounded && Math.abs(feet - previous) < 0.01)))
+      if (feet <= previous + 0.01 && (next >= top || (settled && Math.abs(feet - previous) < 0.01)))
         surface = Math.min(surface, top)
     }
     for (const floor of level.floors) {
       if (target < floor.left || target > floor.left + floor.width) continue
-      if (box.grounded && track?.fixed && leadsTo(track, target, floor))
+      if (settled && track?.fixed && leadsTo(track, target, floor))
         surface = Math.min(surface, floor.top)
       else land(floor.top)
       const ceiling = floor.top + floor.depth + 46
@@ -345,7 +355,7 @@ function moveCrates(level, state, tracks) {
       }
     }
     for (const t of tracks) {
-      const on = ride(t, x, target, feet, next, box.grounded)
+      const on = ride(t, x, target, feet, next, settled)
       if (on !== null) surface = Math.min(surface, on)
     }
     for (const lift of level.lifts)
@@ -358,7 +368,7 @@ function moveCrates(level, state, tracks) {
       if (pad.lever || Math.abs(target - pad.left) > plateEdge) continue
       const amount = plateRise(target - pad.left, state.switches[index])
       if (
-        (box.grounded && Math.abs(box.top - pad.top) < 0.01) ||
+        (settled && Math.abs(box.top - pad.top) < 0.01) ||
         (feet <= pad.top - amount && next >= pad.top - amount)
       ) {
         if (pad.top - amount <= surface) {
@@ -424,7 +434,7 @@ function motion(level, state, role, keys, tracks) {
 
   const riding =
     ground &&
-    tracks.find((t) => covers(t, player.left) && Math.abs(player.top - along(t, player.left, true)) < 0.01)
+    tracks.find((t) => covered(t, player.left) && Math.abs(player.top - along(t, player.left, true)) < 0.01)
   const tilt = riding?.oldGrade || 0
   const icy = riding?.ice
   if (icy) {
@@ -442,8 +452,13 @@ function motion(level, state, role, keys, tracks) {
     if (ground && direction && !player.horizontal) player.horizontal = direction * 0.135
     player.horizontal = approach(player.horizontal, direction * speed, acceleration)
   }
+  // Jumping or stepping off a swing keeps the speed it had.
+  function leave() {
+    player.horizontal = clamp(player.horizontal + riding.shift(player.left), -speed * 1.6, speed * 1.6)
+  }
   if (ground && !player.grounded && riding) {
     player.velocity += Math.min(0, along(riding, player.left) - player.top)
+    if (riding.shift) leave()
   }
   if (direction && direction * player.horizontal >= 0) player.face = direction
   resistance(level, state, role, direction)
@@ -452,7 +467,7 @@ function motion(level, state, role, keys, tracks) {
   const carrier =
     player.grounded &&
     state.crates.find((c) => Math.abs(start - c.oldX) < 34 && Math.abs(player.top - c.oldY + 46) < 0.01)
-  const carry = carrier ? carrier.left - carrier.oldX : 0
+  const carry = carrier ? carrier.left - carrier.oldX : (player.grounded && riding?.shift?.(start)) || 0
   let target = clamp(start + player.horizontal + carry, 16, width - 16)
   function wall(left, right, top, bottom) {
     if (riding?.fixed && joins(riding, left, right, top)) return
@@ -539,7 +554,8 @@ function motion(level, state, role, keys, tracks) {
     player.horizontal = target - start - carry
   player.left = target
   player.walk = Math.sign(player.horizontal)
-  player.velocity = Math.min(8, player.velocity + gravity)
+  const lift = updraft(level, state, player, actorRadius, player.top, gravity)
+  player.velocity = Math.min(8, player.velocity + gravity - lift)
   let next = player.top + player.velocity
   let landed = false
   if (player.velocity < 0) {
@@ -685,6 +701,10 @@ function motion(level, state, role, keys, tracks) {
       }
     }
   }
+  const swing = landed && !ground && tracks.find((t) => t.shift && covers(t, target) && next === along(t, target))
+  // From here on the speed is measured against the bar.
+  if (swing) player.horizontal -= swing.shift(target)
+  if (!landed && player.grounded && riding?.shift) leave()
   player.impact = landed && !player.grounded ? Math.max(0, player.velocity) : 0
   if (landed) {
     if (!player.grounded && player.velocity > 1.6) player.landing = 7
