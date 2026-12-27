@@ -265,6 +265,41 @@ test('design 3 can be finished with every gem', () => {
   assert.ok(state)
 })
 
+test('nobody lands or rides inside the walls beside the baskets of design 4', () => {
+  const level = design(4)
+  for (let left = 40; left <= 100; left += 6)
+    for (let hold = 6; hold <= 80; hold += 4) {
+      const state = begin(level)
+      state.pulleys[0].travel = -160
+      const [fire] = state.players
+      Object.assign(fire, { left, top: 321 })
+      for (let time = 0; time < 200; time++) {
+        advance(level, state, [(time < hold ? 2 : 0) | (time ? 0 : 4), 0])
+        if (fire.grounded && fire.top > 258) assert.ok(fire.left <= 106.5, 'in the wall at ' + fire.left)
+      }
+    }
+  const state = begin(level)
+  Object.assign(state.players[0], { left: 70, top: 641 })
+  Object.assign(state.crates[0], { left: 929, top: 131 })
+  Object.assign(state.players[1], { left: 929, top: 85 })
+  let buried = 0
+  for (let time = 0; time < 400; time++) {
+    advance(level, state, [0, 0])
+    const [crate] = state.crates
+    if (crate.top > 140 && crate.top - 46 < 356 && crate.left + 23 > 934.5) buried++
+  }
+  assert.equal(state.crates[0].top, 451)
+  assert.ok(buried < 15, 'crate in the wall for ' + buried + ' ticks')
+})
+test('design 4 keeps Fire on the upper way until the lever is thrown', () => {
+  const level = design(4)
+  const state = begin(level)
+  const [fire] = state.players
+  Object.assign(fire, { left: 640, top: 136 })
+  for (let time = 0; time < 400; time++) advance(level, state, [2, 0])
+  assert.equal(fire.top, 136)
+})
+
 test('design 4 can be finished with every gem', () => {
   const level = design(4)
   assert.deepEqual(validate(level), [])
