@@ -540,6 +540,55 @@ test('platforms and lifts carry a ball, and a platform waits above one', () => {
   assert.equal(state.balls[1].top, 640)
   near(highest, 498.4, 0.5)
 })
+test('a deck that slides away under a ball drags it along by its rim', () => {
+  for (const travel of [260, -260]) {
+    const level = scene({
+      pads: [{ left: 60, top: 640, channel: 1, lever: false, rest: 0 }],
+      platforms: [{ left: 500, top: 540, width: 330, travel, channel: 1, sideways: true }],
+      balls: [{ left: 665, top: 540 }],
+    })
+    const { state, ball, players } = start(level)
+    place(players[0], 60)
+    const way = Math.sign(travel)
+    // A rolling sphere takes over two sevenths of the speed below it, its drag adds a little.
+    run(level, state, 50, [0, 0], (tick) => {
+      const pace = state.platforms[0].velocity * way
+      if (tick > 20) near(ball.horizontal * way, (pace * 2) / 7 + 0.004 * (tick - 10), 0.05)
+    })
+    assert.equal(state.platforms[0].velocity * way, 1.7)
+    run(level, state, 100, [0, 0], () => near(ball.top, 540, 0.02))
+    assert.ok((ball.left - 665) * way > 40)
+    run(level, state, 500)
+    assert.equal(ball.horizontal, 0)
+    near(ball.top, 540, 0.02)
+  }
+})
+test('a sliding deck waits for a ball in front of it and leaves one at a wall behind', () => {
+  const stage = {
+    pads: [{ left: 60, top: 640, channel: 1, lever: false, rest: 0 }],
+    platforms: [{ left: 500, top: 540, width: 130, travel: 260, channel: 1, sideways: true }],
+  }
+  const ahead = scene({
+    ...stage,
+    floors: [ground, { left: 700, top: 556, width: 60, depth: 20 }],
+    balls: [{ left: 730, top: 556 }],
+  })
+  const { state, ball, players } = start(ahead)
+  place(players[0], 60)
+  run(ahead, state, 300, [0, 0], () => {
+    assert.ok(500 + state.platforms[0].offset + 130 <= ball.left - ballRadius + 0.02)
+  })
+  assert.equal(ball.left, 730)
+  const walled = scene({
+    ...stage,
+    floors: [ground, { left: 640, top: 400, width: 30, depth: 240 }],
+    balls: [{ left: 600, top: 540 }],
+  })
+  const other = start(walled)
+  place(other.players[0], 60)
+  run(walled, other.state, 300, [0, 0], () => assert.ok(other.ball.left <= 640 - ballRadius + 0.02))
+  assert.equal(other.state.platforms[0].offset, 260)
+})
 test('a rising platform or basket cannot press a ball into the edge of a ledge', () => {
   // The ledge begins exactly where the deck ends, so its corner comes down on the crown of the ball.
   const ledge = { left: 450, top: 347, width: 128, depth: 24 }

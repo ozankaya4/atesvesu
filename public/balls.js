@@ -220,7 +220,10 @@ function surroundings(level, state, { tracks, gates, plates }, ball) {
     if (!close(left - 6, left + width + 6, Math.min(...ends) - reach, Math.max(...ends) + reach + 22))
       continue
     if (track.solid) {
-      const details = { shiftTop: track.top - track.previous }
+      const details = {
+        shiftLeft: track.left - (track.before || track).left,
+        shiftTop: track.top - track.previous,
+      }
       shapes.push(slab(left, left + width, track.top, track.top + platformDepth, details))
       continue
     }
@@ -292,7 +295,7 @@ function settle(ball, shapes, share, step, stoneOnly) {
     let deepest
     let owner
     for (const shape of shapes) {
-      if (stoneOnly && (!shape.sides || shape.crate || shape.shiftTop)) continue
+      if (stoneOnly && (!shape.sides || shape.crate || shape.shiftTop || shape.shiftLeft)) continue
       const contact = touch(shape, ball, share)
       // The deepest contact first: a seam between level floors then never catches the ball.
       if (contact && contact.depth > (deepest?.depth ?? 1e-7)) {
@@ -469,7 +472,8 @@ export function moveBalls(level, state, scene, gravity, width, height) {
   for (const { ball, still, step } of plans) {
     const { support } = step
     const speed = Math.abs(ball.horizontal) + Math.abs(ball.velocity)
-    const fixed = support && !support.shape.track && !support.shape.crate && !support.shape.shiftTop
+    const { track, crate, shiftLeft, shiftTop } = support?.shape || {}
+    const fixed = support && !track && !crate && !shiftLeft && !shiftTop
     const moved = Math.abs(ball.left - ball.oldX) + Math.abs(ball.top - ball.oldY)
     // Resting stone lies still instead of creeping, also when it is wedged between two edges.
     const pinned = step.wall && moved < 0.02 && speed < 0.3
