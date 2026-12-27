@@ -124,7 +124,7 @@ test('the crate of design 10 comes back from every wall it can be pushed to', ()
   // Pushed as far as it goes, then from the other side. The last number is where it has to get.
   for (const [spot, start, keys, behind, beyond] of [
     [[200, 646], [250, 646], 1, [20, 640], 640],
-    [[960, 646], [915, 646], 2, [1180, 660], 640],
+    [[960, 646], [915, 646], 2, [1180, 648], 640],
     [[1000, 560], [955, 560], 2, [1180, 524], 300],
   ]) {
     const state = stage(level, start, aside, { crate: spot })
@@ -147,16 +147,18 @@ test('both players can get over the crate of design 10 at the ends where it stop
     [0, [103, 646], [170, 646], -1, [80, 126, 600]],
     [0, [1143, 666], [1070, 666], 1, [1120, 1166, 620]],
     [1, [1143, 666], [1070, 666], 1, [1120, 1166, 620]],
+    [0, [1132, 666], [1040, 666], 1, [1108, 1166, 616]],
+    [1, [1120, 666], [1040, 666], 1, [1096, 1154, 616]],
     [0, [1142, 530], [1040, 560], 1, [1119, 1166, 484]],
     [0, [324, 503], [250, 512.5], 1, [300, 348, 457]],
     [0, [324, 503], [400, 503], -1, [300, 348, 457]],
   ]) {
     const level = design(10)
-    const { state, leap, until } = player(level)
+    const { state, leap, until, wait } = player(level)
     Object.assign(state.crates[0], { left: crate[0], top: crate[1] })
     Object.assign(state.players[1 - role], { left: aside[0], top: aside[1] })
     Object.assign(state.players[role], still, { left: start[0], top: start[1] - 0.5 })
-    until(role, 0, (actor) => actor.grounded)
+    wait(40)
     leap(role, direction, [...landing, 16.1], true)
     until(role, direction > 0 ? 2 : 1, (actor) => (actor.left - crate[0]) * direction > 34)
   }
