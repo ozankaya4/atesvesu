@@ -212,8 +212,8 @@ function moveSwing(level, state, index, gravity) {
     const riding =
       actor.grounded && covers(before, actor.left) && Math.abs(actor.top - along(before, actor.left)) < 0.01
     // Feet that speed the rider up push the bar the other way. Braking drags it along.
-    if (riding) impulse -= (actor.horizontal - drive.gait[role]) * (actor.top - top)
-    drive.gait[role] = riding ? actor.horizontal : 0
+    if (riding) impulse -= (actor.horizontal - (drive.gait[role] ?? actor.horizontal)) * (actor.top - top)
+    drive.gait[role] = riding ? actor.horizontal : null
   })
   // A faint draught keeps an empty bar alive.
   const draught = 0.0000026 * Math.sin(state.ticks * Math.sqrt(gravity / drop) + index * 1.7)

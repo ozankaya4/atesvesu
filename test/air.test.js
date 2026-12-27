@@ -149,3 +149,61 @@ test('the right basket can hang at another height and both still move together',
   assert.equal(left.top, basketTop(pulley, 0, -120))
   assert.equal(state.crates[0].top, 430)
 })
+
+test('a crate in the jet stops below any stone above it', () => {
+  const fans = [{ left: 348, top: 640, width: 104, reach: 280 }]
+  const [ground] = scene().floors
+  const rampAt = (ceiling) => ({ left: 360, top: 440, width: 120, end: 480, ceiling })
+  const deck = { left: 340, top: 450, width: 130, travel: -20, channel: 0 }
+  for (const [parts, limit] of [
+    [{ floors: [ground, { left: 410, top: 440, width: 200, depth: 24 }] }, 510],
+    [{ ramps: [rampAt(true)] }, 507],
+    [{ ramps: [rampAt(false)] }, 526],
+    [{ platforms: [deck] }, 518],
+  ]) {
+    const level = scene({ fans, crates: [{ left: 400, top: 640 }], ...parts })
+    const state = begin(level)
+    let highest = 640
+    for (let tick = 0; tick < 700; tick++) {
+      advance(level, state, [0, 0])
+      highest = Math.min(highest, state.crates[0].top)
+    }
+    assert.ok(highest >= limit - 0.01 && highest < limit + 12, highest + ' under ' + limit)
+  }
+})
+test('a swing does not lift its rider or crate into a slab', () => {
+  const swings = [{ center: 600, top: 300, width: 120, drop: 220, start: -0.5 }]
+  const slab = { left: 640, top: 440, width: 300, depth: 32 }
+  const bar = swingBar(swings[0], -0.5)
+  const middle = bar.left + bar.width / 2
+  const surface = along(bar, middle)
+  const level = scene({ swings, floors: [...scene().floors, slab] })
+  const state = begin(level)
+  Object.assign(state.players[0], { left: middle, top: surface })
+  const cargo = { ...level, crates: [{ left: middle, top: surface }] }
+  const loaded = begin(cargo)
+  for (let tick = 0; tick < 600; tick++) {
+    advance(level, state, [0, 0])
+    advance(cargo, loaded, [0, 0])
+    const [player] = state.players
+    if (player.left + 12 > 640 && player.top > 472) assert.ok(player.top - 45 >= 471.9)
+    const [crate] = loaded.crates
+    if (crate.left + 23 > 640 && crate.top > 472) assert.ok(crate.top - 46 >= 471.9)
+  }
+})
+test('landing on a bar at a run does not kick it back', () => {
+  const level = scene({ swings: [{ center: 600, top: 200, width: 160, drop: 200, start: 0 }] })
+  const state = begin(level)
+  Object.assign(state.players[0], {
+    left: 590,
+    top: 396,
+    horizontal: speed,
+    velocity: 0,
+    grounded: false,
+    grace: 0,
+  })
+  for (let tick = 0; tick < 30 && !state.players[0].grounded; tick++) advance(level, state, [2, 0])
+  assert.ok(state.players[0].grounded)
+  advance(level, state, [2, 0])
+  assert.ok(state.swings[0].velocity > -0.0015, 'bar moved at ' + state.swings[0].velocity)
+})

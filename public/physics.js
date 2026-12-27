@@ -269,6 +269,31 @@ function meets(track, next) {
 function handover(track, next, position) {
   return track?.fixed && covers(next, position) && !covers(track, position) && meets(track, next)
 }
+// A basket can carry someone alongside a wall they already overlap. Ease them out of it.
+const easing = (track) => (track && !track.fixed && !track.pivot && !track.shift && !track.solid ? 1.5 : 0)
+// The first underside a crate meets on its way up, anywhere across its width.
+function crateCeiling(level, tracks, start, target, head, nextHead) {
+  const undersides = [
+    ...level.floors.map((floor) => [floor, floor.top + floor.depth]),
+    ...(level.ramps || []).map((ramp) =>
+      ramp.ceiling
+        ? [ramp, rampUnderside(ramp, target, 23), rampUnderside(ramp, start, 23)]
+        : [ramp, Math.max(ramp.top, ramp.end)],
+    ),
+    ...tracks
+      .filter((track) => track.solid)
+      .map((track) => [track, track.top + platformDepth, track.previous + platformDepth]),
+  ]
+  return Math.max(
+    -Infinity,
+    ...undersides
+      .filter(
+        ([{ left, width: span }, underside, previous = underside]) =>
+          target + 23 > left && target - 23 < left + span && head >= previous - 0.01 && nextHead < underside,
+      )
+      .map(([, underside]) => underside),
+  )
+}
 function moveCrates(level, state, tracks) {
   // Resolve simultaneous pushes before either player moves. Opposite inputs cancel.
   for (const box of state.crates) {
@@ -309,8 +334,9 @@ function moveCrates(level, state, tracks) {
     let target = clamp(x + box.horizontal + carry, 23, width - 23)
     const block = (left, right, top, bottom, margin = 23) => {
       if (top >= bottom || feet <= top + 0.01 || feet - 46 >= bottom - 0.01) return
-      if (x <= left) target = Math.min(target, Math.max(x, left - margin))
-      if (x >= right) target = Math.max(target, Math.min(x, right + margin))
+      const ease = easing(track)
+      if (x <= left) target = Math.min(target, Math.max(x - ease, left - margin))
+      if (x >= right) target = Math.max(target, Math.min(x + ease, right + margin))
     }
     for (const floor of level.floors) {
       if (track?.fixed && joins(track, floor.left, floor.left + floor.width, floor.top)) continue
@@ -359,6 +385,11 @@ function moveCrates(level, state, tracks) {
     box.velocity = Math.min(8, box.velocity + gravity - lift)
     const settled = box.grounded && lift <= gravity
     let next = feet + box.velocity
+    const below = crateCeiling(level, tracks, x, target, feet - 46, next - 46) + 46
+    if (next < below) {
+      next = below
+      box.velocity = 0
+    }
     let surface = Infinity
     let rise = 0
     const land = (top, previous = top) => {
@@ -369,11 +400,6 @@ function moveCrates(level, state, tracks) {
       if (target < floor.left || target > floor.left + floor.width) continue
       if (settled && track?.fixed && leadsTo(track, target, floor)) surface = Math.min(surface, floor.top)
       else land(floor.top)
-      const ceiling = floor.top + floor.depth + 46
-      if (feet >= ceiling && next < ceiling) {
-        next = ceiling
-        box.velocity = 0
-      }
     }
     for (const t of tracks) {
       let on = ride(t, x, target, feet, next, settled)
@@ -400,6 +426,14 @@ function moveCrates(level, state, tracks) {
       }
     }
     let landed = surface !== Infinity
+    // A swing on its way up stops lifting the crate where stone is above it.
+    if (surface < feet && track?.shift) {
+      const room = crateCeiling(level, tracks, x, target, feet - 46, surface - 46) + 46
+      if (surface < room) {
+        next = room
+        landed = false
+      }
+    }
     box.impact = landed && !box.grounded ? Math.max(0, box.velocity) : 0
     if (track?.release && box.grounded && landed) {
       const launch = track.release * (x - track.left - track.width / 2)
@@ -495,8 +529,9 @@ function motion(level, state, role, keys, tracks) {
     if (riding?.fixed && joins(riding, left, right, top)) return
     if (top >= bottom || player.top <= top || player.top - actorHeight >= bottom) return
     // A lift can bring the body alongside a ledge already inside its outer margin.
-    if (start <= left) target = Math.min(target, Math.max(start, left - actorRadius))
-    else if (start >= right) target = Math.max(target, Math.min(start, right + actorRadius))
+    const ease = easing(riding)
+    if (start <= left) target = Math.min(target, Math.max(start - ease, left - actorRadius))
+    else if (start >= right) target = Math.max(target, Math.min(start + ease, right + actorRadius))
   }
   function walls() {
     for (const floor of level.floors)
@@ -667,6 +702,7 @@ function motion(level, state, role, keys, tracks) {
         (t) =>
           !t.solid &&
           covers(t, target) &&
+          (t.fixed || Math.abs(along(t, target) - floor.top) < 3) &&
           (t.left === floor.left + floor.width || t.left + t.width === floor.left),
       )
     )
@@ -713,7 +749,10 @@ function motion(level, state, role, keys, tracks) {
     if (player.velocity >= 0) catchOn(lift.left, lift.width, top, previous)
   }
   const beneath = ({ left, width: span }) => target + actorRadius > left && target - actorRadius < left + span
-  if (landed && next < player.top && supports.some((deck) => next === deck.top)) {
+  const lifted =
+    supports.some((deck) => next === deck.top) ||
+    tracks.some((track) => track.shift && covers(track, target) && next === along(track, target))
+  if (landed && next < player.top && lifted) {
     const undersides = [
       ...level.floors.filter(beneath).map((floor) => floor.top + floor.depth),
       ...ceilings(level)
