@@ -5,7 +5,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY server.js editor-server.js ./
 COPY admin admin
 COPY public public
-COPY test/*.test.js test/
+COPY test test
 ENV HOST=0.0.0.0 PORT=3100
 USER node
 CMD ["node","server.js"]
