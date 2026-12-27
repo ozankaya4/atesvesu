@@ -843,6 +843,21 @@ function chain(x, y, endX, endY, offset = 0) {
   }
   brush.restore()
 }
+// A level chain disappears behind the walls between its two wheels.
+function chainBehindStone(level, left, right, height, offset) {
+  brush.save()
+  brush.beginPath()
+  brush.rect(left - 8, height - 10, right - left + 16, 20)
+  for (const floor of level.floors) {
+    const from = Math.max(left, floor.left)
+    const to = Math.min(right, floor.left + floor.width)
+    const crossed = floor.top < height && floor.top + floor.depth > height
+    if (crossed && from < to) brush.rect(from, height - 10, to - from, 20)
+  }
+  brush.clip('evenodd')
+  chain(left, height, right, height, offset)
+  brush.restore()
+}
 function deck(x, y, w) {
   box(x, y, w, 20, fade(y, 20, '#e4a449', '#734326', '#352420'), 4, '#151e18', 3)
   box(x + 1, y, w - 2, 5, '#ffe792', 2)
@@ -938,7 +953,7 @@ function machinery(level, state) {
   })
   state.pulleys.forEach(({ travel, loads }, i) => {
     const { centers, width, axle } = level.pulleys[i]
-    chain(centers[0] + 23, axle - 23, centers[1] - 23, axle - 23, -travel)
+    chainBehindStone(level, centers[0] + 23, centers[1] - 23, axle - 23, -travel)
     centers.forEach((x, side) => {
       const sign = side ? -1 : 1
       const y = basketTop(level.pulleys[i], side, travel)
