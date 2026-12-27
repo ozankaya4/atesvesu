@@ -1,5 +1,5 @@
 import { course, workshops } from './levels.js'
-import { nodes, unlocked } from './tree.js'
+import { nodes, unlocked, finished } from './tree.js'
 import { formatTime, elapsed } from './physics.js'
 
 export const icon = (name) =>
@@ -126,13 +126,13 @@ export function tree(scores, inRoom, local) {
     return `<path d="M${source.left} ${source.top} L${node.left} ${node.top}" stroke="${scores[source.id] ? '#ffda45' : '#805b2b'}"/>`
   })
   const stones = nodes.map(({ id, kind, left, top }) => {
-    const state = scores[id] ? 'done' : unlocked(id, scores) ? 'open' : 'locked'
+    const state = finished(scores[id]) ? 'done' : unlocked(id, scores) ? 'open' : 'locked'
     const label = id + '. ' + course(id).name + (state === 'locked' ? ' · Kilitli' : '')
     return `<button class="stone ${state}" data-action="stone${id}" title="${label}" aria-label="${label}" style="left:${left / 12}%;top:${top / 8.5}%" ${state === 'locked' ? 'disabled' : ''}>${stone(kind, state, id, scores[id]?.rank)}</button>`
   })
   return `<div class="corner left">${round(inRoom ? 'askQuit' : 'back', local ? 'Ana menü' : inRoom ? 'Odadan ayrıl' : 'Geri', inRoom ? 'house' : 'arrow-left')}</div>
     <div class="corner right">${button('workshop', 'Atölye', 'star', 'tool')}</div>
-    <div class="map-head"><h2>Bölümler</h2><b>${Object.keys(scores).length} / 32</b></div>
+    <div class="map-head"><h2>Bölümler</h2><b>${Object.values(scores).filter(finished).length} / 32</b></div>
     <div class="tree"><svg viewBox="0 0 1200 850" preserveAspectRatio="none"><g stroke-width="22">${paths.join('').replaceAll(/stroke="#[a-f\d]+"/g, 'stroke="#101710"')}</g><g stroke-width="13">${paths.join('')}</g></svg>${stones.join('')}</div>
     <div class="legend">${Object.entries(hintNames)
       .map(([type, label]) => '<span>' + stone(type) + label + '</span>')
@@ -153,7 +153,7 @@ export function levelDetails(id, record, inRoom, fromMenu) {
     <div class="row">${hintNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</div>`
   }
     <p>${level.hint}</p>
-    ${record ? '<div class="meter">En iyi süre &nbsp; ' + formatTime(record.ticks) + ' · ' + record.rank + '</div>' : ''}
+    ${finished(record) ? '<div class="meter">En iyi süre &nbsp; ' + formatTime(record.ticks) + ' · ' + record.rank + '</div>' : ''}
     ${button('select' + id, inRoom ? 'Başla' : fromMenu ? 'Arkadaşını Davet Et' : 'Bu Bölümü Seç', fromMenu ? 'users-round' : 'play')}
     ${fromMenu ? button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt') : ''}
     ${button(level.practice ? 'workshop' : 'close', 'Geri', 'arrow-left', 'minor')}`
@@ -162,7 +162,7 @@ export function result(room) {
   const { game, level, scores } = room
   const count = course(level).gems.length
   const next = nodes.filter((node) => node.parent === level)
-  const complete = Object.keys(scores).length === nodes.length
+  const complete = nodes.every(({ id }) => finished(scores[id]))
   return `<section class="panel"><h2>${complete ? 'Tapınak tamamlandı!' : 'Bölüm tamamlandı!'}</h2>
     <h3>${level}. ${course(level).name}</h3>
     <div class="row">${icon('clock')}${formatTime(elapsed(game))} ${icon('gem')}${game.found.toString(2).replaceAll('0', '').length}/${count} ${icon('trophy')}${game.rank}</div>

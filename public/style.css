@@ -825,7 +825,20 @@ body.map main {
 @media (pointer: coarse) and (orientation: landscape) {
   #game {
     width: min(100vw, 158dvh);
-    align-self: start;
+    align-self: end;
+  }
+  /* The strip above the scene holds the clock, so that it covers no gem. */
+  #hud {
+    padding-top: 3px;
+  }
+  #hud .meter,
+  #hud .round {
+    height: 9dvh;
+    min-height: 0;
+    padding-block: 0;
+  }
+  #hud .round {
+    width: 9dvh;
   }
   #pad {
     bottom: max(4px, env(safe-area-inset-bottom));

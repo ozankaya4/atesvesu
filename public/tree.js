@@ -26,11 +26,23 @@ export function unlocked(id, scores) {
   return !!node && (!node.parent || !!scores[node.parent])
 }
 
+// A level whose layout was replaced after it was finished. It keeps the way open but has no result yet.
+const passed = { ticks: 0, rank: '' }
+export const finished = (record) => !!record?.rank
+
+// Levels between the two counts were redrawn since the last visit, so their old results mean nothing now.
+export function renew(scores, seen, drawn) {
+  const result = { ...scores }
+  for (let id = seen + 1; id <= drawn; id++) if (result[id]) result[id] = { ...passed }
+  return result
+}
+
 export function cleanScores(input) {
   const scores = {}
   for (const { id } of nodes) {
     const record = input?.[id]
-    if (
+    if (unlocked(id, scores) && record?.ticks === 0 && record.rank === '') scores[id] = { ...passed }
+    else if (
       unlocked(id, scores) &&
       Number.isInteger(record?.ticks) &&
       record.ticks > 0 &&
@@ -47,10 +59,12 @@ export function combine(scores, extra) {
   const result = { ...scores }
   for (const [id, record] of Object.entries(extra)) {
     const best = result[id]
-    result[id] = {
-      ticks: Math.min(best?.ticks ?? Infinity, record.ticks),
-      rank: best?.rank < record.rank ? best.rank : record.rank,
-    }
+    if (!finished(best)) result[id] = { ...record }
+    else if (finished(record))
+      result[id] = {
+        ticks: Math.min(best.ticks, record.ticks),
+        rank: best.rank < record.rank ? best.rank : record.rank,
+      }
   }
   return result
 }

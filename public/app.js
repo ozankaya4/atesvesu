@@ -1,6 +1,7 @@
 import * as view from './views.js'
 import { levels, course } from './levels.js'
-import { cleanScores, combine, unlocked } from './tree.js'
+import { designs } from './designs.js'
+import { cleanScores, combine, unlocked, finished, renew } from './tree.js'
 import {
   formatTime,
   elapsed,
@@ -38,6 +39,10 @@ function save(name, value, storage = 'localStorage') {
     if (storage === 'localStorage') toast('Bu tarayıcıda ilerleme kaydedilemiyor.')
   }
 }
+function saveScores() {
+  save('scores', scores)
+  save('drawn', designs.length)
+}
 let version, editorEnabled
 const published = await fetch('/campaign.json', { cache: 'no-store' })
   .then((res) => {
@@ -56,9 +61,14 @@ let scores = cleanScores(load('scores', {})),
   sound = load('sound', true),
   wasd = load('wasd', true),
   fireWasd = load('fire-wasd', false)
+const drawn = load('drawn', 0)
+if (Object.keys(scores).length && drawn < designs.length) {
+  scores = renew(scores, drawn, designs.length)
+  saveScores()
+}
 const keyboard = new SharedKeyboard()
 let role = 0,
-  selected = levels.find((level) => unlocked(level.id, scores) && !scores[level.id])?.id || 1
+  selected = levels.find((level) => unlocked(level.id, scores) && !finished(scores[level.id]))?.id || 1
 let screen,
   room,
   socket,
@@ -74,6 +84,7 @@ let frame,
   frameAt,
   localAt,
   readyAt = 0,
+  hintUntil = 0,
   lastCue = '',
   sent = [],
   lastHud = '',
@@ -351,7 +362,7 @@ function showRoom(message) {
   }
   if (room.mode === 'won') {
     scores = combine(cleanScores(load('scores', scores)), room.scores)
-    save('scores', scores)
+    saveScores()
     tone([392, 494, 587, 784], 0.14)
     display('won', view.result(room))
     return
@@ -368,6 +379,9 @@ function showRoom(message) {
   effects = frame = previous = null
   drift = { left: 0, top: 0 }
   readyAt = performance.now() + (room.game.ticks === 0 ? 1550 : wasPlaying ? 720 : 1000)
+  // The game starts meanwhile, but the hint stays long enough to read or until the first key.
+  hintUntil =
+    room.game.ticks || held.size || pointers.size ? 0 : readyAt + 40 * course(room.level).hint.length
   if (room.local) {
     frame = room.game
     if (!frame.ticks) room.clock = readyAt
@@ -516,7 +530,7 @@ function loop(stamp) {
   const cue =
     game.dead >= 0
       ? 'lost'
-      : game.ticks === 0 && stamp < readyAt
+      : (game.ticks === 0 && stamp < readyAt) || stamp < hintUntil
         ? 'start'
         : !game.finishedAt && game.players.every((player) => player.ready) && missingCrystal(level, game)
           ? 'gem'
@@ -544,7 +558,8 @@ const actions = {
   workshop: () => modalView('workshop', view.workshop()),
   back: () => (mapSource === 'menu' ? home() : invitation()),
   invite: invitation,
-  local: () => offerLocal(levels.find((level) => unlocked(level.id, scores) && !scores[level.id])?.id || 1),
+  local: () =>
+    offerLocal(levels.find((level) => unlocked(level.id, scores) && !finished(scores[level.id]))?.id || 1),
   swap: () => {
     fireWasd = !fireWasd
     save('fire-wasd', fireWasd)
@@ -669,6 +684,7 @@ document.addEventListener('click', (event) => {
 })
 
 function controls() {
+  if (held.size || pointers.size) hintUntil = 0
   if (room?.local) {
     keyboard.update(held, fireWasd)
     return

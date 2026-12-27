@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer, WebSocket } from 'ws'
 import { levels, course } from './public/levels.js'
-import { cleanScores, combine, unlocked } from './public/tree.js'
+import { cleanScores, combine, unlocked, finished } from './public/tree.js'
 import { advance, begin, stepMs, elapsed } from './public/physics.js'
 
 const token = () => randomBytes(24).toString('base64url')
@@ -227,7 +227,8 @@ export function createGame({
           const shared = Object.fromEntries(
             Object.entries(partner.scores).filter(([id]) => client.scores[id]),
           )
-          const next = levels.find((level) => !shared[level.id] && unlocked(level.id, shared))?.id || 1
+          const next =
+            levels.find((level) => !finished(shared[level.id]) && unlocked(level.id, shared))?.id || 1
           pair(make(partner, Math.random() < 0.5 ? 0 : 1, shared, next), client)
         }
       }
