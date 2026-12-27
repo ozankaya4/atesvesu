@@ -24,6 +24,7 @@ const plateBottom = plateDwell + plateTravel
 const directionOf = (keys) => Number(!!(keys & rightKey)) - Number(!!(keys & leftKey))
 export const poolDepth = 14
 const gravity = 0.07
+const edgeSlide = 24
 const approach = (value, goal, amount) => value + clamp(goal - value, -amount, amount)
 export const elapsed = (state) => state.finishedAt || state.ticks
 export const stepMs = 1000 / 60
@@ -374,6 +375,18 @@ function moveCrates(level, state, tracks) {
   }
 }
 
+// Level decks that move up during this tick.
+function rising(level, state, tracks) {
+  const lifts = level.lifts.map(({ left, width, top }) => ({
+    left,
+    width,
+    top: liftTop(top, state.ticks),
+    previous: liftTop(top, state.ticks - 1),
+  }))
+  const baskets = tracks.filter((track) => !track.ice && !track.pivot)
+  return [...lifts, ...baskets].filter((deck) => deck.top < deck.previous)
+}
+
 function motion(level, state, role, keys, tracks) {
   const player = state.players[role]
   const direction = directionOf(keys)
@@ -432,6 +445,26 @@ function motion(level, state, role, keys, tracks) {
   }
   for (const floor of level.floors) {
     wall(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth)
+  }
+  // Ease a rider out from under a ledge while the lift closes in on it, before the head gets there.
+  const supports = rising(level, state, tracks)
+  const support =
+    player.grounded &&
+    supports.find(
+      (deck) => covers(deck, start, actorRadius) && Math.abs(player.top - deck.previous) < 0.01,
+    )
+  if (support) {
+    for (const floor of level.floors) {
+      const gap = support.top - actorHeight - floor.top - floor.depth
+      const right = floor.left + floor.width
+      if (support.top <= floor.top || gap >= edgeSlide) continue
+      const margin = actorRadius - Math.max(0, gap)
+      if (start > floor.left + floor.width / 2) {
+        if (right + actorRadius - start <= edgeSlide && support.left + support.width > right + actorRadius)
+          target = Math.max(target, right + margin)
+      } else if (start - floor.left + actorRadius <= edgeSlide && support.left < floor.left - actorRadius)
+        target = Math.min(target, floor.left - margin)
+    }
   }
   for (const [index, gate] of level.gates.entries()) {
     const bottom = gate.top - state.gates[index] * gateLength
@@ -507,6 +540,15 @@ function motion(level, state, role, keys, tracks) {
     next = top
     landed = true
   }
+  // Follow the support first. A ledge on the way down can then catch the feet as it sinks past.
+  if (carrier && Math.abs(target - carrier.left) < 34) next = carrier.top - carrier.rise - 46
+  for (const lift of level.lifts)
+    if (
+      player.grounded &&
+      Math.abs(player.top - liftTop(lift.top, state.ticks - 1)) < 0.01 &&
+      covers(lift, target)
+    )
+      next = liftTop(lift.top, state.ticks)
   for (const floor of level.floors) {
     // At a join the centre of the foot transfers the weight, not the outer edge.
     if (
@@ -549,22 +591,26 @@ function motion(level, state, role, keys, tracks) {
     }
   }
   for (const crate of state.crates) {
-    const surface = crate.top - crate.rise - 46
-    if (carrier === crate && Math.abs(target - crate.left) < 34) next = surface
-    catchOn(crate.left - 22, 44, surface, crate.oldY - 46)
+    catchOn(crate.left - 22, 44, crate.top - crate.rise - 46, crate.oldY - 46)
   }
   for (const lift of level.lifts) {
     const previous = liftTop(lift.top, state.ticks - 1)
     const top = liftTop(lift.top, state.ticks)
-    if (
-      player.grounded &&
-      Math.abs(player.top - previous) < 0.01 &&
-      target >= lift.left &&
-      target <= lift.left + lift.width
-    ) {
-      next = top
-    }
     if (player.velocity >= 0) catchOn(lift.left, lift.width, top, previous)
+  }
+  if (landed && next < player.top && supports.some((deck) => next === deck.top)) {
+    for (const floor of level.floors) {
+      const underside = floor.top + floor.depth
+      if (
+        target + actorRadius > floor.left &&
+        target - actorRadius < floor.left + floor.width &&
+        player.top - actorHeight >= underside - 0.01 &&
+        next - actorHeight < underside
+      ) {
+        next = underside + actorHeight
+        landed = false
+      }
+    }
   }
   player.impact = landed && !player.grounded ? Math.max(0, player.velocity) : 0
   if (landed) {

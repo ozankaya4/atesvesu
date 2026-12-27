@@ -380,3 +380,101 @@ test('both elements accelerate gradually to the same steady pace in either direc
   assert.ok(Math.abs(fire.left - start - 135) < 0.001)
   assert.equal(water.horizontal, -fire.horizontal)
 })
+const embedded = (level, body) =>
+  level.floors.some(
+    (floor) =>
+      body.left > floor.left + 1 &&
+      body.left < floor.left + floor.width - 1 &&
+      body.top > floor.top + 3 &&
+      body.top - actorHeight < floor.top + floor.depth - 3,
+  )
+test('a rising lift slides its rider clear of the ledge above instead of through it', () => {
+  let rides = 0
+  for (const level of levels) {
+    for (const lift of level.lifts) {
+      for (const offset of [-11, -6, 0, 6, lift.width / 2, lift.width - 6, lift.width, lift.width + 11]) {
+        for (const keys of [0, 1, 2]) {
+          const state = begin(level)
+          const rider = state.players[0]
+          Object.assign(state.players[1], level.exits[1])
+          Object.assign(rider, { left: lift.left + offset, top: lift.top })
+          if (rider.left < 16 || rider.left > 1184 || embedded(level, rider)) continue
+          rides++
+          for (let tick = 0; tick < 130 && state.dead < 0; tick++) {
+            const before = rider.left
+            // Settle first, then lean towards either side during the whole ascent.
+            advance(level, state, [tick < 32 ? 0 : keys, 0])
+            assert.ok(!embedded(level, rider), `level ${level.id}, offset ${offset}, keys ${keys}, tick ${tick}`)
+            assert.ok(Math.abs(rider.left - before) < 6)
+          }
+        }
+      }
+    }
+  }
+  assert.ok(rides > 100)
+})
+test('a lift with a ceiling above it lets go of the rider', () => {
+  const level = {
+    ...levels[0],
+    pads: [],
+    gates: [],
+    pools: [],
+    crates: [],
+    floors: [
+      { left: 0, top: 640, width: 1200, depth: 40 },
+      { left: 300, top: 480, width: 500, depth: 30 },
+    ],
+    lifts: [{ left: 450, width: 130, top: 638 }],
+  }
+  const state = begin(level)
+  Object.assign(state.players[1], { left: 60, top: 640 })
+  const rider = Object.assign(state.players[0], { left: 515, top: 638 })
+  for (let tick = 0; tick < 240; tick++) {
+    advance(level, state, [0, 0])
+    assert.ok(rider.top - actorHeight >= 510 - 0.01)
+  }
+  assert.equal(state.dead, -1)
+  assert.ok(rider.grounded)
+})
+test('a sinking crate leaves its rider on the ledge beside it', () => {
+  const level = {
+    ...levels[0],
+    pads: [],
+    gates: [],
+    pools: [],
+    lifts: [],
+    floors: [
+      { left: 0, top: 640, width: 1200, depth: 40 },
+      { left: 646, top: 252, width: 300, depth: 30 },
+    ],
+    crates: [{ left: 620, top: 270 }],
+  }
+  const state = begin(level)
+  Object.assign(state.players[1], { left: 60, top: 640 })
+  const rider = Object.assign(state.players[0], { left: 648, top: 224 })
+  for (let tick = 0; tick < 200; tick++) {
+    advance(level, state, [0, 0])
+    assert.ok(!embedded(level, rider))
+  }
+  assert.equal(rider.top, 252)
+})
+test('a sinking lift leaves its rider on a ledge that shares the footing', () => {
+  const level = {
+    ...levels[0],
+    pads: [],
+    gates: [],
+    pools: [],
+    crates: [],
+    floors: [
+      { left: 0, top: 640, width: 1200, depth: 40 },
+      { left: 600, top: 560, width: 300, depth: 30 },
+    ],
+    lifts: [{ left: 460, width: 140, top: 638 }],
+  }
+  const state = begin(level)
+  Object.assign(state.players[1], { left: 60, top: 640 })
+  state.ticks = 120
+  const rider = Object.assign(state.players[0], { left: 595, top: 638 - 60 * 2.36 })
+  for (let tick = 0; tick < 100; tick++) advance(level, state, [0, 0])
+  assert.equal(rider.top, 560)
+})
