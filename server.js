@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { randomBytes, createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { extname, join, relative } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer, WebSocket } from 'ws'
 import { levels, course } from './public/levels.js'
@@ -24,7 +25,15 @@ function assets() {
   for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (!item.isFile() || !mime[extname(item.name)]) continue
     const path = join(item.parentPath, item.name)
-    files.set('/' + relative(root, path), { type: mime[extname(item.name)], body: readFileSync(path) })
+    const body = readFileSync(path)
+    const type = mime[extname(item.name)]
+    files.set('/' + relative(root, path), {
+      type,
+      body,
+      // Weak, because the compressed and plain bodies share it.
+      tag: 'W/"' + createHash('sha256').update(body).digest('base64url').slice(0, 22) + '"',
+      packed: /^text|svg/.test(type) ? gzipSync(body, { level: 9 }) : null,
+    })
   }
   return files
 }
@@ -66,8 +75,14 @@ export function createGame({
     }
     const file = files.get(path === '/' ? '/index.html' : path)
     if (!file || !['GET', 'HEAD'].includes(req.method)) return res.writeHead(404).end()
-    res.writeHead(200, { 'Content-Type': file.type, 'Content-Length': file.body.length })
-    res.end(file.body)
+    res.setHeader('ETag', file.tag)
+    if (file.packed) res.setHeader('Vary', 'Accept-Encoding')
+    if (req.headers['if-none-match']?.split(/,\s*/).includes(file.tag)) return res.writeHead(304).end()
+    const packed = file.packed && /\bgzip\b/.test(req.headers['accept-encoding'])
+    if (packed) res.setHeader('Content-Encoding', 'gzip')
+    const body = packed ? file.packed : file.body
+    res.writeHead(200, { 'Content-Type': file.type, 'Content-Length': body.length })
+    res.end(req.method === 'HEAD' ? '' : body)
   })
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false })
   const rooms = new Set(),
