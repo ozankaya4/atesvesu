@@ -863,7 +863,7 @@ export const designs = [
     id: 8,
     kind: 'duo',
     name: 'Kutuya Karşı Kutu',
-    hint: "Su sarı düğmede beklesin, Ateş kutusunu sepete itip üstünde kalsın. Zincir Su'nun kutusunu kaldırır. Kutu yeşil düğmeye oturunca zemin ve alt geçitler açılır. Son kutu kapılara basamak olur.",
+    hint: "Su sarı düğmede beklesin. Ateş, kutusunu sepete itip üstünde kalsın: Su'nun kutusu yükselir. Kutu yeşil düğmeye oturunca yol açılır. Su mor kolu çeksin, son kutu kapılara basamak olsun.",
     par: 75,
     floors: [
       { left: 63, top: 115, width: 1065, depth: 28 },
@@ -1189,7 +1189,7 @@ export const designs = [
     id: 10,
     kind: 'gem',
     name: 'Sandık Sal, Top Anahtar',
-    hint: "Su düğmeye bassın, Ateş platformla çıkıp sandığı indirsin. Sandık, Su'yu lavın üstünden taşıyan bir sal olur. Yukarıda Su topu düşürsün, Ateş onu zehrin üstünden düğmeye geri yollasın.",
+    hint: "Su sarı düğmeye bassın, Ateş platformla çıkıp sandığı indirsin. Sandık, Su'yu lavın üstünden taşır. Yukarıda Su topu düşürsün, Ateş onu zehrin üstünden mor düğmeye yollasın: elmasın yolu açılır.",
     par: 120,
     floors: [
       { left: 0, top: 640, width: 80, depth: 8 },

@@ -120,7 +120,6 @@ const crate = 'Sandığı itip düğmenin üstünde bırakın.'
 const crystal = 'Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.'
 const lift = 'Hareketli taşı bekleyin, yükselince üst kata atlayın.'
 const race = 'Aynı anda yola çıkın, en iyi sürenizi yakalayın.'
-const split = 'Diğer yoldaki geçidi kendi kolunuzla açın.'
 
 const courses = [
   (id) =>
