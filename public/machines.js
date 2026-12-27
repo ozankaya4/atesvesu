@@ -117,8 +117,16 @@ function obstructed(level, state, shaft, from, to) {
       level.floors.some(
         (floor) => over(body, floor.left + slack, floor.width - 2 * slack) && hits(floor.top + floor.depth),
       ) ||
-      ceilings(level).some(
-        (ramp) => over(body, ramp.left, ramp.width) && hits(rampUnderside(ramp, body.left, body.reach)),
+      (level.ramps || []).some(
+        (ramp) =>
+          over(body, ramp.left, ramp.width) &&
+          hits(ramp.ceiling ? rampUnderside(ramp, body.left, body.reach) : Math.max(ramp.top, ramp.end)),
+      ) ||
+      level.platforms.some(
+        (other, index) =>
+          other !== shaft &&
+          over(body, other.left, other.width) &&
+          hits(other.top + state.platforms[index].offset + platformDepth),
       )
     )
   })
@@ -209,7 +217,11 @@ function moveSwing(level, state, index, gravity) {
   })
   // A faint draught keeps an empty bar alive.
   const draught = 0.0000026 * Math.sin(state.ticks * Math.sqrt(gravity / drop) + index * 1.7)
-  drive.velocity = clamp((drive.velocity + torque / inertia + impulse / inertia + draught) * 0.996, -0.03, 0.03)
+  drive.velocity = clamp(
+    (drive.velocity + torque / inertia + impulse / inertia + draught) * 0.996,
+    -0.03,
+    0.03,
+  )
   const old = drive.angle
   stopAtEnds(drive, 'angle', swingLimit)
   const now = swingBar(chain, drive.angle)
@@ -239,9 +251,11 @@ export function moveMachines(level, state, gravity) {
     const grade = (end - top) / width
     return { left, top, width, grade, previous: top, oldGrade: grade, fixed: true, ice: true }
   })
-  for (const { left, top, width, end, ceiling } of level.ramps || []) {
+  for (const ramp of level.ramps || []) {
+    const { left, top, width, end } = ramp
     const grade = (end - top) / width
-    if (!ceiling) tracks.push({ left, top, width, grade, previous: top, oldGrade: grade, fixed: true })
+    if (!ramp.ceiling)
+      tracks.push({ left, top, width, grade, previous: top, oldGrade: grade, fixed: true, stone: ramp })
   }
   for (const [index, shaft] of (level.platforms || []).entries())
     tracks.push(movePlatform(level, state, shaft, state.platforms[index]))

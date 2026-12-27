@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { begin, advance, actorHeight, actorRadius, speed } from '../public/physics.js'
-import { platformDepth } from '../public/machines.js'
+import { platformDepth, rampUnderside } from '../public/machines.js'
 
 const scene = (parts = {}) => ({
   id: 1,
@@ -271,6 +271,88 @@ test('a jump under a ceiling does not end inside a rising platform', () => {
     advance(level, state, [time % 14 < 7 ? 4 : 0, 0])
     assert.ok(jumper.top <= 540 + state.platforms[0].offset + 0.01)
     assert.ok(jumper.top - actorHeight >= 450 - 0.01)
+  }
+})
+test('a jump cannot carry anyone through a sloped ceiling that stops a walker', () => {
+  const wedge = { left: 400, top: 560, width: 100, end: 620, ceiling: true }
+  const level = scene({
+    floors: [...scene().floors, { left: 400, top: 500, width: 200, depth: 60 }],
+    ramps: [wedge],
+  })
+  for (let left = 330; left <= 440; left += 5)
+    for (let leap = 0; leap < 40; leap += 4) {
+      const state = begin(level)
+      const [player] = state.players
+      player.left = left
+      for (let tick = 0; tick < 260; tick++) {
+        advance(level, state, [tick === leap || tick === leap + 1 ? 6 : 2, 0])
+        if (player.left + actorRadius > 400 && player.left < 600)
+          assert.ok(player.top - actorHeight >= rampUnderside(wedge, player.left, actorRadius) - 0.02)
+      }
+      assert.ok(player.left < 450)
+    }
+})
+test('ramps lead onto platforms and onto each other, for players and crates', () => {
+  const layouts = [
+    {
+      ramps: [{ left: 300, top: 640, width: 100, end: 580 }],
+      platforms: [{ ...shaft, top: 580, travel: -80 }],
+    },
+    {
+      ramps: [
+        { left: 300, top: 640, width: 100, end: 600 },
+        { left: 400, top: 600, width: 100, end: 560 },
+      ],
+    },
+  ]
+  for (const parts of layouts) {
+    const level = scene(parts)
+    for (let left = 200; left <= 280; left += 1.7) {
+      const state = begin(level)
+      state.players[0].left = left
+      let highest = 640
+      run(level, state, 200, [2, 0], () => (highest = Math.min(highest, state.players[0].top)))
+      assert.ok(highest < 581, 'stuck from ' + left)
+    }
+    const state = begin({ ...level, crates: [{ left: 250, top: 640 }] })
+    state.players[0].left = 205
+    let highest = 640
+    run(level, state, 400, [2, 0], () => (highest = Math.min(highest, state.crates[0].top)))
+    assert.ok(highest < 581, 'crate reached ' + highest)
+  }
+})
+test('crates stop at sloped ceilings and at the tall side of a ramp', () => {
+  const push = (parts, left) => {
+    const level = scene({ ...parts, crates: [{ left, top: 640 }] })
+    const state = begin(level)
+    state.players[0].left = left - 45
+    run(level, state, 900, [2, 0])
+    return state.crates[0].left
+  }
+  assert.equal(push({ ramps: [{ left: 500, top: 560, width: 100, end: 640 }] }, 400), 477)
+  const ceiling = { left: 400, top: 560, width: 100, end: 620, ceiling: true }
+  const under = push({ ramps: [ceiling] }, 380)
+  assert.ok(640 - 46 >= rampUnderside(ceiling, under, 23) - 0.02, 'crate at ' + under)
+})
+test('a lift and a platform stop with their rider below ramps and other platforms', () => {
+  const ceiling = { left: 380, top: 520, width: 200, end: 560, ceiling: true }
+  const lifted = scene({ lifts: [{ left: 400, top: 640, width: 130 }], ramps: [ceiling] })
+  const rising = begin(lifted)
+  rising.players[0].left = 460
+  run(lifted, rising, 400, [0, 0], () => {
+    const [{ left, top }] = rising.players
+    assert.ok(top - actorHeight >= rampUnderside(ceiling, left, actorRadius) - 0.02)
+  })
+  const deck = { ...shaft, travel: -120 }
+  for (const [parts, underside] of [
+    [{ ramps: [{ left: 380, top: 400, width: 200, end: 440 }], platforms: [deck] }, 440],
+    [{ platforms: [deck, { ...shaft, top: 440, channel: 2 }] }, 462],
+  ]) {
+    const level = scene({ pads: [pad], ...parts })
+    const state = begin(level)
+    Object.assign(state.players[0], { left: 460, top: 540 })
+    run(level, state, 240, [0, 0], () => assert.ok(state.players[0].top - actorHeight >= underside - 0.01))
+    assert.ok(state.platforms[0].offset < -20)
   }
 })
 test('a pushed crate never presses the player ahead of it into a wall', () => {
