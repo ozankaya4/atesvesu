@@ -11,6 +11,11 @@ import {
   leverCatch,
   leverDuration,
   leverStrike,
+  plateDwell,
+  plateTravel,
+  plateHeight,
+  plateEdge,
+  predict,
   poolDepth,
 } from '../public/physics.js'
 test('every path has a floor, two exits and working mechanisms', () => {
@@ -56,7 +61,8 @@ test('pressure releases when you leave but the lever stays latched', () => {
     [level.spawns[0], 1],
   ]) {
     Object.assign(state.players[0], spot, { face: 1 })
-    for (let frame = 0; frame < (spot.lever ? leverCatch : 1); frame++) advance(level, state, [0, 0])
+    for (let frame = 0; frame < (spot.lever ? leverCatch : plateDwell + plateTravel); frame++)
+      advance(level, state, [spot.lever ? 2 : 0, 0])
     assert.equal(state.active, active)
   }
 })
@@ -94,7 +100,7 @@ test('running builds speed over several strides, coasts, stops and turns', () =>
   assert.ok(runner.horizontal < speed && runner.horizontal > 0)
   for (let tick = 0; tick < 6; tick++) advance(level, state, [0, 0])
   assert.equal(runner.horizontal, 0)
-  for (let tick = 0; tick < 8; tick++) advance(level, state, [2, 0])
+  for (let tick = 0; tick < 8; tick++) advance(level, state, [2, 1])
   advance(level, state, [1, 0])
   assert.ok(runner.horizontal > 0)
   for (let tick = 0; tick < 6; tick++) advance(level, state, [1, 0])
@@ -135,22 +141,23 @@ test('lever reacts once per push, keeps the gate open for a partner and reverses
   const run = (steps, keys = [0, 0]) => {
     for (let tick = 0; tick < steps; tick++) advance(level, state, keys)
   }
-  Object.assign(hero, { top: lever.top, left: lever.left + 25 })
-  run(1)
+  Object.assign(hero, { top: lever.top, left: lever.left + 46 })
+  run(1, [1, 0])
   assert.ok(hero.shove > 0 && state.switches[0] > 0.96 && state.switches[0] < 1)
   assert.equal(state.gates[0], 0)
-  run(leverCatch - 1)
+  run(leverCatch - 1, [1, 0])
   assert.equal(state.active, 1)
   assert.ok(state.gates[0] > 0 && state.gates[0] < 1)
   run(35)
   assert.equal(state.gates[0], 1)
   assert.equal(state.switches[0], -1)
   assert.equal(hero.shove, 0)
-  run(25, [1, 0])
+  run(32, [1, 0])
+  run(8)
   Object.assign(partner, { top: lever.top, left: lever.left + 70 })
   run(36, [0, 1])
   assert.equal(state.active, 1)
-  run(36, [2, 0])
+  run(49, [2, 0])
   assert.equal(state.active, 0)
   assert.ok(state.gates[0] > 0 && state.gates[0] < 1)
   run(35)
@@ -184,17 +191,17 @@ test('the gate blocks a runner until there is headroom and cannot close on them'
   Object.assign(runner, { top: gate.top, left: gate.left - 28 })
   advance(level, state, [2, 0])
   assert.equal(runner.left, gate.left - 28)
-  Object.assign(partner, level.pads[0], { face: -1 })
-  for (let tick = 1; tick < leverCatch; tick++) advance(level, state, [2, 0])
-  for (let tick = 0; tick < 8; tick++) advance(level, state, [2, 0])
+  Object.assign(partner, level.pads[0], { face: -1, left: level.pads[0].left + 46 })
+  for (let tick = 1; tick < leverCatch; tick++) advance(level, state, [2, 1])
+  for (let tick = 0; tick < 8; tick++) advance(level, state, [2, 1])
   assert.equal(runner.left, gate.left - 28)
   advance(level, state, [2, 0])
   assert.ok(runner.left > gate.left - 28)
   Object.assign(partner, level.spawns[1])
   for (let tick = 0; tick < leverDuration; tick++) advance(level, state, [0, 0])
   advance(level, state, [0, 0])
-  Object.assign(partner, { left: level.pads[0].left - 25, top: gate.top })
-  for (let tick = 0; tick < 30; tick++) advance(level, state, [0, 0])
+  Object.assign(partner, { left: level.pads[0].left - 46, top: gate.top })
+  for (let tick = 0; tick < 30; tick++) advance(level, state, [0, 2])
   assert.equal(state.active, 0)
   assert.equal(state.gates[0], 1)
   for (let tick = 0; tick < 60; tick++) advance(level, state, [2, 0])
@@ -216,7 +223,7 @@ test('both lever stops are stable and the handle recoils after hitting its stop'
   Object.assign(state.players[0], level.pads[0], { face: -1 })
   const angles = [state.switches[0]]
   for (let frame = 1; frame <= leverDuration + 10; frame++) {
-    advance(level, state, [0, 0])
+    advance(level, state, [1, 0])
     angles.push(state.switches[0])
     assert.equal(state.active, frame < leverCatch ? 0 : 1)
   }
@@ -242,5 +249,91 @@ test('matching pools immerse the feet gradually and jumping clears the surface',
     assert.equal(body.pool, -1)
     assert.equal(body.depth, 0)
     assert.ok(!body.grounded && state.dead === -1)
+  }
+})
+
+test('the lever absorbs momentum, only restrains its driver and springs back on release', () => {
+  const level = levels[0],
+    pad = level.pads[0],
+    state = begin(level)
+  const [driver, other] = state.players
+  Object.assign(driver, { left: pad.left + 46, top: pad.top, horizontal: -speed, face: -1 })
+  Object.assign(other, { left: pad.left + 46, top: pad.top, horizontal: -speed, face: -1 })
+  const start = driver.left
+  for (let i = 0; i < 12; i++) advance(level, state, [1, 1])
+  assert.ok(start - driver.left < 13 && driver.strain > 0.75)
+  assert.ok(start - other.left > 55)
+  assert.equal(other.strain, 0)
+  assert.equal(state.active, 0)
+  for (let i = 0; i < 16; i++) advance(level, state, [2, 0])
+  assert.equal(state.switches[0], pad.rest)
+  assert.equal(state.active, 0)
+  assert.equal(driver.strain, 0)
+  assert.equal(state.drivers[0], -1)
+})
+
+test('climbing the bevel slows a runner, then the switch waits for sustained weight', () => {
+  for (const side of [-1, 1]) {
+    const level = levels[1],
+      pad = level.pads[0],
+      state = begin(level),
+      hero = state.players[0]
+    Object.assign(hero, {
+      left: pad.left + side * (plateEdge - 1),
+      top: pad.top,
+      horizontal: -side * speed,
+      face: -side,
+    })
+    const input = side === 1 ? 1 : 2
+    for (let i = 0; i < 10; i++) advance(level, state, [input, 0])
+    assert.ok(Math.abs(hero.horizontal) < speed * 0.4)
+    assert.ok(hero.top < pad.top && hero.top > pad.top - plateHeight && hero.slope > 0)
+    assert.equal(state.loads[0], 0)
+    for (let i = 0; i < 20 && Math.abs(hero.left - pad.left) > 16; i++) advance(level, state, [input, 0])
+    assert.equal(hero.top, pad.top - plateHeight)
+    for (let i = 0; i < plateDwell; i++) advance(level, state, [0, 0])
+    assert.equal(state.switches[0], 0)
+    for (let i = 0; i < plateTravel / 2; i++) advance(level, state, [0, 0])
+    assert.ok(state.switches[0] > 0 && state.switches[0] < 1 && hero.load > 0)
+    assert.equal(state.active, 0)
+    for (let i = 0; i < plateTravel / 2; i++) advance(level, state, [0, 0])
+    assert.equal(state.active, 1)
+    assert.equal(hero.top, pad.top - 4)
+    for (let i = 0; i < 14; i++) advance(level, state, [4, 0])
+    assert.equal(state.active, 0)
+    assert.equal(state.switches[0], 0)
+  }
+})
+
+test('a glancing touch or a brief landing does not press the plate', () => {
+  const level = levels[1],
+    pad = level.pads[0],
+    state = begin(level),
+    hero = state.players[0]
+  Object.assign(hero, { left: pad.left - 21, top: pad.top })
+  for (let i = 0; i < 28; i++) advance(level, state, [0, 0])
+  assert.equal(state.switches[0], 0)
+  hero.left = pad.left
+  for (let i = 0; i < 4; i++) advance(level, state, [0, 0])
+  for (let i = 0; i < 10; i++) advance(level, state, [4, 0])
+  assert.equal(state.loads[0], 0)
+  assert.equal(state.gates[0], 0)
+})
+
+test('client prediction and authoritative resistance agree for levers and buttons', () => {
+  for (const id of [0, 1]) {
+    const level = levels[id],
+      state = begin(level),
+      pad = level.pads[0]
+    Object.assign(state.players[0], { left: pad.left + 48, top: pad.top, face: -1, horizontal: -speed })
+    const copy = structuredClone(state)
+    for (let i = 0; i < 60; i++) {
+      const input = id === 1 && i > 28 ? 0 : 1
+      advance(level, state, [input, 0])
+      predict(level, copy, 0, input)
+      assert.equal(copy.players[0].left, state.players[0].left)
+      assert.equal(copy.players[0].top, state.players[0].top)
+      assert.equal(copy.switches[0], state.switches[0])
+    }
   }
 })

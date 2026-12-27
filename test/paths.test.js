@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { levels, rowY } from '../public/levels.js'
-import { begin, advance, actorHeight, actorRadius, finishDuration } from '../public/physics.js'
+import { begin, advance, actorHeight, actorRadius, finishDuration, plateRise } from '../public/physics.js'
 
 for (const level of levels)
   test('two-player solution ' + level.id + ' · ' + level.name, () => {
@@ -148,7 +148,15 @@ for (const level of levels)
             entry - dir * (elevator ? 1.1 : 1.55),
             elevator,
           )
-          assert.equal(state.players[role].top, top - 158, 'missed step ' + position(state.players[role]))
+          const landing = state.players[role]
+          const riseOnPlate = level.pads.reduce(
+            (height, pad, i) =>
+              pad.lever || pad.top !== top - 158
+                ? height
+                : Math.max(height, plateRise(landing.left - pad.left, state.switches[i])),
+            0,
+          )
+          assert.equal(landing.top, top - 158 - riseOnPlate, 'missed step ' + position(landing))
         }
       }
     }
@@ -232,7 +240,7 @@ for (const level of levels)
         go(0, 8, true)
         pair((role, side) => {
           outside(role, side)
-          go(role, side(8))
+          go(role, side(8.9))
         })
         pair((role, side) => rise(role, rowY(2), side(10), 12, side(9.4), true))
         exits()

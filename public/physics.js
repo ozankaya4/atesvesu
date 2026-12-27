@@ -9,9 +9,16 @@ export const actorRadius = 12
 export const closeAfter = 37
 export const finishDuration = closeAfter + 17
 export const gateLength = 138
-export const leverDuration = 26
-export const leverStrike = 19
-export const leverCatch = 13
+export const leverDuration = 36
+export const leverStrike = 28
+export const leverCatch = 21
+export const plateEdge = 38
+export const plateFace = 16
+export const plateHeight = 16
+export const plateDwell = 6
+export const plateTravel = 12
+const plateBottom = plateDwell + plateTravel
+const directionOf = (keys) => Number(!!(keys & rightKey)) - Number(!!(keys & leftKey))
 export const poolDepth = 14
 const gravity = 0.315
 const approach = (value, goal, amount) => value + clamp(goal - value, -amount, amount)
@@ -33,7 +40,8 @@ export function begin(level) {
     found: 0,
     finishedAt: 0,
     latches: 0,
-    touching: 0,
+    drivers: level.pads.map(() => -1),
+    loads: level.pads.map(() => 0),
     levers: level.pads.map((pad) => pad.rest),
     switches: level.pads.map((pad) => pad.rest),
     leverTicks: level.pads.map(() => leverDuration),
@@ -47,7 +55,11 @@ export function begin(level) {
       pool: -1,
       depth: 0,
       bump: 0,
+      keys: 0,
       shove: 0,
+      strain: 0,
+      slope: 0,
+      load: 0,
       landing: 0,
       door: 0,
       grounded: true,
@@ -57,7 +69,7 @@ export function begin(level) {
       grace: 6,
       buffer: 0,
     })),
-    crates: level.crates.map((crate) => ({ ...crate })),
+    crates: level.crates.map((crate) => ({ ...crate, rise: 0 })),
   }
 }
 
@@ -78,43 +90,71 @@ export function leverAngle(tick) {
   return 0.82 * progress + 0.18 * progress * progress
 }
 
-function switches(level, state) {
-  let pressed = 0,
-    touching = 0
-  for (const [index, pad] of level.pads.entries()) {
-    const channel = 1 << pad.channel
-    const contact = 1 << index
-    const player = state.players.find((body) =>
-      pad.lever
-        ? Math.abs(body.left - pad.left) < 27 && body.top <= pad.top + 2 && body.top >= pad.top - 32
-        : near(body, pad, 27),
-    )
-    if (pad.lever) {
-      if (player) {
-        touching |= contact
-        // Pushing in the same direction twice leaves the handle in place.
-        // This lets the second player follow without shutting the passage.
-        if (!(state.touching & contact) && state.leverTicks[index] === leverDuration) {
-          const push = Math.abs(pad.left - player.left) < 10 ? player.face : Math.sign(pad.left - player.left)
-          if (state.levers[index] !== push) {
-            state.levers[index] = push
-            state.leverTicks[index] = 0
-            player.shove = 16
-          }
-        }
-      }
-      if (state.leverTicks[index] < leverDuration) {
-        const tick = ++state.leverTicks[index]
-        if (tick === leverCatch) state.latches ^= channel
-        state.switches[index] = state.levers[index] * leverAngle(tick)
+// The player can back off until the handle crosses the catch. From there
+// the counterweight takes over, so the handle always returns to an end stop.
+function throwLever(state, pad, index) {
+  let tick = state.leverTicks[index]
+  const idle = tick === leverDuration
+  if (tick < leverCatch || idle) {
+    const push = idle ? -state.levers[index] : state.levers[index]
+    const driver = state.players.findIndex((body, role) => {
+      const gap = (pad.left - body.left) * push
+      return (
+        (idle || role === state.drivers[index]) &&
+        body.grounded &&
+        Math.abs(body.top - pad.top) < 3 &&
+        gap <= 47 &&
+        gap >= (idle ? -6 : -40) &&
+        directionOf(body.keys) === push &&
+        !(body.keys & jumpKey && !body.held)
+      )
+    })
+    if (driver < 0) {
+      if (idle) return
+      tick = Math.max(0, tick - 2)
+      if (!tick) {
+        state.levers[index] *= -1
+        state.drivers[index] = -1
+        tick = leverDuration
       }
     } else {
-      const held = player || state.crates.some((crate) => near(crate, pad, 18))
-      if (held) pressed |= channel
-      state.switches[index] = approach(state.switches[index], held ? 1 : 0, 0.16)
+      if (idle) {
+        state.levers[index] = push
+        state.drivers[index] = driver
+        tick = 0
+      }
+      tick++
+      if (tick === leverCatch) state.latches ^= 1 << pad.channel
     }
+  } else tick++
+  state.leverTicks[index] = tick
+  state.switches[index] = state.levers[index] * leverAngle(tick)
+  if (tick === leverDuration) state.drivers[index] = -1
+}
+
+export function plateRise(distance, depression) {
+  const amount = clamp((plateEdge - Math.abs(distance)) / (plateEdge - plateFace), 0, 1)
+  return (plateHeight - 12 * depression) * amount
+}
+const onPlate = (body, pad) => body.top <= pad.top + 0.01 && body.top >= pad.top - plateHeight - 0.01
+function switches(level, state) {
+  let pressed = 0
+  for (const [index, pad] of level.pads.entries()) {
+    if (pad.lever) {
+      throwLever(state, pad, index)
+      continue
+    }
+    const loaded =
+      state.players.some(
+        (body) => body.grounded && onPlate(body, pad) && Math.abs(body.left - pad.left) <= plateFace,
+      ) || state.crates.some((crate) => near(crate, pad, 18))
+    // A short dwell at the top, then a sprung stroke. Only the last part
+    // of the stroke closes the contact. Brushing the bevel never does.
+    const load = (state.loads[index] = clamp(state.loads[index] + (loaded ? 1 : -2), 0, plateBottom))
+    const fraction = clamp((load - plateDwell) / plateTravel, 0, 1)
+    state.switches[index] = fraction * fraction * (3 - 2 * fraction)
+    if (loaded && load >= plateBottom - 1) pressed |= 1 << pad.channel
   }
-  state.touching = touching
   state.active = pressed | state.latches
   for (const [index, gate] of level.gates.entries()) {
     const open = state.active & (1 << gate.channel)
@@ -130,11 +170,54 @@ function switches(level, state) {
   }
 }
 
+function resistance(level, state, role, direction) {
+  const body = state.players[role]
+  body.strain = approach(body.strain, 0, 0.14)
+  body.shove = Math.max(0, body.shove - 1)
+  body.slope = 0
+  body.load = 0
+  if (!body.grounded) return
+  for (const [index, pad] of level.pads.entries()) {
+    if (pad.lever) {
+      if (state.drivers[index] !== role || direction !== state.levers[index]) continue
+      const t = state.leverTicks[index]
+      if (t <= leverCatch) {
+        // The shoulder can only advance as fast as the knob it is pushing.
+        const reach = (tick) => 32 * Math.sin(0.85 * leverAngle(tick))
+        const step = reach(t) - reach(t - 1) + 0.12
+        body.horizontal = direction * Math.min(step, Math.max(0, body.horizontal * direction) + 0.38)
+        body.strain = Math.min(1, t / 5) * (0.62 + (0.38 * t) / leverCatch)
+        body.shove = leverCatch - t + 1
+        body.face = direction
+      } else if (t <= leverStrike) {
+        body.horizontal = approach(body.horizontal, direction * speed, 0.38)
+      }
+      continue
+    }
+    if (!onPlate(body, pad)) continue
+    const dx = body.left - pad.left
+    const gap = Math.abs(dx)
+    if (gap > plateEdge) continue
+    const raised = 1 - state.switches[index]
+    if (gap > plateFace) {
+      body.slope = -Math.sign(dx) * body.face * (0.25 + 0.75 * raised)
+      if (dx * body.horizontal < 0) {
+        const cap = 1.22 + (1 - raised) * 2.4
+        body.horizontal = clamp(body.horizontal, -cap, cap)
+      }
+    } else {
+      const t = state.loads[index] / plateBottom
+      body.load = Math.sin(t * Math.PI)
+      if (state.loads[index] < plateBottom) body.horizontal = clamp(body.horizontal, -1.35, 1.35)
+    }
+  }
+}
+
 function motion(level, state, role, keys) {
   const player = state.players[role]
-  const direction = Number(!!(keys & rightKey)) - Number(!!(keys & leftKey))
+  const direction = directionOf(keys)
   const jumping = !!(keys & jumpKey)
-  for (const effect of ['bump', 'shove', 'landing']) player[effect] = Math.max(0, player[effect] - 1)
+  for (const effect of ['bump', 'landing']) player[effect] = Math.max(0, player[effect] - 1)
   if (jumping && !player.held) player.buffer = 7
   player.held = jumping
   if (player.grounded) player.grace = 6
@@ -154,6 +237,7 @@ function motion(level, state, role, keys) {
   if (ground && direction && !player.horizontal) player.horizontal = direction * 0.28
   player.horizontal = approach(player.horizontal, direction * speed, acceleration)
   if (direction && direction * player.horizontal >= 0) player.face = direction
+  resistance(level, state, role, direction)
   const start = player.left
   let target = clamp(start + player.horizontal, 16, width - 16)
   function wall(left, right, top, bottom) {
@@ -169,7 +253,11 @@ function motion(level, state, role, keys) {
     wall(gate.left - 16, gate.left + 16, gate.top - gateLength, bottom)
   }
   for (const crate of state.crates) {
-    if (player.top <= crate.top - 46 || player.top > crate.top + 1 || Math.abs(target - crate.left) >= 38)
+    if (
+      player.top <= crate.top - crate.rise - 46 ||
+      player.top > crate.top + 1 ||
+      Math.abs(target - crate.left) >= 38
+    )
       continue
     const side = start < crate.left ? 1 : -1
     if (side === direction && Math.sign(crate.limit - crate.left) === direction && player.grounded) {
@@ -223,7 +311,26 @@ function motion(level, state, role, keys) {
     landed = true
   }
   for (const floor of level.floors) catchOn(floor.left, floor.width, floor.top)
-  for (const crate of state.crates) catchOn(crate.left - 22, 44, crate.top - 46)
+  for (const [index, pad] of level.pads.entries()) {
+    if (pad.lever) continue
+    const dx = target - pad.left
+    const top = pad.top - plateRise(dx, state.switches[index])
+    if (player.grounded && onPlate(player, pad) && Math.abs(start - pad.left) <= plateEdge + speed) {
+      next = top
+      landed = true
+    } else if (Math.abs(dx) <= plateEdge) catchOn(pad.left - plateEdge, plateEdge * 2, top)
+  }
+  for (const crate of state.crates) {
+    const previous = crate.top - crate.rise - 46
+    for (const [index, pad] of level.pads.entries()) {
+      if (!pad.lever && pad.top === crate.top && pad.left === crate.limit)
+        crate.rise = plateRise(crate.left - pad.left, state.switches[index])
+    }
+    const surface = crate.top - crate.rise - 46
+    if (player.grounded && Math.abs(player.top - previous) < 0.01 && Math.abs(target - crate.left) < 34)
+      next = surface
+    catchOn(crate.left - 22, 44, surface, previous)
+  }
   for (const lift of level.lifts) {
     const previous = liftTop(lift.top, state.ticks - 1)
     const top = liftTop(lift.top, state.ticks)
@@ -272,6 +379,7 @@ export function advance(level, state, inputs) {
     }
     return
   }
+  for (const [role, player] of state.players.entries()) player.keys = inputs[role]
   switches(level, state)
   for (const [role, player] of state.players.entries()) {
     motion(level, state, role, inputs[role])
@@ -302,5 +410,7 @@ export function advance(level, state, inputs) {
 export function predict(level, state, role, keys) {
   if (state.finishedAt) return
   state.ticks++
+  state.players[role].keys = keys
+  switches(level, state)
   motion(level, state, role, keys)
 }
