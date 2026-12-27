@@ -1,4 +1,5 @@
 import { dragon } from './dragon.js'
+import { platformDepth } from './machines.js'
 import {
   liftTop,
   speed,
@@ -70,7 +71,78 @@ function light(left, top, size, color) {
   brush.fillStyle = halo
   brush.fillRect(left - size, top - size, 2 * size, 2 * size)
 }
-function brick(left, top, width, base) {
+// Plain blocks with staggered joints, for the body of thick walls and ramps.
+function courses(left, top, width, height) {
+  const rows = Math.max(1, Math.round(height / 26))
+  const tall = height / rows
+  box(left, top, width, height, '#102420', 0)
+  for (let row = 0; row < rows; row++) {
+    const upper = top + row * tall
+    const span = 54
+    for (let edge = -((row % 2) * span) / 2; edge < width; edge += span) {
+      const start = left + Math.max(0, edge)
+      const wide = Math.min(left + width, left + edge + span) - start
+      if (wide < 3) continue
+      box(
+        start + 1,
+        upper + 1,
+        wide - 2,
+        tall - 2,
+        fade(upper, tall, '#7f7d58', '#566049', '#33453c'),
+        3,
+        '#152d26',
+        1.5,
+      )
+      if (wide > 12) box(start + 5, upper + 4, wide - 10, 2, '#b0a36a66', 1)
+    }
+  }
+}
+function rampStone({ left, top, width, end, ceiling }) {
+  const upper = Math.min(top, end)
+  const height = Math.abs(end - top)
+  const base = ceiling ? upper : upper + height
+  brush.save()
+  brush.beginPath()
+  brush.moveTo(left, top)
+  brush.lineTo(left + width, end)
+  brush.lineTo(left + width, base)
+  brush.lineTo(left, base)
+  brush.closePath()
+  brush.clip()
+  if (height) courses(left, upper, width, height)
+  brush.restore()
+  const length = Math.hypot(width, end - top)
+  brush.save()
+  brush.translate(left, top)
+  brush.rotate(Math.atan2(end - top, width))
+  if (ceiling) box(0, -4, length, 5, '#1c332b', 2, '#0a1c18', 1.5)
+  else {
+    // Worn treads and moss mark the walkable face, matching the ledges.
+    box(0, -1, length, 8, fade(-1, 8, '#c4b475', '#7a7852'), 2, '#152d26', 1.5)
+    for (let step = 13; step < length - 5; step += 15) box(step, 1, 2, 5, '#39483c', 1)
+    box(1, -3, length - 2, 5, '#6e9c32', 2)
+    box(2, -3, length - 4, 2, '#d2e069', 1)
+  }
+  brush.restore()
+}
+// Rails and coloured stops show where a linked platform will travel.
+function platformRails({ left, top, width, travel, channel }) {
+  const upper = Math.min(top, top + travel)
+  const height = Math.abs(travel) + platformDepth
+  for (const side of [left + 14, left + width - 20]) {
+    box(side, upper, 6, height, '#23312c', 2, '#0c1a18', 2)
+    box(side + 1.5, upper + 2, 2, height - 4, '#a3834a', 1)
+    for (let notch = 9; notch < height - 4; notch += 12) box(side - 1, upper + notch, 8, 2, '#54482d')
+  }
+  const goal = top + travel
+  for (const side of [left + 17, left + width - 17])
+    box(side - 7, goal + platformDepth - 5, 14, 5, metal[channel], 2, '#14201c', 1.5)
+}
+function brick(left, top, width, base, buried = () => false) {
+  if (base > 80) {
+    courses(left, top + 38, width, base - 38)
+    base = 42
+  }
   const span = width / Math.max(1, Math.round(width / 57))
   box(left, top, width, base, '#102420', 4, '#061716', 3)
   for (let offset = 0; offset < width - 1; offset += span) {
@@ -127,6 +199,7 @@ function brick(left, top, width, base) {
         )
       }
     }
+    if (buried(start + span / 2)) continue
     const length = span * 0.28 + seed
     box(start + 1, top - 2, length, 6, '#6e9c32', 3)
     box(start + 2, top - 2, length - 3, 2, '#c3d954', 1)
@@ -186,7 +259,18 @@ function base(level) {
   if (hall.naturalWidth) brush.drawImage(hall, 0, 0, 1200, 680)
   box(0, 0, 1200, 680, '#001f25a8')
   for (const slope of level.slopes || []) iceBrackets(slope)
-  for (const floor of level.floors) brick(floor.left, floor.top, floor.width, floor.depth)
+  for (const shaft of level.platforms || []) platformRails(shaft)
+  // Thick walls go first so the ledges that run into them keep their edges.
+  for (const floor of [...level.floors].sort((first, second) => second.depth - first.depth))
+    brick(floor.left, floor.top, floor.width, floor.depth, (position) =>
+      level.floors.some(
+        (upper) =>
+          Math.abs(upper.top + upper.depth - floor.top) < 0.5 &&
+          position > upper.left &&
+          position < upper.left + upper.width,
+      ),
+    )
+  for (const ramp of level.ramps || []) rampStone(ramp)
   for (const lift of level.lifts) {
     for (const offset of [15, lift.width - 15]) {
       const position = lift.left + offset
@@ -749,6 +833,8 @@ function mechanisms(level, state) {
       for (const y of [-42, -8]) box(left + x, top + y, 5, 5, '#ffc66d', 2, '#422409', 1)
     brush.restore()
   }
+  for (const [index, shaft] of (level.platforms || []).entries())
+    platform(shaft, state.platforms[index].offset, state.active & (1 << shaft.channel))
   for (const lift of level.lifts) {
     const top = liftTop(lift.top, state.ticks)
     box(lift.left, top, lift.width, 18, '#74471d', 3, '#161d16', 3)
@@ -756,6 +842,27 @@ function mechanisms(level, state) {
     for (let offset = 14; offset < lift.width - 5; offset += 21)
       box(lift.left + offset, top + 9, 6, 6, '#eca426', 2)
   }
+}
+
+function platform({ left, top, width, channel }, offset, active) {
+  const upper = top + offset
+  const color = metal[channel]
+  if (active) light(left + width / 2, upper + 11, width * 0.62, color + '55')
+  box(
+    left,
+    upper,
+    width,
+    platformDepth,
+    fade(upper, platformDepth, '#c9b27a', '#74664a', '#38352c'),
+    3,
+    '#101b18',
+    3,
+  )
+  box(left + 2, upper, width - 4, 4, '#ffeab0', 2)
+  box(left + 10, upper + 8, width - 20, 8, '#14231f', 3, '#2a2c22', 1.5)
+  box(left + 12, upper + 10, width - 24, 4, active ? '#fffbe0' : color, 2, color, 1.5)
+  for (const edge of [left + 2, left + width - 8])
+    box(edge, upper + 5, 6, platformDepth - 8, '#8d7a50', 1, '#211d15', 1)
 }
 
 // Time keeps running for the short retry window after simulation has stopped.
