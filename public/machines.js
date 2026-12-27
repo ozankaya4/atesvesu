@@ -4,6 +4,7 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 export const actorHeight = 45
 export const actorRadius = 12
 export const platformDepth = 22
+export const ballRadius = 16
 const platformSpeed = 1.7
 const platformPull = 0.055
 export const along = (track, x, past = false) =>
@@ -16,6 +17,12 @@ export const covers = (track, x, margin = 0) =>
 
 // Whether a surface was under this position before it moved.
 export const covered = (track, x) => covers(track.before || track, x)
+
+// The height at which a flat sole of this half width rests on a ball.
+export function crown(top, offset, half = actorRadius) {
+  const beyond = Math.max(0, Math.abs(offset) - half)
+  return top - ballRadius - Math.sqrt(Math.max(0, ballRadius ** 2 - beyond ** 2))
+}
 
 export function mechanisms(level) {
   return {
@@ -34,6 +41,15 @@ function loadsOn(state, surface) {
   const loads = []
   const resting = (body, y) =>
     body.grounded && covers(surface, body.left) && Math.abs(y - along(surface, body.left)) < 0.01
+  const balls = state.balls || []
+  const laden = (ball) =>
+    1 +
+    state.players.filter(
+      (actor) =>
+        actor.grounded &&
+        Math.abs(actor.left - ball.left) < actorRadius + ballRadius &&
+        Math.abs(actor.top - crown(ball.top, actor.left - ball.left)) < 0.05,
+    ).length
   // Pass the mass of a stack through its bottom contact, including riders.
   function count(x, top) {
     const touching = (body, feet) =>
@@ -41,6 +57,7 @@ function loadsOn(state, surface) {
     let mass = 1
     for (const actor of state.players) if (touching(actor, actor.top)) mass++
     for (const box of state.crates) if (touching(box, box.top - box.rise)) mass += count(box.left, top - 46)
+    for (const ball of balls) if (touching(ball, ball.top)) mass += laden(ball)
     return mass
   }
   for (const actor of state.players)
@@ -48,6 +65,14 @@ function loadsOn(state, surface) {
   for (const box of state.crates)
     if (resting(box, box.top - box.rise))
       loads.push({ x: box.left, impact: box.impact, mass: count(box.left, box.top - box.rise - 46) })
+  // A ball touches a tilted plank beside its lowest point.
+  for (const ball of balls) {
+    const { grade } = surface
+    const contact = ball.left - (ballRadius * grade) / Math.hypot(1, grade)
+    const height = along(surface, ball.left) - ballRadius * Math.hypot(1, grade)
+    if (ball.grounded && covers(surface, contact) && Math.abs(ball.top - ballRadius - height) < 0.1)
+      loads.push({ x: contact, mass: laden(ball), impact: ball.impact })
+  }
   return loads
 }
 
@@ -74,6 +99,13 @@ function obstructed(level, state, shaft, from, to) {
       height: 46,
       reach: 23,
       grounded: box.grounded,
+    })),
+    ...(state.balls || []).map((ball) => ({
+      left: ball.left,
+      feet: ball.top,
+      height: 2 * ballRadius,
+      reach: ballRadius,
+      grounded: ball.grounded,
     })),
   ]
   const over = (body, left, width) =>
