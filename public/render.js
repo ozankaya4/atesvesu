@@ -97,10 +97,54 @@ function courses(left, top, width, height) {
     }
   }
 }
-function rampStone({ left, top, width, end, ceiling }) {
+// Rows and blocks follow one grid over the whole scene, so neighbouring pieces share their joints.
+function masonry(left, top, width, base) {
+  const tall = 22
+  const span = 54
+  box(left, top, width, base - top, '#102420')
+  for (let row = Math.ceil(base / tall); row * tall > top; row--) {
+    const lower = row * tall
+    const shift = row % 2 ? span / 2 : 0
+    const first = Math.floor((left - shift) / span) * span + shift
+    for (let start = first; start < left + width; start += span) {
+      const upper = lower - tall
+      const fill = fade(upper, tall, '#7f7d58', '#566049', '#33453c')
+      box(start + 1, upper + 1, span - 2, tall - 2, fill, 3, '#152d26', 1.5)
+      box(start + 5, upper + 4, span - 10, 2, '#b0a36a66', 1)
+    }
+  }
+}
+const heightOn = ({ left, top, width, end }, position) => top + ((end - top) * (position - left)) / width
+function stoneAt(level, position, height, except) {
+  const spans = (piece) => piece !== except && position > piece.left && position < piece.left + piece.width
+  return (
+    level.floors.some((floor) => spans(floor) && height > floor.top && height < floor.top + floor.depth) ||
+    (level.ramps || []).some((ramp) => {
+      if (!spans(ramp)) return false
+      const face = heightOn(ramp, position)
+      if (ramp.ceiling) return height > Math.min(ramp.top, ramp.end) && height < face
+      return height > face && height < Math.max(ramp.top, ramp.end)
+    })
+  )
+}
+// Dark rims where plain stone meets the open air at its sides and underneath.
+function rims(level, piece, upper, lower) {
+  const left = piece.left
+  const right = left + piece.width
+  for (let height = upper; height < lower; height += 2) {
+    const tall = Math.min(2, lower - height)
+    if (!stoneAt(level, left - 2, height + 1, piece)) box(left, height, 3, tall, '#0a1c18')
+    if (!stoneAt(level, right + 2, height + 1, piece)) box(right - 3, height, 3, tall, '#0a1c18')
+  }
+  for (let position = left; position < right; position += 2)
+    if (!stoneAt(level, position + 1, lower + 2, piece))
+      box(position, lower - 3, Math.min(2, right - position), 3, '#0a1c18')
+}
+function rampStone(level, ramp) {
+  const { left, top, width, end, ceiling } = ramp
   const upper = Math.min(top, end)
-  const height = Math.abs(end - top)
-  const base = ceiling ? upper : upper + height
+  const lower = Math.max(top, end)
+  const base = ceiling ? upper : lower
   brush.save()
   brush.beginPath()
   brush.moveTo(left, top)
@@ -109,17 +153,43 @@ function rampStone({ left, top, width, end, ceiling }) {
   brush.lineTo(left, base)
   brush.closePath()
   brush.clip()
-  if (height) courses(left, upper, width, height)
+  if (lower > upper) masonry(left, upper, width, lower)
+  rims(level, ramp, upper, lower)
   brush.restore()
-  const length = Math.hypot(width, end - top)
+}
+// Ramps that carry on in a straight line get one unbroken face.
+function rampFaces(level) {
+  const faces = []
+  for (const ramp of [...(level.ramps || [])].sort((first, second) => first.left - second.left)) {
+    const grade = (ramp.end - ramp.top) / ramp.width
+    const before = faces.find(
+      (face) =>
+        face.ceiling === !!ramp.ceiling &&
+        Math.abs(face.right - ramp.left) < 0.01 &&
+        Math.abs(face.end - ramp.top) < 0.01 &&
+        Math.abs(face.grade - grade) < 0.03,
+    )
+    if (before) Object.assign(before, { right: ramp.left + ramp.width, end: ramp.end })
+    else faces.push({ ...ramp, ceiling: !!ramp.ceiling, right: ramp.left + ramp.width, grade })
+  }
+  return faces
+}
+// The face is sheared, not turned, so it ends flush with the ledges and walls beside it.
+function rampFace({ left, top, right, end, ceiling, grade }) {
+  const length = right - left
   brush.save()
-  brush.translate(left, top)
-  brush.rotate(Math.atan2(end - top, width))
+  if (!ceiling) {
+    brush.beginPath()
+    brush.rect(left - 2, 0, length + 4, Math.max(top, end))
+    brush.clip()
+  }
+  brush.transform(1, grade, 0, 1, left, top)
   if (ceiling) box(0, -4, length, 5, '#1c332b', 2, '#0a1c18', 1.5)
   else {
     // Worn treads and moss mark the walkable face, matching the ledges.
-    box(0, -1, length, 8, fade(-1, 8, '#c4b475', '#7a7852'), 2, '#152d26', 1.5)
-    for (let step = 13; step < length - 5; step += 15) box(step, 1, 2, 5, '#39483c', 1)
+    const thick = 8 * Math.hypot(1, grade)
+    box(0, -1, length, thick, fade(-1, thick, '#c4b475', '#7a7852'), 1, '#152d26', 1.5)
+    for (let step = 13; step < length - 5; step += 13) box(step, 2, 2, thick - 4, '#39483c', 1)
     box(1, -3, length - 2, 5, '#6e9c32', 2)
     box(2, -3, length - 4, 2, '#d2e069', 1)
   }
@@ -138,7 +208,7 @@ function platformRails({ left, top, width, travel, channel }) {
   for (const side of [left + 17, left + width - 17])
     box(side - 7, goal + platformDepth - 5, 14, 5, metal[channel], 2, '#14201c', 1.5)
 }
-function brick(left, top, width, base, buried = () => false) {
+function brick(left, top, width, base, buried = () => false, hanging = () => true) {
   if (base > 80) {
     courses(left, top + 38, width, base - 38)
     base = 42
@@ -168,7 +238,8 @@ function brick(left, top, width, base, buried = () => false) {
       ],
       '#243c375c',
     )
-    if (seed % 4 === 0) {
+    // The carved stud needs a ledge thick enough to hold it.
+    if (seed % 4 === 0 && base > 18) {
       const mid = start + span / 2
       poly(
         [
@@ -182,8 +253,8 @@ function brick(left, top, width, base, buried = () => false) {
       )
       box(mid - 2, top + 14, 4, 4, '#867f50', 1)
     }
-    if (seed % 3 === 1) {
-      const vine = start + span * 0.7
+    const vine = start + span * 0.7
+    if (seed % 3 === 1 && hanging(vine)) {
       box(vine, top + base - 3, 2, seed + 11, '#43662c')
       for (let count = 0; count < 3; count++) {
         const hang = top + base + count * 6
@@ -215,7 +286,8 @@ function brick(left, top, width, base, buried = () => false) {
         '#79ae34',
       )
   }
-  box(left + 1, top - 1, width - 2, 2, '#dae68fbb')
+  for (let start = 1; start < width - 1; start += 2)
+    if (!buried(left + start + 1)) box(left + start, top - 1, 2, 2, '#dae68fbb')
 }
 // Anchor the ice to nearby ledges behind the playable surfaces. Keep the span open.
 function iceBrackets({ left, top, end, width }) {
@@ -287,28 +359,25 @@ function base(level) {
   for (const slope of level.slopes || []) iceBrackets(slope)
   for (const shaft of level.platforms || []) platformRails(shaft)
   // Thick walls go first so the ledges that run into them keep their edges.
-  for (const floor of [...level.floors].sort((first, second) => second.depth - first.depth))
-    brick(
-      floor.left,
-      floor.top,
-      floor.width,
-      floor.depth,
-      (position) =>
-        level.floors.some(
-          (upper) =>
-            Math.abs(upper.top + upper.depth - floor.top) < 0.5 &&
-            position > upper.left &&
-            position < upper.left + upper.width,
-        ) ||
-        (level.ramps || []).some(
-          (ramp) =>
-            !ramp.ceiling &&
-            Math.abs(Math.max(ramp.top, ramp.end) - floor.top) < 0.5 &&
-            position > ramp.left &&
-            position < ramp.left + ramp.width,
-        ),
-    )
-  for (const ramp of level.ramps || []) rampStone(ramp)
+  for (const floor of [...level.floors].sort((first, second) => second.depth - first.depth)) {
+    const { left, top, width, depth } = floor
+    const buried = (position) => stoneAt(level, position, top - 1, floor)
+    let covered = true
+    for (let step = 4; step < width - 3; step += 4) covered &&= buried(left + step)
+    if (covered) {
+      // Filling under other stone has no ledge of its own.
+      brush.save()
+      brush.beginPath()
+      brush.rect(left, top, width, depth)
+      brush.clip()
+      masonry(left, top, width, top + depth)
+      rims(level, floor, top, top + depth)
+      brush.restore()
+    } else
+      brick(left, top, width, depth, buried, (position) => !stoneAt(level, position, top + depth + 9, floor))
+  }
+  for (const ramp of level.ramps || []) rampStone(level, ramp)
+  for (const face of rampFaces(level)) rampFace(face)
   for (const fan of level.fans || []) fanHousing(fan)
   for (const lift of level.lifts) {
     for (const offset of [15, lift.width - 15]) {

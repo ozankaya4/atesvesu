@@ -294,6 +294,11 @@ function crateCeiling(level, tracks, start, target, head, nextHead) {
       .map(([, underside]) => underside),
   )
 }
+// The upright side of a sloped ceiling, when it stands in the way of a head at this height.
+function uprightSide({ left, top, width, end }, head) {
+  if (head < Math.min(top, end) - 0.01 || head >= Math.max(top, end) - 0.01) return null
+  return top > end ? left : left + width
+}
 function moveCrates(level, state, tracks) {
   // Resolve simultaneous pushes before either player moves. Opposite inputs cancel.
   for (const box of state.crates) {
@@ -374,6 +379,10 @@ function moveCrates(level, state, tracks) {
       const head = (track ? along(track, target) : feet) - 46
       if (head < rampUnderside(ramp, target, 23) - 0.01 && feet - 46 >= rampUnderside(ramp, x, 23) - 0.01)
         target = x
+      const right = ramp.left + ramp.width
+      const side = uprightSide(ramp, feet - 46)
+      if (side === ramp.left && x <= side) target = Math.min(target, Math.max(x, side - 23))
+      if (side === right && x >= side) target = Math.max(target, Math.min(x, side + 23))
     }
     box.horizontal = target - x - carry
     box.left = target
@@ -555,6 +564,9 @@ function motion(level, state, role, keys, tracks) {
         player.top - actorHeight >= rampUnderside(ramp, start, actorRadius) - 0.01
       )
         target = start
+      const side = uprightSide(ramp, player.top - actorHeight)
+      if (side === left && start <= left) target = Math.min(target, Math.max(start, left - actorRadius))
+      if (side === right && start >= right) target = Math.max(target, Math.min(start, right + actorRadius))
       continue
     }
     const base = Math.max(top, end)

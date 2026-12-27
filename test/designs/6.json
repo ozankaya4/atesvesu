@@ -1,0 +1,926 @@
+{
+  "id": 6,
+  "kind": "race",
+  "name": "Ayna Koşusu",
+  "hint": "Biriniz sola, biriniz sağa koşar. Yol en uçta kıvrılıp geri döner. Dişleri ve havuzları zıplayarak geçin.",
+  "par": 27,
+  "floors": [
+    {
+      "left": 394,
+      "top": 150,
+      "width": 630,
+      "depth": 24
+    },
+    {
+      "left": 1060,
+      "top": 108,
+      "width": 140,
+      "depth": 24
+    },
+    {
+      "left": 289,
+      "top": 100,
+      "width": 81,
+      "depth": 24
+    },
+    {
+      "left": 244,
+      "top": 137.5,
+      "width": 17,
+      "depth": 24
+    },
+    {
+      "left": 100,
+      "top": 175,
+      "width": 116,
+      "depth": 24
+    },
+    {
+      "left": 0,
+      "top": 0,
+      "width": 181,
+      "depth": 22
+    },
+    {
+      "left": 0,
+      "top": 22,
+      "width": 33,
+      "depth": 59
+    },
+    {
+      "left": 0,
+      "top": 81,
+      "width": 181,
+      "depth": 24
+    },
+    {
+      "left": 276,
+      "top": 0,
+      "width": 924,
+      "depth": 14
+    },
+    {
+      "left": 0,
+      "top": 286,
+      "width": 985,
+      "depth": 22
+    },
+    {
+      "left": 294,
+      "top": 220,
+      "width": 51,
+      "depth": 22
+    },
+    {
+      "left": 294,
+      "top": 242,
+      "width": 51,
+      "depth": 44
+    },
+    {
+      "left": 345,
+      "top": 264,
+      "width": 95,
+      "depth": 22
+    },
+    {
+      "left": 638,
+      "top": 238,
+      "width": 47,
+      "depth": 22
+    },
+    {
+      "left": 638,
+      "top": 260,
+      "width": 47,
+      "depth": 26
+    },
+    {
+      "left": 871,
+      "top": 236,
+      "width": 66,
+      "depth": 22
+    },
+    {
+      "left": 871,
+      "top": 258,
+      "width": 66,
+      "depth": 28
+    },
+    {
+      "left": 937,
+      "top": 258,
+      "width": 81,
+      "depth": 22
+    },
+    {
+      "left": 937,
+      "top": 278,
+      "width": 48,
+      "depth": 8
+    },
+    {
+      "left": 1038,
+      "top": 236,
+      "width": 10,
+      "depth": 22
+    },
+    {
+      "left": 1068,
+      "top": 214,
+      "width": 35,
+      "depth": 22
+    },
+    {
+      "left": 1096,
+      "top": 231,
+      "width": 30,
+      "depth": 68
+    },
+    {
+      "left": 985,
+      "top": 368,
+      "width": 39,
+      "depth": 8
+    },
+    {
+      "left": 1024,
+      "top": 368,
+      "width": 50,
+      "depth": 18
+    },
+    {
+      "left": 1024,
+      "top": 386,
+      "width": 176,
+      "depth": 22
+    },
+    {
+      "left": 174,
+      "top": 444,
+      "width": 638,
+      "depth": 24
+    },
+    {
+      "left": 0,
+      "top": 402,
+      "width": 138,
+      "depth": 24
+    },
+    {
+      "left": 836,
+      "top": 394,
+      "width": 78,
+      "depth": 24
+    },
+    {
+      "left": 944,
+      "top": 432,
+      "width": 18,
+      "depth": 24
+    },
+    {
+      "left": 992,
+      "top": 470,
+      "width": 119,
+      "depth": 24
+    },
+    {
+      "left": 255,
+      "top": 580,
+      "width": 552,
+      "depth": 22
+    },
+    {
+      "left": 931,
+      "top": 580,
+      "width": 269,
+      "depth": 22
+    },
+    {
+      "left": 850,
+      "top": 512,
+      "width": 60,
+      "depth": 22
+    },
+    {
+      "left": 850,
+      "top": 534,
+      "width": 60,
+      "depth": 46
+    },
+    {
+      "left": 772,
+      "top": 558,
+      "width": 78,
+      "depth": 22
+    },
+    {
+      "left": 508,
+      "top": 530,
+      "width": 45,
+      "depth": 22
+    },
+    {
+      "left": 508,
+      "top": 552,
+      "width": 45,
+      "depth": 28
+    },
+    {
+      "left": 255,
+      "top": 530,
+      "width": 73,
+      "depth": 22
+    },
+    {
+      "left": 255,
+      "top": 552,
+      "width": 73,
+      "depth": 28
+    },
+    {
+      "left": 183,
+      "top": 556,
+      "width": 72,
+      "depth": 22
+    },
+    {
+      "left": 191,
+      "top": 578,
+      "width": 64,
+      "depth": 24
+    },
+    {
+      "left": 152,
+      "top": 533,
+      "width": 10,
+      "depth": 22
+    },
+    {
+      "left": 90,
+      "top": 510,
+      "width": 41,
+      "depth": 22
+    },
+    {
+      "left": 59,
+      "top": 531,
+      "width": 31,
+      "depth": 37
+    },
+    {
+      "left": 191,
+      "top": 602,
+      "width": 37,
+      "depth": 58
+    },
+    {
+      "left": 353,
+      "top": 602,
+      "width": 62,
+      "depth": 24
+    },
+    {
+      "left": 415,
+      "top": 602,
+      "width": 35,
+      "depth": 58
+    },
+    {
+      "left": 450,
+      "top": 602,
+      "width": 58,
+      "depth": 24
+    },
+    {
+      "left": 580,
+      "top": 602,
+      "width": 34,
+      "depth": 58
+    },
+    {
+      "left": 614,
+      "top": 602,
+      "width": 157,
+      "depth": 34
+    },
+    {
+      "left": 771,
+      "top": 602,
+      "width": 36,
+      "depth": 58
+    },
+    {
+      "left": 962,
+      "top": 602,
+      "width": 37,
+      "depth": 58
+    },
+    {
+      "left": 999,
+      "top": 602,
+      "width": 201,
+      "depth": 24
+    },
+    {
+      "left": 0,
+      "top": 660,
+      "width": 1200,
+      "depth": 20
+    }
+  ],
+  "slopes": [],
+  "ramps": [
+    {
+      "left": 1162,
+      "top": 108,
+      "width": 38,
+      "end": 84,
+      "ceiling": false
+    },
+    {
+      "left": 996,
+      "top": 150,
+      "width": 64,
+      "end": 108,
+      "ceiling": false
+    },
+    {
+      "left": 1024,
+      "top": 174,
+      "width": 64,
+      "end": 132,
+      "ceiling": true
+    },
+    {
+      "left": 797,
+      "top": 127,
+      "width": 32,
+      "end": 150,
+      "ceiling": false
+    },
+    {
+      "left": 599,
+      "top": 127,
+      "width": 32,
+      "end": 150,
+      "ceiling": false
+    },
+    {
+      "left": 370,
+      "top": 100,
+      "width": 50,
+      "end": 150,
+      "ceiling": false
+    },
+    {
+      "left": 344,
+      "top": 124,
+      "width": 50,
+      "end": 174,
+      "ceiling": true
+    },
+    {
+      "left": 199,
+      "top": 175,
+      "width": 45,
+      "end": 137.5,
+      "ceiling": false
+    },
+    {
+      "left": 244,
+      "top": 137.5,
+      "width": 45,
+      "end": 100,
+      "ceiling": false
+    },
+    {
+      "left": 216,
+      "top": 199,
+      "width": 45,
+      "end": 161.5,
+      "ceiling": true
+    },
+    {
+      "left": 261,
+      "top": 161.5,
+      "width": 45,
+      "end": 124,
+      "ceiling": true
+    },
+    {
+      "left": 74,
+      "top": 199,
+      "width": 26,
+      "end": 175,
+      "ceiling": false
+    },
+    {
+      "left": 181,
+      "top": 105,
+      "width": 110,
+      "end": 0,
+      "ceiling": true
+    },
+    {
+      "left": 158,
+      "top": 22,
+      "width": 23,
+      "end": 40,
+      "ceiling": true
+    },
+    {
+      "left": 158,
+      "top": 81,
+      "width": 23,
+      "end": 63,
+      "ceiling": false
+    },
+    {
+      "left": 33,
+      "top": 63,
+      "width": 24,
+      "end": 81,
+      "ceiling": false
+    },
+    {
+      "left": 0,
+      "top": 262,
+      "width": 41,
+      "end": 286,
+      "ceiling": false
+    },
+    {
+      "left": 199,
+      "top": 286,
+      "width": 95,
+      "end": 220,
+      "ceiling": false
+    },
+    {
+      "left": 345,
+      "top": 220,
+      "width": 95,
+      "end": 264,
+      "ceiling": false
+    },
+    {
+      "left": 572,
+      "top": 286,
+      "width": 66,
+      "end": 238,
+      "ceiling": false
+    },
+    {
+      "left": 685,
+      "top": 238,
+      "width": 58,
+      "end": 286,
+      "ceiling": false
+    },
+    {
+      "left": 808,
+      "top": 286,
+      "width": 63,
+      "end": 236,
+      "ceiling": false
+    },
+    {
+      "left": 937,
+      "top": 236,
+      "width": 32,
+      "end": 258,
+      "ceiling": false
+    },
+    {
+      "left": 1008,
+      "top": 258,
+      "width": 30,
+      "end": 236,
+      "ceiling": false
+    },
+    {
+      "left": 1038,
+      "top": 236,
+      "width": 30,
+      "end": 214,
+      "ceiling": false
+    },
+    {
+      "left": 1018,
+      "top": 280,
+      "width": 30,
+      "end": 258,
+      "ceiling": true
+    },
+    {
+      "left": 1048,
+      "top": 258,
+      "width": 30,
+      "end": 236,
+      "ceiling": true
+    },
+    {
+      "left": 1103,
+      "top": 214,
+      "width": 23,
+      "end": 231,
+      "ceiling": false
+    },
+    {
+      "left": 1096,
+      "top": 299,
+      "width": 30,
+      "end": 322,
+      "ceiling": true
+    },
+    {
+      "left": 1074,
+      "top": 368,
+      "width": 23,
+      "end": 386,
+      "ceiling": false
+    },
+    {
+      "left": 1162,
+      "top": 386,
+      "width": 38,
+      "end": 362,
+      "ceiling": false
+    },
+    {
+      "left": 0,
+      "top": 324,
+      "width": 42,
+      "end": 308,
+      "ceiling": true
+    },
+    {
+      "left": 903,
+      "top": 308,
+      "width": 82,
+      "end": 376,
+      "ceiling": true
+    },
+    {
+      "left": 985,
+      "top": 376,
+      "width": 39,
+      "end": 408,
+      "ceiling": true
+    },
+    {
+      "left": 1162,
+      "top": 408,
+      "width": 38,
+      "end": 430,
+      "ceiling": true
+    },
+    {
+      "left": 0,
+      "top": 382,
+      "width": 41,
+      "end": 402,
+      "ceiling": false
+    },
+    {
+      "left": 0,
+      "top": 450,
+      "width": 41,
+      "end": 426,
+      "ceiling": true
+    },
+    {
+      "left": 138,
+      "top": 402,
+      "width": 64,
+      "end": 444,
+      "ceiling": false
+    },
+    {
+      "left": 110,
+      "top": 426,
+      "width": 64,
+      "end": 468,
+      "ceiling": true
+    },
+    {
+      "left": 374,
+      "top": 444,
+      "width": 34,
+      "end": 421,
+      "ceiling": false
+    },
+    {
+      "left": 580,
+      "top": 444,
+      "width": 34,
+      "end": 421,
+      "ceiling": false
+    },
+    {
+      "left": 786,
+      "top": 444,
+      "width": 50,
+      "end": 394,
+      "ceiling": false
+    },
+    {
+      "left": 812,
+      "top": 468,
+      "width": 50,
+      "end": 418,
+      "ceiling": true
+    },
+    {
+      "left": 914,
+      "top": 394,
+      "width": 48,
+      "end": 432,
+      "ceiling": false
+    },
+    {
+      "left": 962,
+      "top": 432,
+      "width": 48,
+      "end": 470,
+      "ceiling": false
+    },
+    {
+      "left": 896,
+      "top": 418,
+      "width": 48,
+      "end": 456,
+      "ceiling": true
+    },
+    {
+      "left": 944,
+      "top": 456,
+      "width": 48,
+      "end": 494,
+      "ceiling": true
+    },
+    {
+      "left": 1111,
+      "top": 470,
+      "width": 26,
+      "end": 494,
+      "ceiling": false
+    },
+    {
+      "left": 1161,
+      "top": 580,
+      "width": 39,
+      "end": 556,
+      "ceiling": false
+    },
+    {
+      "left": 910,
+      "top": 512,
+      "width": 90,
+      "end": 580,
+      "ceiling": false
+    },
+    {
+      "left": 772,
+      "top": 558,
+      "width": 78,
+      "end": 512,
+      "ceiling": false
+    },
+    {
+      "left": 553,
+      "top": 530,
+      "width": 60,
+      "end": 580,
+      "ceiling": false
+    },
+    {
+      "left": 448,
+      "top": 580,
+      "width": 60,
+      "end": 530,
+      "ceiling": false
+    },
+    {
+      "left": 328,
+      "top": 530,
+      "width": 58,
+      "end": 580,
+      "ceiling": false
+    },
+    {
+      "left": 223,
+      "top": 556,
+      "width": 32,
+      "end": 530,
+      "ceiling": false
+    },
+    {
+      "left": 162,
+      "top": 533,
+      "width": 31,
+      "end": 556,
+      "ceiling": false
+    },
+    {
+      "left": 131,
+      "top": 510,
+      "width": 31,
+      "end": 533,
+      "ceiling": false
+    },
+    {
+      "left": 152,
+      "top": 555,
+      "width": 31,
+      "end": 578,
+      "ceiling": true
+    },
+    {
+      "left": 121,
+      "top": 532,
+      "width": 31,
+      "end": 555,
+      "ceiling": true
+    },
+    {
+      "left": 59,
+      "top": 531,
+      "width": 31,
+      "end": 510,
+      "ceiling": false
+    },
+    {
+      "left": 59,
+      "top": 596,
+      "width": 31,
+      "end": 568,
+      "ceiling": true
+    }
+  ],
+  "pools": [
+    {
+      "left": 857,
+      "top": 150,
+      "role": 1,
+      "width": 112
+    },
+    {
+      "left": 659,
+      "top": 150,
+      "role": 1,
+      "width": 112
+    },
+    {
+      "left": 461,
+      "top": 150,
+      "role": 1,
+      "width": 112
+    },
+    {
+      "left": 468,
+      "top": 286,
+      "role": 1,
+      "width": 76
+    },
+    {
+      "left": 230,
+      "top": 444,
+      "role": 0,
+      "width": 114
+    },
+    {
+      "left": 436,
+      "top": 444,
+      "role": 0,
+      "width": 114
+    },
+    {
+      "left": 642,
+      "top": 444,
+      "role": 0,
+      "width": 114
+    },
+    {
+      "left": 668,
+      "top": 580,
+      "role": 0,
+      "width": 76
+    }
+  ],
+  "lifts": [],
+  "platforms": [],
+  "swings": [],
+  "fans": [],
+  "seesaws": [],
+  "pulleys": [],
+  "gates": [],
+  "pads": [],
+  "crates": [],
+  "exits": [
+    {
+      "left": 1026,
+      "top": 368
+    },
+    {
+      "left": 145,
+      "top": 660
+    }
+  ],
+  "gems": [
+    {
+      "left": 857,
+      "top": 110,
+      "role": 0
+    },
+    {
+      "left": 659,
+      "top": 110,
+      "role": 0
+    },
+    {
+      "left": 461,
+      "top": 110,
+      "role": 0
+    },
+    {
+      "left": 306,
+      "top": 32,
+      "role": 0
+    },
+    {
+      "left": 134,
+      "top": 138,
+      "role": 0
+    },
+    {
+      "left": 111,
+      "top": 247,
+      "role": 0
+    },
+    {
+      "left": 506,
+      "top": 241,
+      "role": 0
+    },
+    {
+      "left": 778,
+      "top": 243,
+      "role": 0
+    },
+    {
+      "left": 348,
+      "top": 406,
+      "role": 1
+    },
+    {
+      "left": 554,
+      "top": 406,
+      "role": 1
+    },
+    {
+      "left": 760,
+      "top": 406,
+      "role": 1
+    },
+    {
+      "left": 880,
+      "top": 324,
+      "role": 1
+    },
+    {
+      "left": 1064,
+      "top": 434,
+      "role": 1
+    },
+    {
+      "left": 1097,
+      "top": 548,
+      "role": 1
+    },
+    {
+      "left": 706,
+      "top": 537,
+      "role": 1
+    },
+    {
+      "left": 417,
+      "top": 537,
+      "role": 1
+    }
+  ],
+  "spawns": [
+    {
+      "left": 1099,
+      "top": 108,
+      "face": -1
+    },
+    {
+      "left": 92,
+      "top": 402,
+      "face": 1
+    }
+  ]
+}

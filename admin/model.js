@@ -22,7 +22,7 @@ export const platformDepth = 22
 const max = {
   floors: 160,
   slopes: 32,
-  ramps: 60,
+  ramps: 80,
   pools: 40,
   lifts: 20,
   platforms: 12,
