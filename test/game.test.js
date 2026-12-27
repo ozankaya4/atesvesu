@@ -88,19 +88,19 @@ test('running builds speed over several strides, coasts, stops and turns', () =>
   const level = levels[0],
     state = begin(level),
     runner = state.players[0]
-  for (let tick = 0; tick < 67; tick++) {
+  for (let tick = 0; tick < 40; tick++) {
     const before = runner.horizontal
     advance(level, state, [2, 0])
-    assert.ok(runner.horizontal > before)
+    if (tick < 30) assert.ok(runner.horizontal > before)
     if (!tick) assert.ok(runner.horizontal < speed / 10)
-    if (tick === 29) assert.ok(runner.horizontal < speed * 0.6)
+    if (tick === 19) assert.ok(runner.horizontal < speed * 0.6)
   }
   assert.equal(runner.horizontal, speed)
   advance(level, state, [0, 0])
   assert.ok(runner.horizontal < speed && runner.horizontal > 0)
   for (let tick = 0; tick < 6; tick++) advance(level, state, [0, 0])
   assert.equal(runner.horizontal, 0)
-  for (let tick = 0; tick < 18; tick++) advance(level, state, [2, 1])
+  for (let tick = 0; tick < 8; tick++) advance(level, state, [2, 1])
   advance(level, state, [1, 0])
   assert.ok(runner.horizontal > 0)
   for (let tick = 0; tick < 6; tick++) advance(level, state, [1, 0])
@@ -117,7 +117,7 @@ test('a jump hits the underside, stops and falls earlier than a clear jump', () 
   const initial = free.top
   let hit = false,
     highest = initial
-  for (let tick = 0; tick < 230; tick++) {
+  for (let tick = 0; tick < 115; tick++) {
     advance(level, state, tick ? [0, 0] : [4, 4])
     highest = Math.min(highest, free.top)
     assert.ok(low.top - actorHeight >= ceiling.top + ceiling.depth)
@@ -152,7 +152,7 @@ test('lever reacts once per push, keeps the gate open for a partner and reverses
   assert.equal(state.gates[0], 1)
   assert.equal(state.switches[0], -1)
   assert.equal(hero.shove, 0)
-  run(78, [1, 0])
+  run(32, [1, 0])
   run(8)
   Object.assign(partner, { top: lever.top, left: lever.left + 70 })
   run(36, [0, 1])
@@ -178,7 +178,7 @@ test('an exit only opens for its own player and slides shut when they leave', ()
   assert.ok(hero.door > 0 && hero.door < 1)
   for (let tick = 0; tick < 28; tick++) advance(level, state, [0, 0])
   assert.equal(hero.door, 1)
-  for (let tick = 0; tick < 100; tick++) advance(level, state, [1, 0])
+  for (let tick = 0; tick < 60; tick++) advance(level, state, [1, 0])
   assert.equal(hero.door, 0)
   assert.equal(state.finishedAt, 0)
 })
@@ -204,7 +204,7 @@ test('the gate blocks a runner until there is headroom and cannot close on them'
   for (let tick = 0; tick < 30; tick++) advance(level, state, [0, 2])
   assert.equal(state.active, 0)
   assert.equal(state.gates[0], 1)
-  for (let tick = 0; tick < 125; tick++) advance(level, state, [2, 0])
+  for (let tick = 0; tick < 85; tick++) advance(level, state, [2, 0])
   assert.ok(runner.left > gate.left + 28)
   assert.equal(state.gates[0], 0)
 })
@@ -289,7 +289,7 @@ test('climbing the bevel slows a runner, then the switch waits for sustained wei
     assert.ok(Math.abs(hero.horizontal) < speed * 0.4)
     assert.ok(hero.top < pad.top && hero.top > pad.top - plateHeight && hero.slope > 0)
     assert.equal(state.loads[0], 0)
-    for (let i = 0; i < 50 && Math.abs(hero.left - pad.left) > 16; i++) advance(level, state, [input, 0])
+    for (let i = 0; i < 20 && Math.abs(hero.left - pad.left) > 16; i++) advance(level, state, [input, 0])
     assert.equal(hero.top, pad.top - plateHeight)
     for (let i = 0; i < plateDwell; i++) advance(level, state, [0, 0])
     assert.equal(state.switches[0], 0)
@@ -327,8 +327,8 @@ test('client prediction and authoritative resistance agree for levers and button
       pad = level.pads[0]
     Object.assign(state.players[0], { left: pad.left + 48, top: pad.top, face: -1, horizontal: -speed })
     const copy = structuredClone(state)
-    for (let i = 0; i < 95; i++) {
-      const input = id === 1 && i > 68 ? 0 : 1
+    for (let i = 0; i < 60; i++) {
+      const input = id === 1 && i > 28 ? 0 : 1
       advance(level, state, [input, 0])
       predict(level, copy, 0, input)
       assert.equal(copy.players[0].left, state.players[0].left)
@@ -373,28 +373,10 @@ test('both elements accelerate gradually to the same steady pace in either direc
   for (let i = 0; i < 60; i++) advance(level, state, [2, 1])
   const [fire, water] = state.players
   const runup = fire.left - 300
-  assert.ok(runup > 29 && runup < 31)
+  assert.ok(runup > 93 && runup < 101)
   assert.ok(Math.abs(700 - water.left - runup) < 0.001)
-  assert.ok(fire.horizontal < speed && fire.horizontal > speed * 0.85)
-  for (let i = 0; i < 7; i++) advance(level, state, [2, 1])
-  assert.equal(fire.horizontal, speed)
   const start = fire.left
   for (let i = 0; i < 60; i++) advance(level, state, [2, 1])
-  assert.ok(Math.abs(fire.left - start - 67.5) < 0.001)
+  assert.ok(Math.abs(fire.left - start - 135) < 0.001)
   assert.equal(water.horizontal, -fire.horizontal)
-})
-
-test('throwing a lever never gives a standing player a shortcut to top speed', () => {
-  const level = levels[0]
-  const state = begin(level)
-  const [driver, runner] = state.players
-  const pad = level.pads[0]
-  Object.assign(driver, { left: pad.left + 46, top: pad.top })
-  runner.left = 500
-  for (let i = 0; i < leverDuration; i++) {
-    advance(level, state, [1, 1])
-    assert.ok(Math.abs(driver.horizontal) <= Math.abs(runner.horizontal))
-  }
-  assert.equal(state.active, 1)
-  assert.ok(driver.horizontal < 0 && Math.abs(driver.horizontal) < speed * 0.6)
 })

@@ -13,8 +13,7 @@ function build(id, name, hint, par, draw) {
     id,
     name,
     hint,
-    // Preserve the rating window at half the original running speed.
-    par: par * 2,
+    par,
     kind: nodes[id - 1].kind,
     floors: [],
     pools: [],

@@ -30,7 +30,7 @@ test('a local death restarts both characters and pause freezes the game', () => 
   assert.equal(room.game.ticks, 0)
   room.paused = false
   keyboard.update(['KeyD'], false)
-  for (let now = 200; now <= 2800; now += 100) advanceLocal(room, keyboard, now)
+  for (let now = 200; now <= 1500; now += 100) advanceLocal(room, keyboard, now)
   assert.equal(room.game.dead, 1)
   assert.equal(advanceLocal(room, keyboard, room.retryAt - 1), room)
   const retry = advanceLocal(room, keyboard, room.retryAt)
