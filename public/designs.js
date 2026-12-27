@@ -967,7 +967,7 @@ export const designs = [
     id: 10,
     kind: 'gem',
     name: 'Sandık Sal, Top Anahtar',
-    hint: "Su düğmeye bassın, Ateş platformla çıkıp sandığı indirsin. Sandık Su'yu lavdan geçiren saldır. Yukarıda Su topu düşürsün, Ateş onu zehrin üstünden düğmeye geri yollasın.",
+    hint: "Su düğmeye bassın, Ateş platformla çıkıp sandığı indirsin. Sandık, Su'yu lavın üstünden taşıyan bir sal olur. Yukarıda Su topu düşürsün, Ateş onu zehrin üstünden düğmeye geri yollasın.",
     par: 120,
     floors: [
       { left: 0, top: 640, width: 80, depth: 8 },
