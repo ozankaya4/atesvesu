@@ -1,0 +1,214 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { setTimeout as wait } from 'node:timers/promises'
+import { createGame } from '../server.js'
+import { levels } from '../public/levels.js'
+
+const app = createGame()
+app.http.listen(0, '127.0.0.1')
+await once(app.http, 'listening')
+const origin = 'http://127.0.0.1:' + app.http.address().port
+const browser = await chromium.launch()
+const click = (page, action) => page.locator('[data-action="' + action + '"]:visible').click()
+const visible = (page, selector) => page.locator(selector).waitFor({ state: 'visible' })
+
+function countTones() {
+  window.tones = []
+  const original = AudioContext.prototype.createOscillator
+  AudioContext.prototype.createOscillator = function () {
+    const wave = original.call(this)
+    const start = wave.start
+    wave.start = function (time) {
+      window.tones.push(wave.frequency.value)
+      return start.call(this, time)
+    }
+    return wave
+  }
+}
+async function open({ delay = 0, script, faults = [], ...options } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 760 }, ...options })
+  if (script) await context.addInitScript(script)
+  const page = await context.newPage()
+  page.setDefaultTimeout(9000)
+  page.on('pageerror', (error) => faults.push(error.message))
+  if (delay)
+    await page.routeWebSocket(/\/play$/, (client) => {
+      const server = client.connectToServer()
+      client.onMessage((message) => setTimeout(() => server.send(message), delay))
+      server.onMessage((message) => setTimeout(() => client.send(message), delay))
+    })
+  await page.goto(origin)
+  return page
+}
+async function invite(host, role = 1) {
+  await click(host, 'invite')
+  await click(host, 'role' + role)
+  await click(host, 'create')
+  return host.locator('#link').inputValue()
+}
+async function pair(options) {
+  const [host, guest] = await Promise.all([open(options), open(options)])
+  await guest.goto(await invite(host))
+  await Promise.all([visible(host, '#game'), visible(guest, '#game')])
+  return [host, guest]
+}
+
+const scenarios = {
+  'an invite opens in a tab that already shows the game': async () => {
+    const [host, guest] = await Promise.all([open(), open()])
+    const link = await invite(host)
+    await guest.goto(link)
+    await visible(guest, '#game')
+    assert.equal(new URL(guest.url()).hash, '')
+  },
+  'an invite never drops a running room without asking, own links are ignored': async () => {
+    const [host, guest] = await pair()
+    const other = await open()
+    const link = await invite(other)
+    await other.goto(link)
+    await other.locator('#toast').filter({ hasText: 'senin' }).waitFor()
+    await visible(other, '#link')
+    await guest.goto(link)
+    await visible(guest, '[data-action=acceptInvite]')
+    assert.ok(await host.locator('#game').isVisible())
+    await click(guest, 'acceptInvite')
+    await visible(other, '#game')
+    await visible(host, '.menu')
+  },
+  'a link still works after its host has gone offline': async () => {
+    const host = await open()
+    const link = await invite(host)
+    await host.evaluate(() => sessionStorage.getItem('av-seat')).then(assert.ok)
+    const storage = await host.evaluate(() => sessionStorage.getItem('av-seat'))
+    await host.context().close()
+    const guest = await open()
+    await guest.goto(link)
+    await guest.locator('#main').filter({ hasText: 'Arkadaşın geri dönünce' }).waitFor()
+    const back = await open({ script: `sessionStorage.setItem('av-seat', ${JSON.stringify(storage)})` })
+    await visible(back, '#game')
+    await visible(guest, '#game')
+  },
+  'each collected gem sounds exactly once for both players': async () => {
+    const heard = await Promise.all(
+      [0, 0, 40, 40, 90, 90].map(async (delay) => {
+        const [host, guest] = await pair({ delay, script: countTones })
+        await host.mouse.click(600, 300)
+        await guest.mouse.click(600, 300)
+        await wait(2200)
+        await guest.keyboard.down('KeyD')
+        await guest.waitForFunction(() => document.querySelector('#found')?.innerText[0] === '1')
+        await wait(150)
+        await guest.keyboard.up('KeyD')
+        await wait(500)
+        const count = (page) => page.evaluate(() => window.tones.filter((pitch) => pitch === 880).length)
+        return Promise.all([count(guest), count(host)])
+      }),
+    )
+    assert.deepEqual(heard, Array(6).fill([1, 1]))
+  },
+  'a key held through a restart keeps moving, on one keyboard': async () => {
+    const page = await open()
+    await click(page, 'local')
+    await wait(200)
+    await page.keyboard.down('KeyD')
+    // The first fall and a second one without touching the key again.
+    for (let fall = 0; fall < 2; fall++) {
+      await visible(page, '.banner.defeat')
+      await page.locator('.banner.defeat').waitFor({ state: 'hidden' })
+    }
+    await click(page, 'pause')
+    await click(page, 'continue')
+    await wait(3500)
+    assert.equal(await page.locator('.banner.defeat').count(), 0)
+  },
+  'a key held through a restart keeps moving, online': async () => {
+    const [host] = await pair()
+    await wait(1800)
+    await host.keyboard.down('KeyD')
+    for (let fall = 0; fall < 2; fall++) {
+      await visible(host, '.banner.defeat')
+      await host.locator('.banner.defeat').waitFor({ state: 'hidden' })
+    }
+  },
+  'a touch screen explains the shared keyboard and still lets one in': async () => {
+    const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    await click(page, 'local')
+    await visible(page, '[data-action=keyboard1]')
+    await page.locator('dialog [data-action=invite]').click()
+    await visible(page, '[data-action=create]')
+    await click(page, 'home')
+    await click(page, 'local')
+    await click(page, 'keyboard1')
+    await visible(page, '#game')
+  },
+  'blocked site data leaves the game playable': async () => {
+    const faults = []
+    const page = await open({
+      faults,
+      script: () => {
+        for (const name of ['localStorage', 'sessionStorage'])
+          Object.defineProperty(window, name, {
+            get() {
+              throw new DOMException('Denied', 'SecurityError')
+            },
+          })
+      },
+    })
+    await visible(page, '.menu')
+    const guest = await open()
+    await guest.goto(await invite(page))
+    await visible(page, '#game')
+    await visible(guest, '#game')
+    assert.deepEqual(faults, [])
+  },
+  'a missing white gem is announced on every kind of level': async () => {
+    const page = await open()
+    const spot = (left) => ({ left, top: 640 })
+    const level = {
+      ...levels[0],
+      floors: [{ left: 0, top: 640, width: 1200, depth: 40 }],
+      pools: [],
+      pads: [],
+      gates: [],
+      lifts: [],
+      crates: [],
+      spawns: [80, 160].map((left) => ({ ...spot(left), face: 1 })),
+      exits: [spot(82), spot(162)],
+      gems: [{ left: 900, top: 600, role: 2 }],
+    }
+    await page.route('**/campaign.json', (route) => route.fulfill({ json: [level] }))
+    await page.reload()
+    await click(page, 'local')
+    await page.locator('#notice').filter({ hasText: 'Eksik beyaz elmas' }).waitFor()
+  },
+  'a second visit downloads almost nothing': async () => {
+    const page = await open()
+    const session = await page.context().newCDPSession(page)
+    await session.send('Network.enable')
+    let bytes = 0
+    session.on('Network.loadingFinished', (event) => (bytes += event.encodedDataLength))
+    await page.reload({ waitUntil: 'networkidle' })
+    assert.ok(bytes < 40000, bytes + ' bytes')
+  },
+}
+let failed = 0
+// The scenarios are independent. Three at a time keeps their timing honest.
+const pending = Object.entries(scenarios)
+await Promise.all(
+  Array.from({ length: 3 }, async () => {
+    while (pending.length) {
+      const [name, run] = pending.shift()
+      try {
+        await run()
+        console.log('✓ ' + name)
+      } catch (error) {
+        failed++
+        console.log('✗ ' + name + '\n  ' + error.message.split('\n').slice(0, 14).join('\n  '))
+      }
+    }
+  }),
+)
+await browser.close()
+app.close()
+process.exitCode = failed ? 1 : 0

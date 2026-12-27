@@ -50,6 +50,7 @@ npm ci
 npm test
 npx playwright install chromium
 npm run smoke
+node test/client-regression.js
 node test/workshop.js
 node test/studio.js
 node test/studio-regression.js
