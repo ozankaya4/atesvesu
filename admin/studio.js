@@ -1,8 +1,16 @@
 import { begin, advance, stepMs, formatTime, elapsed } from '/physics.js'
-import { moveMachines, along, covers } from '/machines.js'
+import { moveMachines, along, covers, deckAt } from '/machines.js'
 import { render, backgroundReady } from '/render.js'
 import { SharedKeyboard } from '/local.js'
-import { collections, normalize, validate, blocksPublishing, insideStone, platformDepth } from './model.js'
+import {
+  collections,
+  normalize,
+  validate,
+  blocksPublishing,
+  insideStone,
+  platformDepth,
+  travelLimit,
+} from './model.js'
 import {
   palette,
   clamp,
@@ -19,6 +27,7 @@ import {
   placement,
   offsetCopies,
   sloped,
+  fitTravel,
 } from './geometry.js'
 
 const $ = (s) => document.querySelector(s)
@@ -403,7 +412,20 @@ function inspect() {
           field('drop', 'Zincir boyu', o.drop, 40, 500) +
           field('start', 'Başlangıç açısı (°)', (o.start * 180) / Math.PI, -35.5, 35.5, 0.5, true)
       if (k === 'fans') panel += field('reach', 'Süzülme yüksekliği', o.reach, 40, 640)
-      if (k === 'platforms') panel += field('travel', 'Hareket', o.travel, -600, 600)
+      if (k === 'platforms') {
+        const reach = travelLimit(o)
+        panel +=
+          field('travel', 'Hareket', o.travel, -reach, reach) +
+          choice(
+            'sideways',
+            'Hareket yönü',
+            [
+              [0, 'Aşağı ve yukarı'],
+              [1, 'Sağa ve sola'],
+            ],
+            Number(!!o.sideways),
+          )
+      }
       if (k === 'seesaws')
         panel += field('limit', 'Açı sınırı (°)', (o.limit * 180) / Math.PI, 1.44, 37.24, 0.5, true)
       if (k === 'pools' || k === 'gems')
@@ -457,7 +479,7 @@ function inspect() {
           '<p>Kefeleri uç noktalarından sürükle. Başlangıç değeri sol kefenin merkezden uzaklığıdır.</p>'
       if (k === 'platforms')
         panel +=
-          '<p>Bağlı kol veya düğme çalışınca platform hareket değeri kadar gider, bırakılınca döner. Artı değer aşağı, eksi değer yukarı taşır.</p>'
+          '<p>Bağlı kol veya düğme çalışınca platform hareket değeri kadar gider, bırakılınca döner. Artı değer aşağı veya sağa, eksi değer yukarı veya sola taşır. Yana kayan platform taşın içinden geçer, önünde duran biri varsa bekler.</p>'
       if (k === 'swings')
         panel +=
           '<p>Tahta gerçek bir sarkaç gibi sallanır. Uzun zincir yavaş sallanır, kenarda duranın ağırlığı tahtayı eğer.</p>'
@@ -502,7 +524,17 @@ function bindFields(entry) {
       else {
         const value = Number(field.value)
         if (key === '0' || key === '1') owner.centers[Number(key)] = value
-        else owner[key] = key === 'limit' || (key === 'start' && owner.drop) ? (value * Math.PI) / 180 : value
+        else if (key === 'sideways') {
+          if (value) owner.sideways = true
+          else delete owner.sideways
+          owner.travel = fitTravel(owner, owner.travel)
+          const travel = $('#inspector [data-field=travel]')
+          travel.max = travelLimit(owner)
+          travel.min = -travel.max
+          travel.value = rounded(owner.travel)
+          travel.oninput()
+        } else
+          owner[key] = key === 'limit' || (key === 'start' && owner.drop) ? (value * Math.PI) / 180 : value
         if (key === 'travel' && owner.centers) {
           owner.start = clamp(owner.start, -value, value)
           const start = $('#inspector [data-field=start]')
@@ -767,7 +799,8 @@ function outline(e, color, active) {
   }
   if (active && selection.length === 1 && e.k === 'platforms') {
     ctx.setLineDash([4 / scale, 4 / scale])
-    ctx.strokeRect(x, y + e.o.travel, w, h)
+    const goal = deckAt(e.o, e.o.travel)
+    ctx.strokeRect(goal.left, goal.top, w, h)
     ctx.setLineDash([])
   }
   if (active && selection.length === 1 && e.k === 'pulleys') {
@@ -969,7 +1002,7 @@ document.addEventListener('pointermove', (e) => {
   if (g.handle) {
     const target = primary().o
     // The goal handle sits in the middle of the deck, but the deck's surface is what lines up.
-    const shift = g.handle === 'goal' ? platformDepth / 2 : 0
+    const shift = g.handle === 'goal' && !target.sideways ? platformDepth / 2 : 0
     let xx = round(x),
       yy = round(y - shift) + shift
     if (snap && !e.altKey) {

@@ -9,7 +9,7 @@ import { createGame } from '../server.js'
 import { DatabaseSync } from 'node:sqlite'
 import { encode, editorStore } from '../editor-server.js'
 import { collections, normalize, validate, platformDepth } from '../admin/model.js'
-import { magnet } from '../admin/geometry.js'
+import { magnet, handles, resize } from '../admin/geometry.js'
 import { platformDepth as gameDepth } from '../public/machines.js'
 import { levels } from '../public/levels.js'
 
@@ -204,6 +204,41 @@ test('the magnet hangs sloped ceilings from the underside of a slab', () => {
     magnet(level, [{ k: 'ramps', o: ceiling }], 12)
     assert.equal(ceiling.top, 322)
     assert.equal(ceiling.end, 382)
+  }
+})
+test('sliding platforms are checked at both ends and dragged by their front edge', () => {
+  const pad = { left: 300, top: 642, channel: 2, lever: false, rest: 0 }
+  const slide = { left: 600, top: 300, width: 130, travel: 200, channel: 2, sideways: true }
+  const check = (platform) => {
+    const level = normalize(
+      { ...levels[0], pads: [...levels[0].pads, pad], platforms: [platform] },
+      levels[0],
+    )
+    return [level.platforms[0], validate(level).map((issue) => issue.message)]
+  }
+  assert.deepEqual(check(slide), [slide, []])
+  assert.deepEqual(check({ ...slide, travel: 470 })[1], [])
+  assert.deepEqual(check({ ...slide, travel: -600 })[1], [])
+  for (const travel of [471, -601, 3])
+    assert.deepEqual(check({ ...slide, travel })[1], ['Platformun hareketi alanın içinde kalmalı.'])
+  // Drafts without the direction keep exactly the fields they had.
+  const { sideways, ...upright } = { ...slide, travel: 78 }
+  assert.deepEqual(check(upright), [upright, []])
+  assert.deepEqual(check({ ...upright, sideways: 'yes' })[0], upright)
+  assert.throws(() => check({ ...upright, travel: 700 }))
+  const entry = { k: 'platforms', o: { ...slide } }
+  const goal = () => handles(entry).find(([, , name]) => name === 'goal')
+  assert.deepEqual(goal(), [930, 322, 'goal'])
+  for (const [pointer, travel] of [
+    [850, 120],
+    [1400, 470],
+    [500, -100],
+    [-50, -600],
+    [700, 5],
+  ]) {
+    resize(entry, { ...slide }, 'goal', pointer, 500)
+    assert.equal(entry.o.travel, travel)
+    assert.equal(entry.o.top, 300)
   }
 })
 test('linked platforms and ramps are cleaned and checked', () => {
