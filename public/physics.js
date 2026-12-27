@@ -295,13 +295,13 @@ function handover(track, next, position) {
 }
 // A basket can carry someone alongside a wall they already overlap. Ease them out of it.
 const easing = (track) => (track && !track.fixed && !track.pivot && !track.shift && !track.solid ? 1.5 : 0)
-// The first underside a crate meets on its way up, anywhere across its width.
-function crateCeiling(level, tracks, start, target, head, nextHead) {
+// The first underside a crate or its rider meets on the way up, anywhere across its width.
+function crateCeiling(level, tracks, start, target, head, nextHead, half = 23) {
   const undersides = [
     ...level.floors.map((floor) => [floor, floor.top + floor.depth]),
     ...(level.ramps || []).map((ramp) =>
       ramp.ceiling
-        ? [ramp, rampUnderside(ramp, target, 23), rampUnderside(ramp, start, 23)]
+        ? [ramp, rampUnderside(ramp, target, half), rampUnderside(ramp, start, half)]
         : [ramp, Math.max(ramp.top, ramp.end)],
     ),
     ...tracks
@@ -313,7 +313,10 @@ function crateCeiling(level, tracks, start, target, head, nextHead) {
     ...undersides
       .filter(
         ([{ left, width: span }, underside, previous = underside]) =>
-          target + 23 > left && target - 23 < left + span && head >= previous - 0.01 && nextHead < underside,
+          target + half > left &&
+          target - half < left + span &&
+          head >= previous - 0.01 &&
+          nextHead < underside,
       )
       .map(([, underside]) => underside),
   )
@@ -434,6 +437,16 @@ function moveCrates(level, state, tracks) {
       if (side === ramp.left && x <= side) target = Math.min(target, Math.max(x, side - 23))
       if (side === right && x >= side) target = Math.max(target, Math.min(x, side + 23))
     }
+    // A crate does not climb while its rider would meet the stone above.
+    if (track?.fixed && along(track, target) < feet)
+      for (const actor of state.players) {
+        if (!actor.grounded || Math.abs(actor.left - x) >= 34 || Math.abs(actor.top - feet + 46) > 0.01)
+          continue
+        const head = actor.top - actorHeight
+        const raised = head + along(track, target) - feet
+        const moved = actor.left + target - x
+        if (crateCeiling(level, tracks, actor.left, moved, head, raised, actorRadius) > -Infinity) target = x
+      }
     box.horizontal = target - x - carry
     box.left = target
     // A crate weighs as much as a player but catches less of the wind. Riders weigh it down.
@@ -649,6 +662,24 @@ function motion(level, state, role, keys, tracks) {
         wall(track.left, track.left + track.width, track.previous, track.previous + platformDepth)
   }
   walls()
+  // Whether the ground under these feet leaves too little room below a sloped ceiling.
+  function squeezed(position) {
+    const grounds = [
+      ...level.floors.filter((floor) => covers(floor, position, actorRadius)).map((floor) => floor.top),
+      ...tracks
+        .filter((track) => track.stone && covers(track, position))
+        .map((track) => along(track, position)),
+    ].filter((ground) => player.top <= ground + 3)
+    return ceilings(level).some((ramp) => {
+      const roof = rampUnderside(ramp, position, actorRadius)
+      return (
+        covers(ramp, position, actorRadius - 0.01) &&
+        player.top - actorHeight >= roof - 3 &&
+        grounds.some((ground) => ground - actorHeight < roof - 0.01)
+      )
+    })
+  }
+  if (!player.grounded && level.ramps?.length && squeezed(target) && !squeezed(start)) target = start
   for (const ramp of level.ramps || []) {
     const { left, top, end } = ramp
     const right = left + ramp.width

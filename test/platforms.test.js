@@ -391,3 +391,65 @@ test('the upright side of a sloped ceiling is a wall', () => {
     assert.ok(Math.abs(state.crates[0].left - (index ? 523 : 377)) < 0.01, String(state.crates[0].left))
   }
 })
+test('a slope and a ceiling that close in stop a jumper instead of pressing the feet into the stone', () => {
+  // The room for the head shrinks from 80 to 20 px towards the closed end.
+  for (const [ramp, wedge] of [
+    [
+      { left: 400, top: 600, width: 100, end: 640 },
+      { left: 400, top: 580, width: 100, end: 560, ceiling: true },
+    ],
+    [
+      { left: 400, top: 600, width: 100, end: 600 },
+      { left: 400, top: 580, width: 100, end: 520, ceiling: true },
+    ],
+  ]) {
+    const flat = ramp.top === ramp.end
+    const level = scene({
+      floors: [
+        ...scene().floors,
+        { left: 400, top: wedge.end - 60, width: 100, depth: 60 },
+        ...(flat ? [{ left: 380, top: 600, width: 320, depth: 40 }] : []),
+      ],
+      ramps: flat ? [wedge] : [ramp, wedge],
+    })
+    let seed = 11
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
+    for (let round = 0; round < 60; round++) {
+      const state = begin(level)
+      const jumper = Object.assign(state.players[0], { left: 560, top: flat ? 600 : 640 })
+      let keys = 1
+      run(level, state, 1, [0, 0])
+      for (let tick = 0; tick < 300; tick++) {
+        if (tick % 7 === 0) keys = (random() < 0.8 ? 1 : 2) | (random() < 0.5 ? 4 : 0)
+        advance(level, state, [keys, 0])
+        const { left, top } = jumper
+        if (left < 400 || left > 500) continue
+        const ground = flat ? 600 : ramp.top + ((ramp.end - ramp.top) * (left - ramp.left)) / ramp.width
+        assert.ok(top <= ground + 0.02, 'feet ' + (top - ground) + ' px in the stone')
+        const roof = rampUnderside(wedge, left, actorRadius)
+        if (top > wedge.end) assert.ok(top - actorHeight >= roof - 0.02, 'head ' + (roof - top + actorHeight))
+      }
+    }
+  }
+})
+test('a crate pushed up a slope stops before its rider meets the stone above', () => {
+  const ramp = { left: 400, top: 640, width: 200, end: 540 }
+  const roof = { left: 380, top: 480, width: 400, depth: 20 }
+  const level = scene({
+    floors: [...scene().floors, { left: 600, top: 540, width: 200, depth: 100 }, roof],
+    ramps: [ramp],
+    crates: [{ left: 360, top: 640 }],
+  })
+  const state = begin(level)
+  Object.assign(state.players[0], { left: 310 })
+  const rider = Object.assign(state.players[1], { left: 360, top: 594 })
+  run(level, state, 400, [2, 0], () => {
+    if (rider.left + actorRadius > roof.left) assert.ok(rider.top - actorHeight >= 499.98, String(rider.top))
+  })
+  // Once the rider has left, the crate goes on.
+  const { left } = state.crates[0]
+  assert.ok(left > 430 && left < 500, String(left))
+  Object.assign(rider, { left: 60, top: 640 })
+  run(level, state, 400, [2, 0])
+  assert.ok(state.crates[0].left > left + 40)
+})
