@@ -349,6 +349,31 @@ test('a second ball does not settle on the first in a narrow pit, and the button
   near(lower.top, 636, 0.6)
   assert.ok(upper.left > 540 && upper.top === 608, 'rests at ' + upper.left + ', ' + upper.top)
 })
+test('two balls never form an arch between a wall and a slope', () => {
+  const slope = 17 / 27
+  const level = scene({
+    floors: [
+      ground,
+      { left: 200, top: 440, width: 100, depth: 200 },
+      { left: 333, top: 556, width: 200, depth: 84 },
+    ],
+    ramps: [{ left: 333, top: 556, width: 200, end: 556 - 200 * slope, ceiling: false }],
+    balls: [
+      { left: 316, top: 500 },
+      { left: 341, top: 540 },
+    ],
+  })
+  for (let left = 339; left < 344; left += 0.1) {
+    // The upper ball leans on the wall and on the lower one, which rests on the slope.
+    const top = 556 - slope * (left - 333) - ballRadius * (Math.hypot(1, slope) - 1)
+    const rise = Math.sqrt((2 * ballRadius) ** 2 - (left - 316) ** 2)
+    const { state } = start(level, { top: top - rise })
+    Object.assign(state.balls[1], { left, top })
+    run(level, state, 900)
+    assert.ok(Math.max(...state.balls.map((ball) => ball.top)) > 630, 'held at ' + left)
+  }
+})
+
 test('a player starts a ball slowly, then runs behind it, in both directions', () => {
   for (const side of [1, -1]) {
     const level = scene({ balls: [{ left: 600, top: 640 }] })

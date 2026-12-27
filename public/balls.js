@@ -346,8 +346,11 @@ function collide(balls) {
         upper.horizontal += (upper.beside || 1) * 0.02
       }
       // One ball can rest on another only while something beside it holds it there.
-      if (up > 0.5) first.propped = true
-      if (up < -0.5) second.propped = true
+      if (Math.abs(up) > 0.5) {
+        const [upper, lower] = up > 0 ? [first, second] : [second, first]
+        upper.propped = true
+        lower.loaded = true
+      }
       hit = true
     }
   return hit
@@ -360,7 +363,8 @@ function roll(ball, { support }, amount) {
   const offset = shape.plate && !ball.urged ? ball.left - shape.plate.left : 0
   const dished = shape.plate && !ball.urged && Math.abs(offset) <= 16
   if (offset && !dished) ball.horizontal += Math.sign(offset) * bevelPull * amount
-  const drag = dished ? plateDrag : rollingDrag
+  // The weight of a second ball squeezes this one out, so two balls never form an arch across a gap.
+  const drag = dished ? plateDrag : ball.loaded ? 0 : rollingDrag
   const change = clamp(-speed, -drag * amount, drag * amount)
   ball.horizontal -= change * up
   ball.velocity += change * across
@@ -440,6 +444,7 @@ export function moveBalls(level, state, scene, gravity, width, height) {
     const share = count / steps
     for (const { ball, pull, shapes, step } of plans) {
       ball.propped = false
+      ball.loaded = false
       ball.beside = 0
       ball.velocity = clamp(ball.velocity + pull / steps, -topSpeed, topSpeed)
       ball.horizontal = clamp(ball.horizontal, -topSpeed, topSpeed)
@@ -468,7 +473,9 @@ export function moveBalls(level, state, scene, gravity, width, height) {
     const moved = Math.abs(ball.left - ball.oldX) + Math.abs(ball.top - ball.oldY)
     // Resting stone lies still instead of creeping, also when it is wedged between two edges.
     const pinned = step.wall && moved < 0.02 && speed < 0.3
-    if ((still && fixed && speed < (step.sides === 3 ? 0.08 : 0.002)) || (fixed && pinned)) {
+    const free = ball.loaded && !support?.shape.plate
+    const calm = step.sides === 3 ? 0.08 : free ? 0 : 0.002
+    if ((still && fixed && speed < calm) || (fixed && pinned)) {
       ball.horizontal = ball.velocity = ball.spin = 0
       if (moved < 0.05) {
         ball.left = ball.oldX
@@ -482,6 +489,7 @@ export function moveBalls(level, state, scene, gravity, width, height) {
     // Nothing brings back a ball that fell out of the scene.
     if (ball.top > height + 200) Object.assign(ball, { top: height + 200, velocity: 0, horizontal: 0 })
     delete ball.propped
+    delete ball.loaded
     delete ball.beside
     delete ball.urged
   }
