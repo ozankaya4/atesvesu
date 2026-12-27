@@ -292,6 +292,8 @@ function openRoom(packet) {
 }
 function showRoom(message) {
   const wasPlaying = room?.mode === 'game'
+  // Keys and touches held through a restart belong to the next attempt as well.
+  const carry = wasPlaying && screen === 'play' && !dialog.open && !room.paused && !message.paused
   room = message
   if (room.layout && !room.layout.practice) install(room.layout)
   selected = room.level
@@ -324,7 +326,7 @@ function showRoom(message) {
     return
   }
   if (room.mode !== 'game') return
-  release()
+  if (!carry) release()
   display('play')
   hud.innerHTML = `<div class="meter">${room.local ? icon('keyboard') : roleName(role) + ' ·'} ${course(room.level).practice ? '' : room.level + '. '}${course(room.level).name}</div>
   <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
@@ -340,6 +342,8 @@ function showRoom(message) {
   } else updateFrame(room.game, 0)
   if (room.game.dead >= 0) tone([220, 147, 98], 0.15)
   if (room.paused) pauseMenu()
+  // The server clears both inputs with every start.
+  else if (carry && !room.local && localKeys) transmit()
 }
 function pauseMenu() {
   modalView(
@@ -593,12 +597,13 @@ function controls() {
   if (keys === localKeys) return
   if (!(localKeys & 4) && keys & 4 && frame?.players[role].grounded) tone([355, 520], 0.06)
   localKeys = keys
-  if (screen === 'play' && !room?.paused) {
-    const input = { type: 'input', keys, number: ++sequence }
-    send(input)
-    sent.push({ ...input, stamp: performance.now() })
-    if (sent.length > 50) sent.shift()
-  }
+  if (screen === 'play' && !room?.paused) transmit()
+}
+function transmit() {
+  const input = { type: 'input', keys: localKeys, number: ++sequence }
+  send(input)
+  sent.push({ ...input, stamp: performance.now() })
+  if (sent.length > 50) sent.shift()
 }
 function release() {
   held.clear()
@@ -623,7 +628,7 @@ window.addEventListener('keydown', (event) => {
   if (!event.repeat) {
     enableAudio()
     if (room?.local) {
-      if (!frame.ticks && !held.size) readyAt = room.clock = performance.now()
+      if (!frame.ticks && performance.now() < readyAt) readyAt = room.clock = performance.now()
       const player = direction(event.code, fireWasd) ? 0 : 1
       if (binding(event.code) === 4 && frame.players[player].grounded) tone([355, 520], 0.06)
     }
