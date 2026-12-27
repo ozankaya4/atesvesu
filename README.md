@@ -20,8 +20,10 @@
 - **Kaygan Yamaç** üzerinde yönü bırakınca kayarsın. Yukarı çıkarken zıplayabilirsin. Kutuları iki yandan itebilirsin. Düğmenin üstünde kalması için itmeyi bırak.
 - **Rampa** kaymadan yürünen eğimli taştır. Kutular üzerinde durur ve iki yöne itilebilir. **Tavan rampası** bir zeminin altını eğimle doldurur.
 - **Platform** aynı renkteki kol veya düğme çalışınca hareket değeri kadar gider, bırakılınca döner. Altındaki veya tavana sıkışacak biri varsa bekler.
+- **Salıncak** zincirin ucunda sallanan bir tahtadır. Ağırlığın durduğun yöne eğer, koşmaya başlaman geriye iter. Zıplarken salıncağın hızı da sana geçer.
+- **Fan** üstündekini rüzgârla kaldırır. Süzülme yüksekliğinde itme ağırlığa eşitlenir. Araya giren zemin veya kutu rüzgârı keser, kutular daha alçakta süzülür.
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir.
-- **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir.
+- **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir.
 
 ## Bölüm editörü
 
