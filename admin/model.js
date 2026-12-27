@@ -26,7 +26,7 @@ export const channels = 5
 const max = {
   floors: 160,
   slopes: 32,
-  ramps: 80,
+  ramps: 120,
   pools: 40,
   lifts: 20,
   platforms: 12,
