@@ -320,7 +320,7 @@ function collide(balls) {
       const apartTop = second.top - first.top
       const distance = Math.hypot(apartLeft, apartTop)
       const depth = 2 * ballRadius - distance
-      if (depth <= 1e-7) continue
+      if (depth <= 0.005) continue
       const across = distance ? apartLeft / distance : 1
       const up = distance ? apartTop / distance : 0
       const approach =
