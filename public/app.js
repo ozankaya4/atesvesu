@@ -12,6 +12,7 @@ import {
   plateDwell,
   plateTravel,
 } from './physics.js'
+import { basketTop } from './machines.js'
 import { render, dust } from './render.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
@@ -343,6 +344,7 @@ function showRoom(message) {
   lastHud = ''
   sent = []
   effects = frame = previous = null
+  drift = { left: 0, top: 0 }
   readyAt = performance.now() + (room.game.ticks === 0 ? 1550 : wasPlaying ? 720 : 1000)
   if (room.local) {
     frame = room.game
@@ -366,6 +368,8 @@ function pauseMenu() {
 let transit = 0
 // How closely the partner is tied to a moving machine, from 0 to 1.
 let coupled = 0
+// What the last snapshots corrected in the partner's predicted position, fading out.
+let drift = { left: 0, top: 0 }
 function nearMachine(level, state, actor) {
   const close = (middle, width, top) =>
     Math.abs(actor.left - middle) < width / 2 + 60 && Math.abs(actor.top - top) < 150
@@ -376,12 +380,20 @@ function nearMachine(level, state, actor) {
     (level.swings || []).some(({ center, top, width, drop }, index) => {
       const { angle } = state.swings[index]
       return close(center + drop * Math.sin(angle), width, top + drop * Math.cos(angle))
-    })
+    }) ||
+    (level.pulleys || []).some((pulley, index) =>
+      pulley.centers.some((middle, side) =>
+        close(middle, pulley.width, basketTop(pulley, side, state.pulleys[index].travel)),
+      ),
+    ) ||
+    (level.seesaws || []).some(({ center, width, top }) => close(center, width, top)) ||
+    state.crates.some((crate) => close(crate.left, 60, crate.top))
   )
 }
 function updateFrame(game, ack) {
   // The predicted frame may already hold the gem. Compare confirmed states only.
   if (frame && game.found !== room.game.found) tone([880, 1320], 0.085)
+  const before = frame
   previous = frame ? room.game : null
   room.game = game
   frame = structuredClone(game)
@@ -402,6 +414,16 @@ function updateFrame(game, ack) {
       const item = sent.findLast((input) => input.stamp <= stamp)
       predict(course(room.level), frame, role, item?.keys ?? confirmed?.keys ?? localKeys)
     }
+  }
+  if (before) {
+    const guess = before.players[1 - role]
+    const actor = frame.players[1 - role]
+    // A rider stays on the machine. Only a jump the prediction could not know is eased in.
+    if (!guess.grounded || !actor.grounded)
+      for (const key of ['left', 'top']) {
+        drift[key] += guess[key] - actor[key]
+        if (Math.abs(drift[key]) > 120 || game.dead >= 0) drift[key] = 0
+      }
   }
   updateHud(game)
 }
@@ -443,11 +465,12 @@ function loop(stamp) {
     const beside = nearMachine(level, frame, players[other])
     // Change over gradually, before the feet reach the machine.
     coupled = Math.max(0, Math.min(1, coupled + (beside ? 0.08 : -0.08)))
-    if (!level.practice && !frame.crates.length)
+    if (!level.practice)
       for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load']) {
         const past = smooth(previous.players[other][key], game.players[other][key])
-        players[other][key] = past + (players[other][key] - past) * coupled
+        players[other][key] = past + (players[other][key] + (drift[key] || 0) - past) * coupled
       }
+    for (const key of ['left', 'top']) drift[key] *= 0.85
     for (const i of [0, 1]) players[i].door = smooth(previous.players[i].door, game.players[i].door)
     const switches = game.switches.map((amount, i) => {
       const pad = level.pads[i]
