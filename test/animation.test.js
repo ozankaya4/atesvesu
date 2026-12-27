@@ -12,13 +12,13 @@ test('paws plant on a fixed world point and lift on opposite strides in either d
     Object.assign(runner, { face, left: 330, horizontal: speed * face })
     const paw = () => runner.left + face * footPose(runner, true, true).x
     const start = paw()
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       advance(level, state, [face > 0 ? 2 : 1, 0])
       assert.equal(footPose(runner, true, true).lift, 0)
       assert.ok(Math.abs(paw() - start) < 0.001)
       assert.ok(footPose(runner, false, true).lift > 0)
     }
-    for (let i = 0; i < 6; i++) advance(level, state, [face > 0 ? 2 : 1, 0])
+    for (let i = 0; i < 12; i++) advance(level, state, [face > 0 ? 2 : 1, 0])
     assert.ok(footPose(runner, true, true).lift > 0)
     assert.equal(footPose(runner, false, true).lift, 0)
   }
@@ -30,7 +30,7 @@ test('jumping freezes the stride and changes the pose from tuck to landing', () 
     runner = state.players[0]
   advance(level, state, [6, 0])
   const up = footPose(runner, true, true)
-  for (let i = 0; i < 77; i++) advance(level, state, [2, 0])
+  for (let i = 0; i < 154; i++) advance(level, state, [2, 0])
   const down = footPose(runner, true, true)
   assert.equal(runner.distance, 0)
   assert.ok(up.lift > down.lift && up.x < down.x)

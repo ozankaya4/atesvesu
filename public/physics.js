@@ -4,8 +4,8 @@ export const leftKey = 1,
   rightKey = 2,
   jumpKey = 4
 // Distances are in canvas pixels. Both modes advance at 60 Hz.
-export const speed = 2.25
-export const jumpSpeed = 3.93
+export const speed = 1.125
+export const jumpSpeed = 1.965
 export const actorHeight = 45
 export const actorRadius = 12
 export const closeAfter = 37
@@ -22,7 +22,7 @@ export const plateTravel = 12
 const plateBottom = plateDwell + plateTravel
 const directionOf = (keys) => Number(!!(keys & rightKey)) - Number(!!(keys & leftKey))
 export const poolDepth = 14
-const gravity = 0.07
+const gravity = 0.0175
 const approach = (value, goal, amount) => value + clamp(goal - value, -amount, amount)
 export const elapsed = (state) => state.finishedAt || state.ticks
 export const stepMs = 1000 / 60
@@ -193,13 +193,11 @@ function resistance(level, state, role, direction) {
       }
       if (t <= leverCatch) {
         // The shoulder can only advance as fast as the knob it is pushing.
-        const step = handleReach(t) - handleReach(t - 1) + 0.12
-        body.horizontal = direction * Math.min(speed, step, Math.max(0, body.horizontal * direction) + 0.38)
+        const step = (handleReach(t) - handleReach(t - 1)) / 2 + 0.06
+        body.horizontal = direction * Math.min(step, Math.max(0, body.horizontal * direction))
         body.strain = Math.min(1, t / 5) * (0.62 + (0.38 * t) / leverCatch)
         body.shove = leverCatch - t + 1
         body.face = direction
-      } else if (t <= leverStrike) {
-        body.horizontal = approach(body.horizontal, direction * speed, 0.38)
       }
       continue
     }
@@ -211,13 +209,13 @@ function resistance(level, state, role, direction) {
     if (gap > plateFace) {
       body.slope = -Math.sign(dx) * body.face * (0.25 + 0.75 * raised)
       if (dx * body.horizontal < 0) {
-        const cap = 0.86 + (1 - raised) * 1.1
+        const cap = 0.43 + (1 - raised) * 0.55
         body.horizontal = clamp(body.horizontal, -cap, cap)
       }
     } else {
       const t = state.loads[index] / plateBottom
       body.load = Math.sin(t * Math.PI)
-      if (state.loads[index] < plateBottom) body.horizontal = clamp(body.horizontal, -1.06, 1.06)
+      if (state.loads[index] < plateBottom) body.horizontal = clamp(body.horizontal, -0.53, 0.53)
     }
   }
 }
@@ -240,10 +238,12 @@ function motion(level, state, role, keys) {
   player.buffer = Math.max(0, player.buffer - 1)
 
   const turning = direction * player.horizontal < 0
-  let acceleration = ground ? 0.047 + (0.035 * Math.abs(player.horizontal)) / speed : 0.058
-  if (!direction) acceleration = ground ? 0.38 : 0.21
-  else if (turning) acceleration = ground ? 0.39 : 0.21
-  if (ground && direction && !player.horizontal) player.horizontal = direction * 0.135
+  // A standing start reaches the cap in 67 ticks. Keep ground braking short for ledges.
+  const pace = Math.abs(player.horizontal) / speed
+  let acceleration = ground ? 0.01175 + 0.00875 * pace : 0.0145
+  if (!direction) acceleration = ground ? 0.19 : 0.0525
+  else if (turning) acceleration = ground ? 0.195 : 0.0525
+  if (ground && direction && !player.horizontal) player.horizontal = direction * 0.0675
   player.horizontal = approach(player.horizontal, direction * speed, acceleration)
   if (direction && direction * player.horizontal >= 0) player.face = direction
   resistance(level, state, role, direction)
@@ -278,7 +278,7 @@ function motion(level, state, role, keys) {
   if (Math.abs(target - start) < Math.abs(player.horizontal) - 0.001) player.horizontal = target - start
   player.left = target
   player.walk = Math.sign(player.horizontal)
-  player.velocity = Math.min(8, player.velocity + gravity)
+  player.velocity = Math.min(4, player.velocity + gravity)
   let next = player.top + player.velocity
   let landed = false
   if (player.velocity < 0) {
@@ -360,7 +360,7 @@ function motion(level, state, role, keys) {
     if (player.velocity >= 0) catchOn(lift.left, lift.width, top, previous)
   }
   if (landed) {
-    if (!player.grounded && player.velocity > 1.6) player.landing = 7
+    if (!player.grounded && player.velocity > 0.8) player.landing = 7
     player.velocity = 0
   }
   player.grounded = landed

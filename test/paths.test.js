@@ -28,12 +28,12 @@ for (const level of levels)
       const actor = state.players[role]
       const target = point * 50
       let last = actor.left
-      for (let duration = 0; duration < 1000; duration++) {
+      for (let duration = 0; duration < 2000; duration++) {
         if (state.rank || state.finishedAt) return
         const distance = target - actor.left
         const dir = Math.sign(distance)
         const braking =
-          actor.horizontal * dir > 0 ? Math.abs(actor.horizontal) ** 2 / (actor.grounded ? 0.76 : 0.42) : 0
+          actor.horizontal * dir > 0 ? Math.abs(actor.horizontal) ** 2 / (actor.grounded ? 0.38 : 0.105) : 0
         const walking = Math.abs(distance) > braking + 2.5
         let keys = walking ? (dir > 0 ? 2 : 1) : 0
         if (
@@ -51,7 +51,7 @@ for (const level of levels)
         if (actor.grounded) {
           if (
             !hop &&
-            ((Math.abs(distance) < 3 && Math.abs(actor.horizontal) < 1.8) ||
+            ((Math.abs(distance) < 3 && Math.abs(actor.horizontal) < 0.9) ||
               (Math.abs(distance) < 8 &&
                 state.crates.some(
                   (crate) =>

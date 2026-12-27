@@ -1,6 +1,7 @@
 import { dragon } from './dragon.js'
 import {
   liftTop,
+  jumpSpeed,
   speed,
   gateLength,
   leverStrike,
@@ -634,7 +635,12 @@ function defeat(actor, role, age, time) {
     light(0, -21, 48, tone[role] + 'a0')
     dragon(
       brush,
-      { ...actor, horizontal: 0, grounded: age < 0.08, velocity: -5 + spring * 7 },
+      {
+        ...actor,
+        horizontal: 0,
+        grounded: age < 0.08,
+        velocity: jumpSpeed * (-1.27 + spring * 1.78),
+      },
       role,
       time,
       true,
