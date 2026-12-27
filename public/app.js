@@ -8,6 +8,7 @@ import {
   stepMs,
   closeAfter,
   leverStrike,
+  missingCrystal,
   plateDwell,
   plateTravel,
 } from './physics.js'
@@ -445,7 +446,7 @@ function loop(stamp) {
       ? 'lost'
       : game.ticks === 0 && stamp < readyAt
         ? 'start'
-        : !game.finishedAt && game.players.every((player) => player.ready) && level.kind === 'gem'
+        : !game.finishedAt && game.players.every((player) => player.ready) && missingCrystal(level, game)
           ? 'gem'
           : ''
   if (lastCue === cue) return

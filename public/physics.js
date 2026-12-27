@@ -637,6 +637,10 @@ function motion(level, state, role, keys, tracks) {
   player.depth = approach(player.depth, depth, landed ? 2.7 : 5)
 }
 
+// White gems are compulsory wherever they are placed.
+export const missingCrystal = (level, state) =>
+  level.gems.some((gem, index) => gem.role === 2 && !(state.found & (1 << index)))
+
 // Authoritative simulation for the server and same-keyboard mode.
 export function advance(level, state, inputs) {
   if (state.rank || state.dead !== -1) return
@@ -670,10 +674,7 @@ export function advance(level, state, inputs) {
     player.ready = !level.practice && near(player, level.exits[role], 30) && player.grounded
     player.door = approach(player.door, player.ready ? 1 : 0, 1 / 19)
   }
-  if (
-    state.players.every((player) => player.ready) &&
-    level.gems.every((gem, index) => gem.role !== 2 || state.found & (1 << index))
-  ) {
+  if (state.players.every((player) => player.ready) && !missingCrystal(level, state)) {
     state.finishedAt = state.ticks
     for (const player of state.players) {
       player.horizontal = player.walk = 0

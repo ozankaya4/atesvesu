@@ -124,6 +124,9 @@ export function validate(l) {
       warn('Taş zemine gömülü. Alt kenarı zemine hizala.', gem)
   }
   if (!l.name.trim()) add('Bölüme bir ad ver.')
+  if (l.kind !== 'gem')
+    for (const gem of l.gems)
+      if (gem.role === 2) warn('Beyaz elmas alınmadan bölüm bitmez. İpucunda belirt.', gem)
   if (l.kind === 'gem' && !l.gems.some((g) => g.role === 2)) add('Bu bölüm için beyaz elmas gerekli.')
   for (const key of collections)
     for (const obj of l[key] || []) {

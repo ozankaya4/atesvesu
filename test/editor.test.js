@@ -22,6 +22,11 @@ test('all original levels round trip and are valid for editing', () => {
   assert.throws(() => normalize({ ...level, gems: Array(31).fill(level.gems[0]) }, level))
   assert.throws(() => normalize({ ...level, name: '<b>test</b>' }, level))
   assert.ok(validate({ ...level, pads: [] }).length)
+  const crystal = { left: 600, top: 300, role: 2 }
+  const [advice, ...others] = validate({ ...level, gems: [...level.gems, crystal] })
+  assert.equal(advice.item, crystal)
+  assert.equal(advice.severity, 'warning')
+  assert.deepEqual(others, [])
 })
 
 test('only the owner can open drafts, first login rotates the session, publishing survives restarts', async (t) => {
