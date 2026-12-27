@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validate } from '../admin/model.js'
-import { advance, finishDuration } from '../public/physics.js'
+import { advance, begin, finishDuration } from '../public/physics.js'
 import { design, player } from './play.js'
 
 test('design 1 can be finished with every gem', () => {

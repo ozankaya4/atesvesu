@@ -1,5 +1,5 @@
 import { dragon } from './dragon.js'
-import { platformDepth, basketTop, swingBar } from './machines.js'
+import { platformDepth, basketTop, deckAt, swingBar } from './machines.js'
 import {
   liftTop,
   speed,
@@ -175,8 +175,34 @@ function rampFaces(level) {
   return faces
 }
 // The face is sheared, not turned, so it ends flush with the ledges and walls beside it.
+// A short slope is the cut end of a ledge: one stone without treads, which would hide all of it.
+function bevel(left, top, width, end) {
+  const right = left + width
+  const upper = Math.min(top, end)
+  const lower = Math.max(top, end)
+  const corner = top < end ? left : right
+  const middle = (left + right + corner) / 3
+  const center = (upper + 2 * lower) / 3
+  const shrink = (amount) =>
+    [
+      [left, top],
+      [right, end],
+      [corner, lower],
+    ].map(([across, down]) => [across + (middle - across) * amount, down + (center - down) * amount])
+  poly(shrink(0), '#102420', '#061716', 3)
+  poly(shrink(0.16), fade(upper, lower - upper, '#b6a76a', '#6c7053', '#354640'), '#152d26', 1.5)
+  brush.beginPath()
+  brush.moveTo(left, top)
+  brush.lineTo(right, end)
+  brush.lineWidth = 3
+  brush.lineCap = 'round'
+  brush.strokeStyle = '#6e9c32'
+  brush.stroke()
+  brush.lineCap = 'butt'
+}
 function rampFace({ left, top, right, end, ceiling, grade }) {
   const length = right - left
+  if (!ceiling && grade && length < 40) return bevel(left, top, length, end)
   brush.save()
   if (!ceiling) {
     brush.beginPath()
@@ -207,6 +233,17 @@ function platformRails({ left, top, width, travel, channel }) {
   const goal = top + travel
   for (const side of [left + 17, left + width - 17])
     box(side - 7, goal + platformDepth - 5, 14, 5, metal[channel], 2, '#14201c', 1.5)
+}
+// A sliding platform runs in a groove, also across the stone it passes through.
+function platformGroove({ left, top, width, travel, channel }) {
+  const start = Math.min(left, left + travel)
+  const span = Math.abs(travel) + width
+  const middle = top + platformDepth / 2
+  box(start, middle - 6, span, 12, '#0c1a18', 3, '#23312c', 2)
+  box(start + 3, middle - 1, span - 6, 2, '#a3834a', 1)
+  for (let notch = 12; notch < span - 8; notch += 12) box(start + notch, middle - 4, 2, 8, '#54482d')
+  const goal = travel > 0 ? left + width + travel - 5 : left + travel
+  box(goal, middle - 9, 5, 18, metal[channel], 2, '#14201c', 1.5)
 }
 function brick(left, top, width, base, buried = () => false, hanging = () => true) {
   if (base > 80) {
@@ -357,7 +394,7 @@ function base(level) {
   if (hall.naturalWidth) brush.drawImage(hall, 0, 0, 1200, 680)
   box(0, 0, 1200, 680, '#001f25a8')
   for (const slope of level.slopes || []) iceBrackets(slope)
-  for (const shaft of level.platforms || []) platformRails(shaft)
+  for (const shaft of level.platforms || []) if (!shaft.sideways) platformRails(shaft)
   // Thick walls go first so the ledges that run into them keep their edges.
   for (const floor of [...level.floors].sort((first, second) => second.depth - first.depth)) {
     const { left, top, width, depth } = floor
@@ -378,6 +415,7 @@ function base(level) {
   }
   for (const ramp of level.ramps || []) rampStone(level, ramp)
   for (const face of rampFaces(level)) rampFace(face)
+  for (const shaft of level.platforms || []) if (shaft.sideways) platformGroove(shaft)
   for (const fan of level.fans || []) fanHousing(fan)
   for (const lift of level.lifts) {
     for (const offset of [15, lift.width - 15]) {
@@ -970,8 +1008,9 @@ function mechanisms(level, state) {
   }
 }
 
-function platform({ left, top, width, channel }, offset, active) {
-  const upper = top + offset
+function platform(shaft, offset, active) {
+  const { width, channel } = shaft
+  const { left, top: upper } = deckAt(shaft, offset)
   const color = metal[channel]
   if (active) light(left + width / 2, upper + 11, width * 0.62, color + '55')
   box(

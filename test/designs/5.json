@@ -1,0 +1,371 @@
+{
+  "id": 5,
+  "kind": "duo",
+  "name": "Kayan Köprüler",
+  "hint": "Kolun duvar tarafına geçip geri it: ortadaki platform öbür tarafa kayar. Zincirde biriniz zıplayınca sepetler yer değiştirir. Taşları toplayıp kapı hizasında inin.",
+  "par": 90,
+  "floors": [
+    {
+      "left": 0,
+      "top": 638,
+      "width": 311,
+      "depth": 42
+    },
+    {
+      "left": 346,
+      "top": 666,
+      "width": 492,
+      "depth": 14
+    },
+    {
+      "left": 872,
+      "top": 638,
+      "width": 328,
+      "depth": 42
+    },
+    {
+      "left": 311,
+      "top": 106,
+      "width": 35,
+      "depth": 574
+    },
+    {
+      "left": 838,
+      "top": 106,
+      "width": 34,
+      "depth": 574
+    },
+    {
+      "left": 577,
+      "top": 179,
+      "width": 36,
+      "depth": 487
+    },
+    {
+      "left": 512,
+      "top": 153,
+      "width": 174,
+      "depth": 26
+    },
+    {
+      "left": 346,
+      "top": 516,
+      "width": 117,
+      "depth": 20
+    },
+    {
+      "left": 346,
+      "top": 378,
+      "width": 104,
+      "depth": 20
+    },
+    {
+      "left": 346,
+      "top": 229,
+      "width": 117,
+      "depth": 20
+    },
+    {
+      "left": 730,
+      "top": 516,
+      "width": 108,
+      "depth": 20
+    },
+    {
+      "left": 721,
+      "top": 378,
+      "width": 117,
+      "depth": 20
+    },
+    {
+      "left": 730,
+      "top": 229,
+      "width": 108,
+      "depth": 20
+    },
+    {
+      "left": 148,
+      "top": 78,
+      "width": 307,
+      "depth": 28
+    },
+    {
+      "left": 742,
+      "top": 78,
+      "width": 292,
+      "depth": 28
+    },
+    {
+      "left": 220,
+      "top": 306,
+      "width": 91,
+      "depth": 14
+    },
+    {
+      "left": 180,
+      "top": 400,
+      "width": 131,
+      "depth": 22
+    },
+    {
+      "left": 872,
+      "top": 306,
+      "width": 96,
+      "depth": 14
+    },
+    {
+      "left": 872,
+      "top": 400,
+      "width": 136,
+      "depth": 22
+    }
+  ],
+  "slopes": [],
+  "ramps": [
+    {
+      "left": 463,
+      "top": 516,
+      "width": 24,
+      "end": 536,
+      "ceiling": false
+    },
+    {
+      "left": 450,
+      "top": 378,
+      "width": 24,
+      "end": 398,
+      "ceiling": false
+    },
+    {
+      "left": 463,
+      "top": 229,
+      "width": 24,
+      "end": 249,
+      "ceiling": false
+    },
+    {
+      "left": 702,
+      "top": 536,
+      "width": 28,
+      "end": 516,
+      "ceiling": false
+    },
+    {
+      "left": 697,
+      "top": 398,
+      "width": 24,
+      "end": 378,
+      "ceiling": false
+    },
+    {
+      "left": 702,
+      "top": 249,
+      "width": 28,
+      "end": 229,
+      "ceiling": false
+    },
+    {
+      "left": 183,
+      "top": 106,
+      "width": 128,
+      "end": 208,
+      "ceiling": true
+    },
+    {
+      "left": 872,
+      "top": 208,
+      "width": 128,
+      "end": 106,
+      "ceiling": true
+    }
+  ],
+  "pools": [
+    {
+      "left": 10,
+      "top": 638,
+      "role": 0,
+      "width": 301
+    },
+    {
+      "left": 872,
+      "top": 638,
+      "role": 1,
+      "width": 318
+    },
+    {
+      "left": 184,
+      "top": 78,
+      "role": 1,
+      "width": 227
+    },
+    {
+      "left": 786,
+      "top": 78,
+      "role": 0,
+      "width": 210
+    }
+  ],
+  "lifts": [],
+  "platforms": [
+    {
+      "left": 478,
+      "top": 589,
+      "width": 135,
+      "channel": 0,
+      "sideways": true,
+      "travel": 80
+    },
+    {
+      "left": 577,
+      "top": 450,
+      "width": 123,
+      "channel": 1,
+      "sideways": true,
+      "travel": -66
+    },
+    {
+      "left": 484,
+      "top": 305,
+      "width": 129,
+      "channel": 2,
+      "sideways": true,
+      "travel": 72
+    }
+  ],
+  "swings": [],
+  "fans": [],
+  "seesaws": [],
+  "pulleys": [
+    {
+      "top": 400,
+      "centers": [
+        86,
+        1114
+      ],
+      "width": 140,
+      "travel": 182,
+      "start": 182,
+      "axle": 24,
+      "offset": 0
+    }
+  ],
+  "gates": [],
+  "pads": [
+    {
+      "left": 386,
+      "top": 516,
+      "channel": 0,
+      "lever": true,
+      "rest": -1
+    },
+    {
+      "left": 789,
+      "top": 378,
+      "channel": 1,
+      "lever": true,
+      "rest": 1
+    },
+    {
+      "left": 395,
+      "top": 229,
+      "channel": 2,
+      "lever": true,
+      "rest": -1
+    }
+  ],
+  "crates": [],
+  "exits": [
+    {
+      "left": 919,
+      "top": 400
+    },
+    {
+      "left": 263,
+      "top": 400
+    }
+  ],
+  "gems": [
+    {
+      "left": 383,
+      "top": 357,
+      "role": 0
+    },
+    {
+      "left": 799,
+      "top": 494,
+      "role": 1
+    },
+    {
+      "left": 550,
+      "top": 132,
+      "role": 1
+    },
+    {
+      "left": 653,
+      "top": 132,
+      "role": 0
+    },
+    {
+      "left": 299,
+      "top": 51,
+      "role": 1
+    },
+    {
+      "left": 889,
+      "top": 51,
+      "role": 0
+    },
+    {
+      "left": 234,
+      "top": 280,
+      "role": 1
+    },
+    {
+      "left": 946,
+      "top": 280,
+      "role": 0
+    },
+    {
+      "left": 96,
+      "top": 88,
+      "role": 1
+    },
+    {
+      "left": 96,
+      "top": 379,
+      "role": 1
+    },
+    {
+      "left": 96,
+      "top": 543,
+      "role": 1
+    },
+    {
+      "left": 1104,
+      "top": 88,
+      "role": 0
+    },
+    {
+      "left": 1104,
+      "top": 379,
+      "role": 0
+    },
+    {
+      "left": 1104,
+      "top": 543,
+      "role": 0
+    }
+  ],
+  "spawns": [
+    {
+      "left": 392,
+      "top": 666,
+      "face": 1
+    },
+    {
+      "left": 787,
+      "top": 666,
+      "face": -1
+    }
+  ]
+}

@@ -51,6 +51,7 @@ function label(v, max) {
   )
   return v
 }
+export const travelLimit = ({ sideways }) => (sideways ? 1180 : 600)
 function clean(key, o) {
   check(o && typeof o === 'object' && !Array.isArray(o), 'Bölüm dosyasında eksik veya bozuk nesne var.')
   const top = num(o.top, 0, 680)
@@ -99,7 +100,10 @@ function clean(key, o) {
   if (key === 'platforms') {
     check(Number.isInteger(o.channel))
     pos.channel = num(o.channel, 0, 3)
-    pos.travel = num(o.travel, -600, 600)
+    // Only sliding platforms carry the field, so older drafts stay as they were.
+    if (o.sideways === true) pos.sideways = true
+    const reach = travelLimit(pos)
+    pos.travel = num(o.travel, -reach, reach)
   }
   return pos
 }
@@ -211,8 +215,14 @@ export function validate(l) {
       if (key === 'ramps' && Math.abs(obj.end - y) > w * 1.5)
         add('Rampa çok dik. Genişlet veya yükseltiyi azalt.', obj)
       if (key === 'platforms') {
-        const goal = y + obj.travel
-        if (Math.abs(obj.travel) < 5 || Math.min(y, goal) < 45 || Math.max(y, goal) + platformDepth > 680)
+        const [across, down] = obj.sideways ? [obj.travel, 0] : [0, obj.travel]
+        if (
+          Math.abs(obj.travel) < 5 ||
+          Math.min(y, y + down) < 45 ||
+          Math.max(y, y + down) + platformDepth > 680 ||
+          x + across < -0.001 ||
+          x + w + across > 1200.001
+        )
           add('Platformun hareketi alanın içinde kalmalı.', obj)
         if (!l.pads.some((p) => p.channel === obj.channel))
           add('Platforma aynı renkte bir kol veya düğme bağla.', obj)

@@ -299,6 +299,14 @@ function uprightSide({ left, top, width, end }, head) {
   if (head < Math.min(top, end) - 0.01 || head >= Math.max(top, end) - 0.01) return null
   return top > end ? left : left + width
 }
+// A sliding platform does not drag anyone who already stands on stone at the same height.
+function drags(level, track, x, margin) {
+  if (!track.shift || !track.solid) return covered(track, x)
+  return (
+    covers(track.before, x, margin) &&
+    !level.floors.some((floor) => Math.abs(floor.top - track.top) < 0.01 && covers(floor, x))
+  )
+}
 function moveCrates(level, state, tracks) {
   // Resolve simultaneous pushes before either player moves. Opposite inputs cancel.
   for (const box of state.crates) {
@@ -307,7 +315,7 @@ function moveCrates(level, state, tracks) {
   }
   for (const box of [...state.crates].sort((a, b) => b.oldY - a.oldY)) {
     const { oldX: x, oldY: feet } = box
-    const track = tracks.find((t) => covered(t, x) && Math.abs(along(t, x, true) - feet) < 0.01)
+    const track = tracks.find((t) => drags(level, t, x, 0) && Math.abs(along(t, x, true) - feet) < 0.01)
     const grade = track?.oldGrade || 0
     let push = 0
     for (const actor of state.players) {
@@ -358,6 +366,11 @@ function moveCrates(level, state, tracks) {
         )
           target = x
       }
+    for (const t of tracks) {
+      if (!t.solid || t === track || (track?.fixed && joins(track, t.left, t.left + t.width, t.previous)))
+        continue
+      block(t.left, t.left + t.width, t.previous, t.previous + platformDepth)
+    }
     for (const ramp of tracks) {
       if (!ramp.stone || ramp === track || (track?.fixed && meets(track, ramp))) continue
       const { top, end } = ramp.stone
@@ -497,9 +510,13 @@ function motion(level, state, role, keys, tracks) {
   player.grace = Math.max(0, player.grace - 1)
   player.buffer = Math.max(0, player.buffer - 1)
 
+  // The edge of the foot is enough to be carried along by a sliding platform.
+  const foot = actorRadius - 0.01
   const riding =
     ground &&
-    tracks.find((t) => covered(t, player.left) && Math.abs(player.top - along(t, player.left, true)) < 0.01)
+    tracks.find(
+      (t) => drags(level, t, player.left, foot) && Math.abs(player.top - along(t, player.left, true)) < 0.01,
+    )
   const tilt = riding?.oldGrade || 0
   const icy = riding?.ice
   if (icy) {
@@ -517,7 +534,7 @@ function motion(level, state, role, keys, tracks) {
     if (ground && direction && !player.horizontal) player.horizontal = direction * 0.135
     player.horizontal = approach(player.horizontal, direction * speed, acceleration)
   }
-  // Jumping or stepping off a swing keeps the speed it had.
+  // Jumping or stepping off a swing or a sliding platform keeps the speed it had.
   function leave() {
     player.horizontal = clamp(player.horizontal + riding.shift(player.left), -speed * 1.6, speed * 1.6)
   }
@@ -794,8 +811,13 @@ function motion(level, state, role, keys, tracks) {
       }
     }
   const swing =
-    landed && !ground && tracks.find((t) => t.shift && covers(t, target) && next === along(t, target))
-  // From here on the speed is measured against the bar.
+    landed &&
+    !ground &&
+    tracks.find((t) => {
+      if (!t.shift || next !== along(t, target)) return false
+      return t.solid ? drags(level, t, target - t.shift(target), foot) : covers(t, target)
+    })
+  // From here on the speed is measured against the bar or the deck.
   if (swing) player.horizontal -= swing.shift(target)
   if (!landed && player.grounded && riding?.shift) leave()
   player.impact = landed && !player.grounded ? Math.max(0, player.velocity) : 0

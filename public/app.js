@@ -12,7 +12,7 @@ import {
   plateDwell,
   plateTravel,
 } from './physics.js'
-import { basketTop } from './machines.js'
+import { basketTop, deckAt } from './machines.js'
 import { render, dust } from './render.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
@@ -374,9 +374,10 @@ function nearMachine(level, state, actor) {
   const close = (middle, width, top) =>
     Math.abs(actor.left - middle) < width / 2 + 60 && Math.abs(actor.top - top) < 150
   return (
-    (level.platforms || []).some((deck, index) =>
-      close(deck.left + deck.width / 2, deck.width, deck.top + state.platforms[index].offset),
-    ) ||
+    (level.platforms || []).some((deck, index) => {
+      const { left, top } = deckAt(deck, state.platforms[index].offset)
+      return close(left + deck.width / 2, deck.width, top)
+    }) ||
     (level.swings || []).some(({ center, top, width, drop }, index) => {
       const { angle } = state.swings[index]
       return close(center + drop * Math.sin(angle), width, top + drop * Math.cos(angle))

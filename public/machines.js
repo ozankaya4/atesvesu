@@ -58,9 +58,12 @@ export function rampUnderside({ left, top, width, end }, x, reach) {
 }
 export const ceilings = (level) => (level.ramps || []).filter((ramp) => ramp.ceiling)
 
-// A platform waits instead of crushing whoever is below, or a rider under a ceiling.
-function obstructed(level, state, shaft, from, to) {
-  const bodies = [
+// Where a linked platform is. Its offset runs down, or to the right when it slides sideways.
+export const deckAt = ({ left, top, sideways }, offset) =>
+  sideways ? { left: left + offset, top } : { left, top: top + offset }
+
+function bodiesOf(state) {
+  return [
     ...state.players.map((actor) => ({
       left: actor.left,
       feet: actor.top,
@@ -76,6 +79,28 @@ function obstructed(level, state, shaft, from, to) {
       grounded: box.grounded,
     })),
   ]
+}
+
+// A sliding platform passes through stone, but it stops for anyone in front of its edge.
+function inTheWay(state, shaft, from, to) {
+  const { left, top } = deckAt(shaft, to)
+  const middle = shaft.left + from + shaft.width / 2
+  return bodiesOf(state).some((body) => {
+    // Someone may still rise during this tick with a lift or a basket.
+    const head = body.feet - body.height - (body.grounded ? 3 : 0)
+    return (
+      body.feet > top + 0.01 &&
+      head < top + platformDepth - 0.01 &&
+      body.left + body.reach > left + 0.01 &&
+      body.left - body.reach < left + shaft.width - 0.01 &&
+      (body.left - middle) * (to - from) > 0
+    )
+  })
+}
+
+// A platform waits instead of crushing whoever is below, or a rider under a ceiling.
+function obstructed(level, state, shaft, from, to) {
+  const bodies = bodiesOf(state)
   const over = (body, left, width) =>
     body.left + body.reach > left + 0.01 && body.left - body.reach < left + width - 0.01
   if (to > from)
@@ -122,12 +147,10 @@ function obstructed(level, state, shaft, from, to) {
           over(body, ramp.left, ramp.width) &&
           hits(ramp.ceiling ? rampUnderside(ramp, body.left, body.reach) : Math.max(ramp.top, ramp.end)),
       ) ||
-      level.platforms.some(
-        (other, index) =>
-          other !== shaft &&
-          over(body, other.left, other.width) &&
-          hits(other.top + state.platforms[index].offset + platformDepth),
-      )
+      level.platforms.some((other, index) => {
+        const { left, top } = deckAt(other, state.platforms[index].offset)
+        return other !== shaft && over(body, left, other.width) && hits(top + platformDepth)
+      })
     )
   })
 }
@@ -135,7 +158,8 @@ function obstructed(level, state, shaft, from, to) {
 function movePlatform(level, state, shaft, drive) {
   const goal = state.active & (1 << shaft.channel) ? shaft.travel : 0
   const gap = goal - drive.offset
-  const from = shaft.top + drive.offset
+  const from = drive.offset
+  const before = deckAt(shaft, from)
   if (!gap) drive.velocity = 0
   else {
     // Pick up speed gently and brake in time for the stop.
@@ -143,11 +167,17 @@ function movePlatform(level, state, shaft, drive) {
     drive.velocity = clamp(drive.velocity + Math.sign(gap) * platformPull, -limit, limit)
     const arrives = Math.abs(gap) <= Math.max(0.2, drive.velocity * Math.sign(gap))
     const next = arrives ? goal : drive.offset + drive.velocity
-    if (obstructed(level, state, shaft, from, shaft.top + next)) drive.velocity = 0
+    const blocked = shaft.sideways
+      ? inTheWay(state, shaft, from, next)
+      : obstructed(level, state, shaft, before.top, shaft.top + next)
+    if (blocked) drive.velocity = 0
     else drive.offset = next
   }
-  const top = shaft.top + drive.offset
-  return { left: shaft.left, width: shaft.width, top, previous: from, grade: 0, oldGrade: 0, solid: true }
+  const surface = { width: shaft.width, previous: before.top, grade: 0, oldGrade: 0, solid: true }
+  const track = { ...surface, ...deckAt(shaft, drive.offset) }
+  if (!shaft.sideways) return track
+  const step = drive.offset - from
+  return { ...track, before: { ...surface, ...before }, shift: () => step }
 }
 
 // Air from a fan. The jet slows down with height, and the push follows the square of

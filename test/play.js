@@ -102,5 +102,5 @@ export function player(level) {
     const left = level.gems.filter((gem, index) => !(state.found & (1 << index)))
     assert.deepEqual(left, [])
   }
-  return { state, inputs, go, wait, press, leap, until, finish }
+  return { state, inputs, tick, go, wait, press, leap, until, finish }
 }

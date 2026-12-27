@@ -163,7 +163,12 @@ export function handles({ k, o }) {
     [x + w, mid, 'r'],
   ]
   if (k === 'fans') h.push([x + w / 2, y - o.reach, 'air'])
-  if (k === 'platforms') h.push([x + w / 2, y + o.travel + platformDepth / 2, 'goal'])
+  if (k === 'platforms')
+    h.push(
+      o.sideways
+        ? [x + o.travel + (o.travel > 0 ? w : 0), y + platformDepth, 'goal']
+        : [x + w / 2, y + o.travel + platformDepth / 2, 'goal'],
+    )
   if (k === 'floors')
     h.push(
       [x + w / 2, y, 't'],
@@ -175,18 +180,22 @@ export function handles({ k, o }) {
     )
   return h
 }
+// Keep the goal of a platform inside the scene.
+export function fitTravel({ left, top, width, sideways }, travel) {
+  return sideways
+    ? clamp(travel, -left, 1200 - width - left)
+    : clamp(travel, Math.max(-600, Math.min(0, 45 - top)), Math.min(600, 680 - platformDepth - top))
+}
 export function resize(entry, src, key, x, y) {
   const { k, o } = entry
   Object.assign(o, structuredClone(src))
   x = clamp(x, 0, 1200)
   y = clamp(y, 0, 680)
   if (key === 'goal') {
-    const travel = Math.round(y - platformDepth / 2 - o.top)
-    o.travel = clamp(
-      travel,
-      Math.max(-600, Math.min(0, 45 - o.top)),
-      Math.min(600, 680 - platformDepth - o.top),
-    )
+    // The front edge of a sliding platform follows the pointer on either side.
+    const right = x - o.left - o.width
+    const across = x > o.left + o.width / 2 ? Math.max(5, right) : Math.min(-5, x - o.left)
+    o.travel = fitTravel(o, Math.round(o.sideways ? across : y - platformDepth / 2 - o.top))
   } else if (key === 'air') o.reach = clamp(Math.round(o.top - y), 40, Math.max(40, Math.min(640, o.top)))
   else if (k === 'swings') {
     const sine = Math.sin(o.start)
