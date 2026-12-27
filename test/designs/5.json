@@ -2,7 +2,7 @@
   "id": 5,
   "kind": "duo",
   "name": "Kayan Köprüler",
-  "hint": "Her kol, ortadaki bir platformu öbür tarafa kaydırır. Zincirde biriniz zıplayınca sepetler yer değiştirir. Taşları toplayıp kapı hizasında inin.",
+  "hint": "Kolun duvar tarafına geçip geri it: ortadaki platform öbür tarafa kayar. Zincirde biriniz zıplayınca sepetler yer değiştirir. Taşları toplayıp kapı hizasında inin.",
   "par": 90,
   "floors": [
     {
@@ -96,9 +96,9 @@
       "depth": 28
     },
     {
-      "left": 204,
+      "left": 220,
       "top": 306,
-      "width": 107,
+      "width": 91,
       "depth": 14
     },
     {
@@ -110,7 +110,7 @@
     {
       "left": 872,
       "top": 306,
-      "width": 112,
+      "width": 96,
       "depth": 14
     },
     {
@@ -239,10 +239,10 @@
     {
       "top": 400,
       "centers": [
-        100,
-        1090
+        86,
+        1114
       ],
-      "width": 110,
+      "width": 140,
       "travel": 182,
       "start": 182,
       "axle": 24,
@@ -256,21 +256,21 @@
       "top": 516,
       "channel": 0,
       "lever": true,
-      "rest": 1
+      "rest": -1
     },
     {
       "left": 789,
       "top": 378,
       "channel": 1,
       "lever": true,
-      "rest": -1
+      "rest": 1
     },
     {
       "left": 395,
       "top": 229,
       "channel": 2,
       "lever": true,
-      "rest": 1
+      "rest": -1
     }
   ],
   "crates": [],
@@ -326,32 +326,32 @@
       "role": 0
     },
     {
-      "left": 103,
+      "left": 96,
       "top": 88,
       "role": 1
     },
     {
-      "left": 103,
+      "left": 96,
       "top": 379,
       "role": 1
     },
     {
-      "left": 103,
+      "left": 96,
       "top": 543,
       "role": 1
     },
     {
-      "left": 1090,
-      "top": 76,
+      "left": 1104,
+      "top": 88,
       "role": 0
     },
     {
-      "left": 1088,
-      "top": 377,
+      "left": 1104,
+      "top": 379,
       "role": 0
     },
     {
-      "left": 1087,
+      "left": 1104,
       "top": 543,
       "role": 0
     }

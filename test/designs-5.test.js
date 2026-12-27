@@ -11,13 +11,20 @@ test('design 5 can be finished with every gem', () => {
   const [fire, water] = state.players
   const [chain] = state.pulleys
   const onLever = (index) => state.latches & (1 << level.pads[index].channel)
+  // The handles lean to the wall. In as far as the wall, then the way out throws them.
+  const pull = (role, index) => {
+    const pad = level.pads[index]
+    until(role, role ? 2 : 1, (actor) => (actor.left - pad.left) * (role ? 1 : -1) > 25)
+    assert.ok(!onLever(index))
+    until(role, role ? 1 : 2, () => onLever(index))
+    wait(90)
+  }
   // Fire climbs the first platform and sends it through the post to Water.
   go(0, 440)
   leap(0, 1, [478, 566, 589])
   go(0, 540)
   leap(0, -1, [360, 486, 526, 11], true)
-  until(0, 1, () => onLever(0))
-  wait(90)
+  pull(0, 0)
   assert.equal(state.platforms[0].offset, 80)
   go(1, 740)
   leap(1, -1, [624, 700, 589])
@@ -27,8 +34,7 @@ test('design 5 can be finished with every gem', () => {
   leap(1, -1, [624, 710, 450], true)
   go(1, 650)
   leap(1, 1, [700, 775, 388, 11], true)
-  until(1, 2, () => onLever(1))
-  wait(90)
+  pull(1, 1)
   assert.equal(state.platforms[1].offset, -66)
   leap(0, 1, [500, 566, 450], true)
   leap(0, -1, [360, 473, 388, 11], true)
@@ -36,13 +42,13 @@ test('design 5 can be finished with every gem', () => {
   leap(0, 1, [474, 566, 305], true)
   go(0, 540)
   leap(0, -1, [360, 486, 239, 11], true)
-  until(0, 1, () => onLever(2))
-  wait(90)
+  pull(0, 2)
   assert.equal(state.platforms[2].offset, 72)
   leap(0, 1, [500, 640, 153], true)
   leap(1, -1, [624, 696, 305], true)
   leap(1, 1, [704, 825, 239, 11], true)
   leap(1, -1, [560, 696, 153], true)
+  assert.equal(state.latches, 7)
   // Each leaves over the pool that is harmless to them.
   go(1, 540)
   leap(1, -1, [412, 466, 78], true)
@@ -50,14 +56,14 @@ test('design 5 can be finished with every gem', () => {
   leap(0, 1, [732, 785, 78], true)
   // Fire's weight brings the right basket down and lifts the left one.
   until(0, 2, (actor) => actor.left > 1040)
-  go(0, 1090, [], true)
+  go(0, 1104, [], true)
   until(0, 0, () => chain.travel === -182)
   assert.equal(fire.top, 582)
-  go(0, 1090)
+  go(0, 1104)
   until(1, 1, (actor) => actor.left < 134)
-  go(1, 103, [], true)
+  go(1, 96, [], true)
   until(1, 0, (actor) => actor.grounded)
-  go(1, 103)
+  go(1, 96)
   // Balanced. A hop of Fire swaps the baskets, a hop of Water swaps them back.
   until(0, 4, () => !fire.grounded)
   until(0, 0, () => chain.travel === 182)
@@ -85,13 +91,14 @@ test('design 5 can be finished with every gem', () => {
 
 test('a partner left hanging at the bottom in design 5 can be brought up again', () => {
   for (const role of [0, 1]) {
-    const { state, go, leap, until } = player(design(5))
+    const level = design(5)
+    const { state, go, leap, until } = player(level)
     const [helper, stranded] = [state.players[role], state.players[1 - role]]
     // The helper is already at the door, the other one has ridden all the way down alone.
     const low = role ? -182 : 182
     state.pulleys[0].travel = low
     Object.assign(helper, { left: role ? 263 : 919, top: 400 })
-    Object.assign(stranded, { left: role ? 1090 : 100, top: 582 })
+    Object.assign(stranded, { left: level.pulleys[0].centers[role], top: 582 })
     const outward = role ? -1 : 1
     const spots = (from, to, top) => (role ? [1200 - to, 1200 - from, top] : [from, to, top])
     // Up past the end of the ledge above, then back over to the high basket.
@@ -105,4 +112,57 @@ test('a partner left hanging at the bottom in design 5 can be brought up again',
     until(1 - role, role ? 1 : 2, (actor) => actor.grounded && actor.left > 190 && actor.left < 1000)
     assert.ok([306, 400].includes(stranded.top), 'at ' + stranded.top)
   }
+})
+
+test('walking out of a dead end in design 5 leaves its lever thrown', () => {
+  const level = design(5)
+  for (const [index, role] of [
+    [0, 0],
+    [1, 1],
+    [2, 0],
+  ]) {
+    const pad = level.pads[index]
+    const inward = role ? 2 : 1
+    // Turning round anywhere from just behind the lever to long after reaching the wall.
+    for (const ticks of [45, 60, 90, 140]) {
+      const { state, press, wait, until } = player(level)
+      Object.assign(state.players[role], { left: role ? 730 : 455, top: pad.top })
+      for (let time = 0; time < ticks; time++) press(role, inward)
+      wait(12)
+      until(role, 3 - inward, (actor) => Math.abs(actor.left - pad.left) > 58)
+      assert.equal(state.latches, 1 << pad.channel, 'lever ' + index + ' after ' + ticks)
+    }
+  }
+})
+
+test('a held key never carries a player past the basket in design 5', () => {
+  for (const role of [0, 1])
+    for (const jump of [0, 4]) {
+      const { state, press, until } = player(design(5))
+      const actor = state.players[role]
+      const outward = role ? 1 : 2
+      state.pulleys[0].travel = role ? -182 : 182
+      Object.assign(actor, { left: role ? 172 : 1010, top: 78 })
+      press(role, outward | jump)
+      until(role, outward, () => actor.top > 78 && actor.grounded)
+      assert.ok(actor.top >= 218)
+      for (let time = 0; time < 120; time++) press(role, outward)
+      assert.ok(actor.grounded)
+    }
+})
+
+test('stepping down to the door in design 5 forgives a late release', () => {
+  for (const role of [0, 1])
+    for (const [late, after] of [
+      [12, 0],
+      [18, role ? 2 : 1],
+    ]) {
+      const { state, press, until } = player(design(5))
+      const actor = state.players[role]
+      Object.assign(actor, { left: role ? 234 : 946, top: 306 })
+      until(role, role ? 1 : 2, () => !actor.grounded)
+      for (let time = 0; time < late; time++) press(role, role ? 1 : 2)
+      until(role, after, () => actor.grounded)
+      assert.equal(actor.top, 400)
+    }
 })
