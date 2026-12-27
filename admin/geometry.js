@@ -26,6 +26,13 @@ export const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 export function entries(level) {
   return collections.flatMap((k) => level[k].map((o, i) => ({ k, i, o })))
 }
+// Both ends and the middle of a swing's bar where the level begins.
+function swingEnds({ center, top, width, drop, start }) {
+  const sine = Math.sin(start)
+  const cosine = Math.cos(start)
+  const at = (across) => [center + drop * sine + across * cosine, top + drop * cosine - across * sine]
+  return [at(-width / 2), at(width / 2), at(0)]
+}
 export const locked = (k) => k === 'exits' || k === 'spawns'
 export function type({ k, o, i }) {
   return palette.findIndex(
@@ -58,8 +65,17 @@ export function bounds({ k, o }) {
       return [x, y - 151, w, 170]
     case 'seesaws':
       return [o.center - w / 2, y - 6, w, 32]
-    case 'swings':
-      return [o.center - w / 2, y - 14, w, o.drop + 34]
+    case 'swings': {
+      const ends = swingEnds(o)
+      const left = Math.min(ends[0][0], o.center - 14)
+      const upper = Math.min(ends[0][1], ends[1][1], y - 14)
+      return [
+        left,
+        upper,
+        Math.max(ends[1][0], o.center + 14) - left,
+        Math.max(ends[0][1], ends[1][1]) + 20 - upper,
+      ]
+    }
     case 'fans':
       return [x, y - 12, w, 28]
     case 'pulleys':
@@ -95,7 +111,17 @@ export function hits(level, x, y, tol) {
           )
         )
       // Between the wheel and the bar only the chain itself can be picked.
-      if (k === 'swings') return y > o.top + o.drop - 10 - tol || Math.abs(x - o.center) < 12 + tol
+      if (k === 'swings') {
+        const sine = Math.sin(o.start)
+        const cosine = Math.cos(o.start)
+        const across = Math.abs((x - o.center) * cosine - (y - o.top) * sine)
+        const down = (x - o.center) * sine + (y - o.top) * cosine
+        return (
+          across <= o.width / 2 + tol &&
+          down <= o.drop + 20 + tol &&
+          (down > o.drop - 10 - tol || across < 12 + tol)
+        )
+      }
       if (k === 'ramps') {
         const surface = o.top + ((o.end - o.top) * (x - l)) / w
         return o.ceiling ? y < surface + 6 + tol : y > surface - 6 - tol
@@ -117,12 +143,14 @@ export function handles({ k, o }) {
       [o.centers[1], y + o.offset - o.start, 'plate1'],
       [o.centers[0] + 23, o.axle, 'axle'],
     ]
-  if (k === 'swings')
+  if (k === 'swings') {
+    const [first, last, middle] = swingEnds(o)
     return [
-      [o.center - w / 2, y + o.drop, 'l'],
-      [o.center + w / 2, y + o.drop, 'r'],
-      [o.center, y + o.drop, 'bar'],
+      [...first, 'l'],
+      [...last, 'r'],
+      [...middle, 'bar'],
     ]
+  }
   if (k === 'seesaws')
     return [
       [o.center - w / 2, y, 'l'],
@@ -154,10 +182,21 @@ export function resize(entry, src, key, x, y) {
   y = clamp(y, 0, 680)
   if (key === 'goal') {
     const travel = Math.round(y - platformDepth / 2 - o.top)
-    o.travel = clamp(travel, Math.min(0, 45 - o.top), 680 - platformDepth - o.top)
+    o.travel = clamp(
+      travel,
+      Math.max(-600, Math.min(0, 45 - o.top)),
+      Math.min(600, 680 - platformDepth - o.top),
+    )
   } else if (key === 'air') o.reach = clamp(Math.round(o.top - y), 40, Math.max(40, Math.min(640, o.top)))
-  else if (key === 'bar') o.drop = clamp(Math.round(y - o.top), 40, Math.max(40, Math.min(500, 655 - o.top)))
-  else if (key === 'axle') o.axle = clamp(y, 24, Math.max(24, o.top - o.travel - 100))
+  else if (k === 'swings') {
+    const sine = Math.sin(o.start)
+    const cosine = Math.cos(o.start)
+    const across = Math.abs((x - o.center) * cosine - (y - o.top) * sine)
+    const down = (x - o.center) * sine + (y - o.top) * cosine
+    if (key === 'bar') o.drop = clamp(Math.round(down), 40, Math.max(40, Math.min(500, 655 - o.top)))
+    else o.width = clamp(across * 2, 60, Math.min(400, 2 * o.center, 2 * (1200 - o.center)))
+  } else if (key === 'axle')
+    o.axle = clamp(y, 24, Math.max(24, o.top + Math.min(0, o.offset || 0) - o.travel - 100))
   else if (key.startsWith('plate')) {
     const side = Number(key.at(-1))
     o.centers[side] = side
@@ -165,11 +204,7 @@ export function resize(entry, src, key, x, y) {
       : clamp(x, o.width / 2, o.centers[1] - o.width)
     o.start = clamp(side ? o.top + o.offset - y : y - o.top, -o.travel, o.travel)
   } else if (o.center !== undefined)
-    o.width = clamp(
-      Math.abs(o.center - x) * 2,
-      k === 'swings' ? 60 : 70,
-      Math.min(k === 'swings' ? 400 : 1180, 2 * o.center, 2 * (1200 - o.center)),
-    )
+    o.width = clamp(Math.abs(o.center - x) * 2, 70, Math.min(1180, 2 * o.center, 2 * (1200 - o.center)))
   else {
     const min = k === 'floors' ? 10 : 20
     if (key.includes('l') || key === 'a') {

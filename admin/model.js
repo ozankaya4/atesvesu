@@ -199,7 +199,11 @@ export function validate(l) {
       )
         add('Tahterevalli dönerken alanın dışına çıkıyor.', obj)
       if (key === 'swings') {
-        if (obj.center < w / 2 || obj.center + w / 2 > 1200 || y < 10 || y + obj.drop > 655)
+        // The bar has to fit both where it starts and where it comes to rest.
+        const lean = Math.abs(obj.start)
+        const side = Math.max(w / 2, obj.drop * Math.sin(lean) + (w / 2) * Math.cos(lean))
+        const low = Math.max(obj.drop, obj.drop * Math.cos(lean) + (w / 2) * Math.sin(lean))
+        if (obj.center < side || obj.center + side > 1200 || y < 10 || y + low > 655)
           add('Salıncağın mili ve tahtası alanın içinde kalmalı.', obj)
       }
       if (key === 'slopes' && Math.abs(obj.end - y) > w * 1.5)

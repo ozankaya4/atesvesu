@@ -9,7 +9,7 @@ import { createGame } from '../server.js'
 import { DatabaseSync } from 'node:sqlite'
 import { encode, editorStore } from '../editor-server.js'
 import { collections, normalize, validate, platformDepth } from '../admin/model.js'
-import { magnet } from '../admin/geometry.js'
+import { magnet, hits, handles, resize } from '../admin/geometry.js'
 import { platformDepth as gameDepth } from '../public/machines.js'
 import { levels } from '../public/levels.js'
 
@@ -205,6 +205,42 @@ test('the magnet hangs sloped ceilings from the underside of a slab', () => {
     assert.equal(ceiling.top, 322)
     assert.equal(ceiling.end, 382)
   }
+})
+test('a tilted swing is picked, resized and checked where its bar is drawn', () => {
+  const swing = { center: 600, top: 100, width: 115, drop: 300, start: 0.61 }
+  const level = { ...Object.fromEntries(collections.map((key) => [key, []])), swings: [swing] }
+  const picks = (left, top) => hits(level, left, top, 1).some((entry) => entry.o === swing)
+  for (const [left, top, name] of handles({ k: 'swings', o: swing })) {
+    assert.ok(picks(left, top), name + ' cannot be picked')
+    const copy = structuredClone(swing)
+    resize({ k: 'swings', o: copy }, swing, name, left, top)
+    assert.ok(Math.abs(copy.drop - 300) < 1 && Math.abs(copy.width - 115) < 1)
+  }
+  assert.ok(!picks(600, 403))
+  const complaints = (parts) =>
+    validate({
+      ...structuredClone(levels[0]),
+      ...level,
+      exits: [],
+      spawns: [],
+      swings: [{ ...swing, ...parts }],
+    })
+  assert.ok(
+    complaints({ center: 200, width: 400, drop: 500, top: 60 }).some((issue) =>
+      /Salıncağın/.test(issue.message),
+    ),
+  )
+  assert.ok(!complaints({}).some((issue) => /Salıncağın/.test(issue.message)))
+})
+test('handles never reach values that the server refuses', () => {
+  const pulley = { centers: [300, 700], top: 400, width: 130, travel: 100, start: 0, axle: 60, offset: -120 }
+  const copy = structuredClone(pulley)
+  resize({ k: 'pulleys', o: copy }, pulley, 'axle', 300, 300)
+  assert.ok(copy.axle <= 80)
+  const deck = { left: 300, top: 48, width: 130, travel: 100, channel: 0 }
+  const lower = structuredClone(deck)
+  resize({ k: 'platforms', o: lower }, deck, 'goal', 365, 679)
+  assert.equal(lower.travel, 600)
 })
 test('linked platforms and ramps are cleaned and checked', () => {
   assert.equal(platformDepth, gameDepth)
