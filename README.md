@@ -23,7 +23,7 @@
 
 ## Bölüm editörü
 
-[Yönetici girişi](https://atesvesu.ozankaya.net/admin) yalnızca ozan hesabına açık. İlk girişte geçici şifreni değiştir. Ana oyunda hesap gerekmez.
+Ana menüde sol üstteki **Bölüm Editörü** düğmesiyle giriş yapabilirsin. [Yönetici girişi](https://atesvesu.ozankaya.net/admin) yalnızca ozan hesabına açık. İlk girişte geçici şifreni değiştir. Ana oyunda hesap gerekmez.
 
 1. Sol üstten bir bölüm seç. **Dosya** menüsünden yeni sahne oluşturabilir, başka bir bölümün taslağını kopyalayabilir veya JSON dosyası yükleyebilirsin.
 2. Nesneyi soldan sahneye sürükle. Sağ panelden konumunu ve ölçülerini düzenle. Oklar 1 piksel, Shift ile oklar 10 piksel taşır. Alt tuşu hizalamayı geçici olarak kapatır. Shift ile birden fazla nesneyi seçebilirsin.

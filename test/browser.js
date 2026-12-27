@@ -32,6 +32,8 @@ for (const page of [host, guest]) {
 try {
   await playTogether(browser, origin)
   await host.goto(origin)
+  await visible(host, '.menu')
+  if (app) assert.equal(await host.locator('[data-action=editor]').count(), 0)
   await click(host, 'options')
   await click(host, 'arrows')
   await click(host, 'close')

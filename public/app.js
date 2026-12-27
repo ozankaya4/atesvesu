@@ -35,10 +35,11 @@ function save(name, value, storage = localStorage) {
     toast('Bu tarayıcıda ilerleme kaydedilemiyor.')
   }
 }
-let version
+let version, editorEnabled
 const published = await fetch('/campaign.json', { cache: 'no-store' })
   .then((res) => {
     version = res.headers.get('X-Game-Version')
+    editorEnabled = res.headers.get('X-Editor-Enabled') === '1'
     return res.json()
   })
   .catch(() => [])
@@ -161,7 +162,7 @@ function display(name, content = '') {
   close()
 }
 function home() {
-  display('menu', view.menu(sound))
+  display('menu', view.menu(sound, editorEnabled))
 }
 function invitation() {
   display('invite', view.invitePanel(role, selected))
@@ -450,6 +451,7 @@ const actions = {
   },
   map: () => (room ? command({ type: 'map' }) : showTree()),
   help: () => modalView('help', view.help()),
+  editor: () => location.assign('/admin'),
   options: configure,
   sound: () => {
     sound = !sound
@@ -459,7 +461,7 @@ const actions = {
       tone([587, 784])
     }
     if (modal === 'options') configure()
-    if (screen === 'menu') main.innerHTML = view.menu(sound)
+    if (screen === 'menu') main.innerHTML = view.menu(sound, editorEnabled)
   },
   wasd: () => {
     wasd = true
@@ -520,7 +522,7 @@ const actions = {
   },
 }
 document.addEventListener('fullscreenchange', () => {
-  if (screen === 'menu') main.innerHTML = view.menu(sound)
+  if (screen === 'menu') main.innerHTML = view.menu(sound, editorEnabled)
 })
 dialog.addEventListener('cancel', (event) => {
   event.preventDefault()

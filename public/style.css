@@ -300,6 +300,10 @@ p {
   background: #ffd577;
   box-shadow: 1px 1px #132721;
 }
+.menu-tools .tool {
+  font-size: 0.95em;
+  white-space: nowrap;
+}
 .menu .row {
   margin-top: 1.2em;
   font-size: clamp(15px, min(1.27vw, 2.27vh), 26px);
@@ -729,7 +733,7 @@ body.map main {
     height: 100%;
     justify-content: flex-start;
     transform: none;
-    padding: 9dvh 0 5dvh;
+    padding: max(9dvh, calc(max(var(--edge), env(safe-area-inset-top)) + 3.5em)) 0 5dvh;
   }
   .brand {
     width: min(87vw, 53vh);
@@ -847,7 +851,24 @@ body.map main {
     font-size: 0.78em;
   }
 }
+@media (orientation: landscape) and (max-width: 800px) {
+  .menu-tools {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .menu-tools .tool {
+    max-width: 22vw;
+    white-space: normal;
+    font-size: 12px;
+    padding-inline: 0.5em;
+  }
+}
 @media (max-width: 520px) {
+  .menu-tools .tool {
+    font-size: clamp(12px, 3.6vw, 14px);
+    padding-inline: 0.7em;
+    min-height: 40px;
+  }
   .menu .row {
     gap: 0.55em;
     font-size: clamp(12px, 3.55vw, 15px);

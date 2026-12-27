@@ -11,8 +11,11 @@ export const round = (action, label, symbol) =>
 export const roleName = (role) => (role ? '<b class="water">Su</b>' : '<b class="fire">Ateş</b>')
 export const closeButton = button('close', 'Kapat', 'x', 'minor')
 export const hintNames = { duo: 'İşbirliği', gem: 'Beyaz elmas', race: 'Zamana karşı' }
-export function menu(sound) {
-  return `<div class="corner left">${round('help', 'Nasıl oynanır?', 'circle-help')}</div>
+export function menu(sound, editorEnabled) {
+  return `<div class="corner left menu-tools">
+      ${round('help', 'Nasıl oynanır?', 'circle-help')}
+      ${editorEnabled ? button('editor', 'Bölüm Editörü', 'lock-keyhole', 'tool') : ''}
+    </div>
     <div class="corner right">${round('sound', sound ? 'Sesi kapat' : 'Sesi aç', sound ? 'volume-2' : 'volume-x')}${document.fullscreenEnabled ? round('full', 'Tam ekran', document.fullscreenElement ? 'minimize' : 'maximize') : ''}</div>
     <section class="menu">
     <h1><img class="brand" src="/art/logo.svg" alt="Ateş ve Su"></h1>

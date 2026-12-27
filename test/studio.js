@@ -37,7 +37,9 @@ const drag = async (index, x, y) => {
   await tile.dragTo(canvas, { targetPosition: { x: (rect.width * x) / 1200, y: (rect.height * y) / 680 } })
 }
 try {
-  await page.goto(root + '/admin')
+  await page.goto(root)
+  await page.getByRole('button', { name: 'Bölüm Editörü' }).click()
+  await page.waitForURL(root + '/admin')
   await page.fill('[name=username]', 'ozan')
   await page.fill('[name=password]', temp)
   await page.click('button')

@@ -49,6 +49,7 @@ export function createGame({ origin = process.env.ORIGIN, grace = 90000, directo
       const stamp = createHash('sha256').update(content).digest('hex').slice(0, 16)
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
+        'X-Editor-Enabled': editor ? '1' : '0',
         'X-Game-Version': (process.env.REVISION || 'local') + '-' + stamp,
       })
       return res.end(req.method === 'HEAD' ? '' : content)
