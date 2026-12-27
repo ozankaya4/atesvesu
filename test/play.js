@@ -10,9 +10,11 @@ export const design = (id) =>
 
 export function player(level) {
   const state = begin(level)
+  const inputs = []
   const place = (role) =>
     role + ' at ' + state.players[role].left.toFixed(1) + ',' + state.players[role].top.toFixed(1)
   function tick(keys) {
+    inputs.push(keys)
     advance(level, state, keys)
     for (const actor of state.players) {
       // The middle of the foot carries the weight on a ramp, so only the outline may touch its corners.
@@ -100,5 +102,5 @@ export function player(level) {
     const left = level.gems.filter((gem, index) => !(state.found & (1 << index)))
     assert.deepEqual(left, [])
   }
-  return { state, go, wait, press, leap, until, finish }
+  return { state, inputs, go, wait, press, leap, until, finish }
 }
