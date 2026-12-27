@@ -2,7 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { insideStone, validate } from '../admin/model.js'
-import { begin, advance } from '../public/physics.js'
+import { begin, advance, actorHeight } from '../public/physics.js'
+import { platformDepth } from '../public/machines.js'
 import { design, player } from './play.js'
 
 // The level with some levers thrown and the hatches where they belong then.
@@ -283,6 +284,86 @@ test('a hatch of design 9 that closes never catches anyone', () => {
             'caught at ' + actor.left + ',' + actor.top,
           )
         }
+})
+
+test('nobody walks or jumps up through a closed hatch of design 9, nor keeps it from opening', () => {
+  const level = design(9)
+  const [hatch] = level.platforms
+  for (const role of [0, 1])
+    for (let press = 0; press < 90; press += 2) {
+      const state = begin(level)
+      const actor = state.players[role]
+      const hold = (keys, ticks) => {
+        for (let time = 0; time < ticks; time++) {
+          advance(level, state, role ? [0, keys] : [keys, 0])
+          assert.ok(actor.top - actorHeight > hatch.top + platformDepth - 0.02, 'through at ' + press)
+        }
+      }
+      put(actor, 600, 447)
+      hold(1, press)
+      hold(6, 60)
+      hold(1, 120)
+      // The partner throws the lever again while somebody waits right under the hatch.
+      state.latches = 1
+      hold(0, 120)
+      assert.equal(state.platforms[0].offset, hatch.travel)
+    }
+})
+
+// The take-off points of a run, one pixel apart, from which a jump with the key held for some ticks lands well.
+function takeoffs(level, { role, left, top, keys, from, to, hold, lands }) {
+  let count = 0
+  for (let takeoff = from; takeoff <= to; takeoff++) {
+    const state = opened(level, 3)
+    const actor = state.players[role]
+    const press = (pressed) => advance(level, state, role ? [0, pressed] : [pressed, 0])
+    put(actor, left, top)
+    const ahead = () => (takeoff - actor.left) * (keys === 2 ? 1 : -1) > 0
+    for (let time = 0; time < 200 && ahead() && state.dead < 0; time++) press(keys)
+    if (ahead()) continue
+    for (let time = 0; time < 200 && state.dead < 0; time++) {
+      press((time < hold ? keys : 0) | (time < 5 ? 4 : 0))
+      if (time > 8 && actor.grounded) break
+    }
+    if (state.dead < 0 && actor.grounded && lands(actor)) count++
+  }
+  return count
+}
+
+test('the jumps on the way back up in design 9 leave room for the take-off', () => {
+  const level = design(9)
+  // From Fire's ledge onto the hill, past the end of the first slab.
+  const hill = { role: 0, left: 20, top: 176, keys: 2, from: 60, to: 109, hold: 200 }
+  const up = takeoffs(level, { ...hill, lands: ({ left, top }) => left > 160 && top < 134 })
+  assert.ok(up >= 30, 'hill ' + up)
+  // From beside the lava onto the tip of Water's slab, straight from a stand.
+  let tip = 0
+  for (let left = 754; left < 790; left++) {
+    const state = opened(level, 3)
+    const water = state.players[1]
+    put(water, left, 456)
+    for (let time = 0; time < 120 && state.dead < 0; time++) {
+      advance(level, state, [0, 2 | (time < 5 ? 4 : 0)])
+      if (time > 8 && water.grounded) break
+    }
+    if (state.dead < 0 && water.top < 363) tip++
+  }
+  assert.ok(tip >= 24, 'tip ' + tip)
+})
+
+test('Fire walks over the thorn beside the lever of design 9 and has time for both pools', () => {
+  const level = design(9)
+  const { state, until } = player(level)
+  const [fire] = state.players
+  put(fire, 75, 350)
+  until(0, 2, (actor) => actor.left > 166)
+  assert.ok(fire.grounded && fire.top < 331)
+  const [, wide, small] = level.pools
+  const island = ({ left }) => left > wide.left + wide.width && left < small.left
+  const thorn = { role: 0, left: 75, top: 350, keys: 2, from: 164, to: 181, lands: island }
+  for (const hold of [60, 200]) assert.equal(takeoffs(level, { ...thorn, hold }), 18)
+  const run = { role: 0, left: 505, top: 282, keys: 1, from: 393, to: 418, lands: island }
+  for (const hold of [44, 48]) assert.ok(takeoffs(level, { ...run, hold }) >= 24)
 })
 
 test('either player may go first through the last gate of design 9', () => {
