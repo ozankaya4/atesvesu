@@ -141,8 +141,6 @@ test('a held key never carries a player past the basket in design 5', () => {
       const { state, press, until } = player(design(5))
       const actor = state.players[role]
       const outward = role ? 1 : 2
-      state.latches = 4
-      state.gates[0] = 1
       state.pulleys[0].travel = role ? -182 : 182
       Object.assign(actor, { left: role ? 172 : 1010, top: 78 })
       press(role, outward | jump)
@@ -169,14 +167,20 @@ test('stepping down to the door in design 5 forgives a late release', () => {
     }
 })
 
-test('Fire cannot leave the chamber of design 5 before the last platform is on the side of Water', () => {
+test('Fire cannot cross to the side of Water in design 5 before the last platform is on the side of Water', () => {
   const level = design(5)
   const { state, press, until } = player(level)
   const [fire] = state.players
-  Object.assign(fire, { left: 830, top: 78 })
-  for (let time = 0; time < 300; time++) press(0, time % 100 ? 2 : 6)
-  assert.ok(fire.left < 1000 && fire.grounded && state.dead < 0)
+  // Neither from the slab nor with a run-up from the pool ledge above it.
+  for (const start of [
+    { left: 540, top: 153 },
+    { left: 425, top: 78 },
+  ]) {
+    Object.assign(fire, start)
+    for (let time = 0; time < 300; time++) press(0, time % 150 ? 2 : 6)
+    assert.ok(fire.left < 580 && fire.grounded && state.dead < 0)
+  }
   // The lever of the last platform opens the way.
   state.latches = 1 << level.pads[2].channel
-  until(0, 2, () => fire.left > 1040)
+  until(0, 2, () => fire.left > 640)
 })

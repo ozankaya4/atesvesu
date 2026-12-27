@@ -165,18 +165,74 @@
       "ceiling": false
     },
     {
-      "left": 183,
+      "left": 185,
       "top": 106,
-      "width": 128,
+      "width": 42,
+      "end": 140,
+      "ceiling": true
+    },
+    {
+      "left": 227,
+      "top": 140,
+      "width": 42,
+      "end": 174,
+      "ceiling": true
+    },
+    {
+      "left": 269,
+      "top": 174,
+      "width": 42,
       "end": 208,
+      "ceiling": true
+    },
+    {
+      "left": 227,
+      "top": 106,
+      "width": 42,
+      "end": 140,
+      "ceiling": false
+    },
+    {
+      "left": 269,
+      "top": 140,
+      "width": 42,
+      "end": 174,
+      "ceiling": false
+    },
+    {
+      "left": 956,
+      "top": 140,
+      "width": 42,
+      "end": 106,
+      "ceiling": true
+    },
+    {
+      "left": 914,
+      "top": 174,
+      "width": 42,
+      "end": 140,
       "ceiling": true
     },
     {
       "left": 872,
       "top": 208,
-      "width": 128,
-      "end": 106,
+      "width": 42,
+      "end": 174,
       "ceiling": true
+    },
+    {
+      "left": 914,
+      "top": 140,
+      "width": 42,
+      "end": 106,
+      "ceiling": false
+    },
+    {
+      "left": 872,
+      "top": 174,
+      "width": 42,
+      "end": 140,
+      "ceiling": false
     }
   ],
   "pools": [
@@ -246,7 +302,13 @@
       "offset": 0
     }
   ],
-  "gates": [{ "left": 1014, "top": 78, "channel": 2 }],
+  "gates": [
+    {
+      "left": 595,
+      "top": 153,
+      "channel": 2
+    }
+  ],
   "pads": [
     {
       "left": 386,
