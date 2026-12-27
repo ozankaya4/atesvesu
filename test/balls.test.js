@@ -768,3 +768,56 @@ test('a crate stops behind someone who is slowed down by a ball', () => {
   })
   assert.ok(state.crates[0].left > 330)
 })
+test('a ball that comes to rest in poison drifts to the nearer bank', () => {
+  const pool = { left: 400, top: 640, width: 280, role: 2 }
+  for (let left = 404; left < 680; left += 8) {
+    const { state, ball } = start(scene({ pools: [pool], balls: [{ left, top: 640 }] }))
+    run(scene({ pools: [pool] }), state, 900)
+    assert.ok(left < 540 ? ball.left < 400 && ball.left > 350 : ball.left > 680 && ball.left < 730)
+    assert.equal(ball.horizontal, 0)
+  }
+  // A quick one rolls on as over stone, and pools that somebody can wade through have no current.
+  const quick = [2, 0, 1].map((role) => {
+    const level = scene({ pools: [{ ...pool, role }] })
+    const { state, ball } = start(scene({ balls: [{ left: 380, top: 640 }] }), rolling(2))
+    run(level, state, 900)
+    return ball.left
+  })
+  assert.ok(quick[0] > 680)
+  near(quick[0], quick[1], 0.01)
+  for (const role of [0, 1]) {
+    const level = scene({ pools: [{ ...pool, role }], balls: [{ left: 500, top: 640 }] })
+    const { state, ball } = start(level)
+    run(level, state, 300)
+    assert.equal(ball.left, 500)
+  }
+})
+test('a slow ball crosses poison the way it was rolling', () => {
+  const level = scene({ pools: [{ left: 400, top: 640, width: 280, role: 2 }] })
+  for (const speed of [0.1, 0.3, 0.6, 0.9])
+    for (const [left, direction] of [
+      [405, 1],
+      [675, -1],
+    ]) {
+      const { state, ball } = start(scene({ balls: [{ left, top: 640 }] }), rolling(speed * direction))
+      run(level, state, 1200)
+      assert.ok(direction > 0 ? ball.left > 680 : ball.left < 400, speed + ' ended at ' + ball.left)
+      assert.equal(ball.horizontal, 0)
+    }
+})
+test('a ball never rests on the edge between poison and a bank that slopes away', () => {
+  for (let left = 398; left <= 404; left += 0.25) {
+    const level = scene({
+      floors: [
+        { left: 0, top: 660, width: 400, depth: 20 },
+        { left: 400, top: 640, width: 800, depth: 40 },
+      ],
+      ramps: [{ left: 260, top: 660, width: 140, end: 640, ceiling: false }],
+      pools: [{ left: 400, top: 640, width: 280, role: 2 }],
+      balls: [{ left, top: 640 }],
+    })
+    const { state, ball } = start(level)
+    run(level, state, 900)
+    assert.ok(ball.left < 270 && ball.top === 660, left + ' ended at ' + ball.left + ' ' + ball.top)
+  }
+})
