@@ -122,49 +122,6 @@ const lift = 'Hareketli taşı bekleyin, yükselince üst kata atlayın.'
 const race = 'Aynı anda yola çıkın, en iyi sürenizi yakalayın.'
 
 const courses = [
-  (id) =>
-    build(id, 'İkiz Kuleler', pad, 44, (lane, step) => {
-      lane(0, 0, 24, 'A1 B2.5 P0@5 G0@10 L0@15 p18')
-      step(1, 0, 3)
-      step(1, 21, 24)
-      lane(2, 3.8, 9.5, 'r4.8 s6.7:1.6')
-      lane(2, 14.5, 20.2, 'b19.2 f17.3:1.6')
-      step(3, 9.5, 11.5)
-      step(3, 12.5, 14.5)
-      lane(4, 3, 8.7, 'r6')
-      lane(4, 15.3, 21, 'b18')
-      step(5, 0, 3)
-      step(5, 21, 24)
-      lane(6, 3.8, 20.2, 'P1@6 S9 G1@12 R15 l1@18')
-    }),
-  climb(
-    'Ağır Kapı',
-    crate,
-    54,
-    [-4, 3, 4],
-    'p5 C8:13 P0@13 G0@17',
-    'f8 r8 s15 b15',
-    'C6:10 P1@10 G1@14 p18:2.2',
-    'b7 p12:2.4 r17',
-  ),
-  parallel(
-    'Karşı Ağırlık',
-    'İki sandık da düğmede kalmalı.',
-    23,
-    'C3:7 P0@7 G1@10 r13 p17:2.5 r20',
-    'f4 C7:10 P1@10 G0@13 b15 p19:2.5',
-    true,
-  ),
-  climb(
-    'Derin Kuyu',
-    crystal,
-    55,
-    [5.5, 3, 5.5],
-    'p6:2.5 s13',
-    'P1@8 G1@12 L1@15 d18',
-    'f7:2.5 s14:2.5',
-    'p12:7.25 *12',
-  ),
   parallel('Boşluk', race, 12, 'p6:6 *6 r6:85 p16:7 *16 r16:85', 'p6:7 *6 b6:85 p16:6 *16 b16:85'),
   (id) =>
     build(id, 'Gizli Bahçe', crystal, 42, (lane, step) => {

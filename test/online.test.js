@@ -113,7 +113,7 @@ test('an invite stays open while its host is away and the game waits for them', 
 test('old results of redrawn levels stay out of a room, whatever the page claims to know', async (context) => {
   const player = await connect(context)
   const scores = Object.fromEntries(
-    levels.slice(0, 11).map(({ id }) => [id, { ticks: 1000 + id, rank: 'A' }]),
+    levels.slice(0, designs.length + 1).map(({ id }) => [id, { ticks: 1000 + id, rank: 'A' }]),
   )
   const none = { ticks: 0, rank: '' }
   // Pages from before the eighth level was redrawn do not say what they know.
@@ -126,7 +126,7 @@ test('old results of redrawn levels stay out of a room, whatever the page claims
   ]) {
     const host = await player({ type: 'create', role: 0, level: 8, scores, drawn })
     const room = await host.get('room')
-    for (let id = 1; id <= 11; id++)
+    for (let id = 1; id <= designs.length + 1; id++)
       assert.deepEqual(
         room.scores[id],
         id <= kept || id > designs.length ? scores[id] : none,

@@ -422,5 +422,190 @@
       { "left": 1050, "top": 168 },
       { "left": 1145, "top": 168 }
     ]
+  },
+  {
+    "id": 11,
+    "name": "İkiz Kuleler",
+    "hint": "Biriniz düğmede kalsın, diğeriniz karşıdaki kolu açsın.",
+    "par": 44,
+    "kind": "duo",
+    "floors": [
+      { "left": 0, "top": 642, "depth": 44, "width": 1200 },
+      { "left": 0, "top": 563, "depth": 31, "width": 150 },
+      { "left": 1050, "top": 563, "depth": 31, "width": 150 },
+      { "left": 190, "top": 484, "depth": 31, "width": 285 },
+      { "left": 725, "top": 484, "depth": 31, "width": 284.99999999999994 },
+      { "left": 475, "top": 405, "depth": 31, "width": 100 },
+      { "left": 625, "top": 405, "depth": 31, "width": 100 },
+      { "left": 150, "top": 326, "depth": 31, "width": 284.99999999999994 },
+      { "left": 765, "top": 326, "depth": 31, "width": 284.99999999999994 },
+      { "left": 0, "top": 247, "depth": 31, "width": 150 },
+      { "left": 1050, "top": 247, "depth": 31, "width": 150 },
+      { "left": 190, "top": 168, "depth": 31, "width": 819.9999999999999 }
+    ],
+    "pools": [
+      { "left": 850, "top": 642, "width": 100, "role": 2 },
+      { "left": 295, "top": 484, "width": 80, "role": 1 },
+      { "left": 825, "top": 484, "width": 80, "role": 0 }
+    ],
+    "gems": [
+      { "left": 240, "top": 449, "role": 0 },
+      { "left": 960, "top": 449, "role": 1 },
+      { "left": 300, "top": 291, "role": 0 },
+      { "left": 900, "top": 291, "role": 1 }
+    ],
+    "pads": [
+      { "left": 250, "top": 642, "channel": 0, "lever": false, "rest": 0 },
+      { "left": 750, "top": 642, "channel": 0, "lever": true, "rest": -1 },
+      { "left": 300, "top": 168, "channel": 1, "lever": false, "rest": 0 },
+      { "left": 900, "top": 168, "channel": 1, "lever": true, "rest": 1 }
+    ],
+    "gates": [
+      { "left": 500, "top": 642, "channel": 0 },
+      { "left": 600, "top": 168, "channel": 1 }
+    ],
+    "lifts": [],
+    "crates": [],
+    "spawns": [
+      { "left": 50, "top": 642, "face": 1 },
+      { "left": 125, "top": 642, "face": 1 }
+    ],
+    "exits": [
+      { "left": 750, "top": 168 },
+      { "left": 450, "top": 168 }
+    ]
+  },
+  {
+    "id": 12,
+    "name": "Ağır Kapı",
+    "hint": "Sandığı itip düğmenin üstünde bırakın.",
+    "par": 54,
+    "kind": "duo",
+    "floors": [
+      { "left": 150, "top": 642, "depth": 44, "width": 1050 },
+      { "left": 25, "top": 563, "depth": 79, "width": 125 },
+      { "left": 212.5, "top": 484, "depth": 31, "width": 887.5 },
+      { "left": 1100, "top": 405, "depth": 79, "width": 100 },
+      { "left": 150, "top": 326, "depth": 31, "width": 887.5 },
+      { "left": 25, "top": 247, "depth": 79, "width": 125 },
+      { "left": 212.5, "top": 168, "depth": 31, "width": 987.5 }
+    ],
+    "pools": [
+      { "left": 900, "top": 642, "width": 100, "role": 2 },
+      { "left": 350, "top": 484, "width": 100, "role": 0 },
+      { "left": 700, "top": 484, "width": 100, "role": 1 },
+      { "left": 245, "top": 326, "width": 110.00000000000001, "role": 2 },
+      { "left": 540, "top": 168, "width": 120, "role": 2 }
+    ],
+    "gems": [
+      { "left": 400, "top": 449, "role": 0 },
+      { "left": 750, "top": 449, "role": 1 },
+      { "left": 350, "top": 133, "role": 1 },
+      { "left": 850, "top": 133, "role": 0 }
+    ],
+    "pads": [
+      { "left": 550, "top": 642, "channel": 0, "lever": false, "rest": 0 },
+      { "left": 700, "top": 326, "channel": 1, "lever": false, "rest": 0 }
+    ],
+    "gates": [
+      { "left": 350, "top": 642, "channel": 0 },
+      { "left": 500, "top": 326, "channel": 1 }
+    ],
+    "lifts": [],
+    "crates": [
+      { "left": 800, "top": 642, "limit": 550 },
+      { "left": 900, "top": 326, "limit": 700 }
+    ],
+    "spawns": [
+      { "left": 1150, "top": 642, "face": -1 },
+      { "left": 1077.5, "top": 642, "face": -1 }
+    ],
+    "exits": [
+      { "left": 1050, "top": 168 },
+      { "left": 1145, "top": 168 }
+    ]
+  },
+  {
+    "id": 13,
+    "name": "Karşı Ağırlık",
+    "hint": "İki sandık da düğmede kalmalı.",
+    "par": 23,
+    "kind": "duo",
+    "floors": [
+      { "left": 0, "top": 405, "depth": 31, "width": 1200 },
+      { "left": 0, "top": 642, "depth": 44, "width": 1200 }
+    ],
+    "pools": [
+      { "left": 787.5, "top": 405, "width": 125, "role": 2 },
+      { "left": 950, "top": 642, "width": 100, "role": 0 },
+      { "left": 187.5, "top": 642, "width": 125, "role": 2 }
+    ],
+    "gems": [
+      { "left": 650, "top": 370, "role": 0 },
+      { "left": 1000, "top": 370, "role": 0 },
+      { "left": 450, "top": 607, "role": 1 }
+    ],
+    "pads": [
+      { "left": 350, "top": 405, "channel": 0, "lever": false, "rest": 0 },
+      { "left": 700, "top": 642, "channel": 1, "lever": false, "rest": 0 }
+    ],
+    "gates": [
+      { "left": 500, "top": 405, "channel": 1 },
+      { "left": 550, "top": 642, "channel": 0 }
+    ],
+    "lifts": [],
+    "crates": [
+      { "left": 150, "top": 405, "limit": 350 },
+      { "left": 850, "top": 642, "limit": 700 }
+    ],
+    "spawns": [
+      { "left": 50, "top": 405, "face": 1 },
+      { "left": 1150, "top": 642, "face": -1 }
+    ],
+    "exits": [
+      { "left": 1135, "top": 405 },
+      { "left": 65.00000000000003, "top": 642 }
+    ]
+  },
+  {
+    "id": 14,
+    "name": "Derin Kuyu",
+    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
+    "par": 55,
+    "kind": "gem",
+    "floors": [
+      { "left": 0, "top": 642, "depth": 44, "width": 975 },
+      { "left": 100, "top": 484, "depth": 31, "width": 822.5 },
+      { "left": 0, "top": 405, "depth": 79, "width": 100 },
+      { "left": 162.5, "top": 326, "depth": 31, "width": 812.5 },
+      { "left": 0, "top": 168, "depth": 31, "width": 922.5 },
+      { "left": 537, "top": 127, "depth": 31, "width": 125.99999999999997 }
+    ],
+    "pools": [
+      { "left": 237.5, "top": 642, "width": 125, "role": 2 },
+      { "left": 600, "top": 642, "width": 100, "role": 1 },
+      { "left": 287.5, "top": 326, "width": 125, "role": 0 },
+      { "left": 637.5, "top": 326, "width": 125, "role": 1 },
+      { "left": 418.75, "top": 168, "width": 362.5, "role": 2 }
+    ],
+    "gems": [{ "left": 300, "top": 449, "role": 2 }],
+    "pads": [
+      { "left": 800, "top": 484, "channel": 1, "lever": false, "rest": 0 },
+      { "left": 450, "top": 484, "channel": 1, "lever": true, "rest": 1 }
+    ],
+    "gates": [{ "left": 600, "top": 484, "channel": 1 }],
+    "lifts": [
+      { "left": 925, "width": 175, "top": 642 },
+      { "left": 925, "width": 175, "top": 326 }
+    ],
+    "crates": [],
+    "spawns": [
+      { "left": 50, "top": 642, "face": 1 },
+      { "left": 122.50000000000001, "top": 642, "face": 1 }
+    ],
+    "exits": [
+      { "left": 150, "top": 168 },
+      { "left": 55.00000000000007, "top": 168 }
+    ]
   }
 ]
