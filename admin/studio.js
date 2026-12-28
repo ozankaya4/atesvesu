@@ -494,7 +494,7 @@ function inspect() {
       if (k === 'ramps')
         panel += o.ceiling
           ? '<p>Eğimin üstü doludur. Zeminin alt kenarına yerleştir.</p>'
-          : '<p>Eğimin altı doludur. Üstünde kaymadan yürünür.</p>'
+          : '<p>Eğimin altı doludur. Üstü kaygandır: bekleyen aşağı kayar, çıkan yavaşlar.</p>'
       if (k === 'lifts') panel += '<p>Y, asansörün alt durağıdır. Üst durak 142 piksel yukarıda.</p>'
     }
     if (selection.some((a) => !locked(a.k)))

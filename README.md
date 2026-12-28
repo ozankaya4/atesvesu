@@ -9,7 +9,7 @@
 - **Rastgele Eşleş** yalnızca sırada bekleyen diğer oyuncularla eşleştirir. İki oyuncunun da erişebildiği ilk bitmemiş bölümden başlanır.
 - **Ayarlar → Çevrimiçi** bölümünde WASD veya yön tuşlarını seç. Çevrimiçi oynarken boşluk tuşuyla da zıplayabilirsin. Sarı ok seni gösterir. Telefonda ekrandaki tuşları kullan. Esc her iki modda da oyunu duraklatır.
 - Ateş lavda, Su suda yürür. Yeşil zehir iki karakteri de düşürür. Koşarken hız kazanırsın. Alçak bir tavana çarparsan zıplaman yarıda kalır.
-- Kolu ortayı geçene kadar yön tuşuyla it. Erken bırakırsan geri döner. Kapatmak için ters taraftan it. İkinci oyuncu aynı yönden geçerse kol yerinde kalır. Basınç düğmesinin eğimli kenarından çıkıp ortasında bir an dur veya üzerine sandık it. Düğme aşağı indiğinde geçit açılır.
+- Kolu ortayı geçene kadar yön tuşuyla it. Erken bırakırsan geri döner. Yatan kolun gövdesi bir yamaçtır: üstünden tırmanarak geçilir. Dibinden gelen kolu itmez, üstüne çıkar. Kapatmak için ters taraftan it. İkinci oyuncu aynı yönden geçerse kol yerinde kalır. Basınç düğmesinin eğimli kenarından çıkıp ortasında bir an dur veya üzerine sandık it. Düğme aşağı indiğinde geçit açılır.
 - Kendi kapına vardığında kanatlar açılır. Elmas biçimli bölümlerde bütün beyaz elmasları toplayın. İkiniz de kendi kapınıza vardığınız anda süre durur ve kapılar arkanızdan kapanır. En iyi derece için taşların tamamını hedef süre içinde toplayın.
 - Dördüncü taşı geçince beş yol açılır. Bölüm bitince iki tarayıcı da oda haritasındaki ilerlemeyi kendi kayıtlarıyla birleştirir. Yeni davet oda sahibinin kayıtlarını kullanır. En iyi süre ve derece ayrı ayrı saklanır.
 
@@ -18,9 +18,9 @@
 [Atölyeyi aç](https://atesvesu.ozankaya.net/?atolye) ve bir düzenek seç. Aynı klavyede oyna veya bir arkadaşına davet gönder. Atölyede kapı yok, toplanan taşlar bölüm haritasını etkilemez. Sağ üstten düzeneği sıfırlayabilirsin. Aynı odada başka bir deneme için duraklatıp Bölümler → Atölye yolunu izle.
 
 - **Kaygan Yamaç** üzerinde yönü bırakınca kayarsın. Yukarı çıkarken zıplayabilirsin. Kutuları iki yandan itebilirsin. Düğmenin üstünde kalması için itmeyi bırak.
-- **Rampa** kaymadan yürünen eğimli taştır. Kutular üzerinde durur ve iki yöne itilebilir. **Tavan rampası** bir zeminin altını eğimle doldurur.
+- **Rampa** kaygan, eğimli taştır. Üzerinde kimse duramaz: bekleyen aşağı kayar, çıkan yavaşlar. Kutular da kayar ama iki yöne itilebilir. **Tavan rampası** bir zeminin altını eğimle doldurur.
 - **Platform** aynı renkteki kol veya düğme çalışınca hareket değeri kadar gider, bırakılınca döner. Altındaki veya tavana sıkışacak biri varsa bekler. **Hareket yönü** ayarı “Sağa ve sola” olan platform yana kayar, taşın içinden geçer, üstündekini taşır ve önünde duran biri varsa bekler. Duvara gelen yolcu duvarın önünde kalır.
-- **Salıncak** zincirin ucunda sallanan bir tahtadır. Ağırlığın durduğun yöne eğer, koşmaya başlaman geriye iter. Zıplarken salıncağın hızı da sana geçer.
+- **Salıncak** zincirin ucundaki halkanın çevresinde serbestçe dönen bir tahtadır. Ortadan uzakta duran onu gittikçe eğer ve sonunda kayar. Boş kalan tahta dönmeyi sürdürür, bir süre sonra yeniden düzelir. Koşmaya başlaman zinciri geriye iter, zıplarken salıncağın hızı sana geçer.
 - **Fan** üstündekini rüzgârla kaldırır. Süzülme yüksekliğinde itme ağırlığa eşitlenir. Araya giren zemin veya kutu rüzgârı keser, kutular daha alçakta süzülür.
 - **Top** ağır bir taş küredir. Rampadan kendiliğinden yuvarlanır, düz zeminde yandan itince giderek hızlanır ve bırakınca uzun süre yuvarlanır. Çukurdaki düğmenin üstünde durup onu basılı tutar. Tam tepesinde durabilir ve oradan zıplayabilirsin, kenarına basarsan kayarsın. Zehirde yavaşlayan top gittiği yöne sürüklenerek karşıya geçer, duran top yakın kıyıya çıkar.
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir.

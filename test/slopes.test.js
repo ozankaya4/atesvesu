@@ -110,10 +110,7 @@ const slideCrate = ({ size, uphill, ice, name }) => {
   }
 }
 test('no crate rests on a slope either', () => hills(steepness).forEach(slideCrate))
-// On anything flatter than about 1:10 the friction of a crate still eats up the pull of the slope.
-test('a crate slides down the gentlest ramp', { todo: 'it only creeps there' }, () =>
-  hills([gentle]).forEach(slideCrate),
-)
+test('a crate slides down the gentlest ramp', () => hills([gentle]).forEach(slideCrate))
 test('climbing always succeeds but takes clearly longer than the same way on the flat', () => {
   for (const { size, uphill, ice, name } of hills([...steepness, gentle])) {
     const [width, height] = size
