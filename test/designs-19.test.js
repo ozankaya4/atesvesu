@@ -39,8 +39,8 @@ function openFireGate({ state, go, leap, until }) {
   until(0, 2, (actor) => actor.top >= 370 && actor.grounded)
   until(0, 1, (actor) => actor.top === 442)
   leap(0, -1, [500, 580, 420], true)
-  leap(0, -1, [378, 432, 442], true)
-  leap(0, -1, [228, 302, 432], true)
+  leap(0, -1, [368, 432, 442], true)
+  leap(0, -1, [228, 344, 432], true)
   leap(0, -1, [136, 172, 374], true)
   until(0, 1, () => state.latches & white)
   until(0, 1, (actor) => actor.left < 55)
@@ -48,12 +48,11 @@ function openFireGate({ state, go, leap, until }) {
   if (!(state.latches & white)) until(0, 1, () => state.latches & white)
   until(0, 2, (actor) => actor.left > 138)
 }
-// Water jumps the lava from island to island, climbs over the red lever and pushes it from the far side.
+// Water jumps the lava, climbs over the red lever and pushes it from the far side.
 function stopRedFan({ state, go, leap, until }) {
   until(1, 1, (actor) => actor.top === 658 && actor.grounded)
   go(1, 940)
-  leap(1, -1, [800, 850, 658], true)
-  leap(1, -1, [650, 733, 658], true)
+  leap(1, -1, [650, 770, 658], true)
   leap(1, -1, [446, 614, 606], true)
   until(1, 1, (actor) => actor.left < 350)
   until(1, 2, () => state.latches & red)
@@ -63,7 +62,7 @@ function waterHome({ go, leap, until }) {
   leap(1, -1, [16, 64, 572], true)
   leap(1, 1, [114, 180, 514], true)
   until(1, 2, (actor) => actor.left > 320)
-  leap(1, 1, [378, 432, 442], true)
+  leap(1, 1, [368, 432, 442], true)
   go(1, 476)
 }
 function fireHome({ state, go, leap, until }) {
@@ -149,26 +148,28 @@ test('every jump that design 19 asks for forgives an early or a late take-off', 
     [1, [830, 370], 1, [830, 848], [850, 1026, 298], [40, 200]],
     [0, [1046, 252], -1, [1018, 1028], [840, 932, 172], [40, 70]],
     // To the white lever and back.
-    [0, [560, 420], -1, [484, 518], [378, 432, 442], [40], blue],
-    [0, [428, 442], -1, [382, 402], [228, 302, 432], [40, 50], blue],
-    [0, [470, 420], -1, [380, 402], [228, 302, 432], [40, 50]],
-    [0, [296, 432], -1, [232, 268], [16, 172, 374], [40, 70]],
-    [0, [120, 374], 1, [140, 168], [228, 302, 432], [40]],
-    [0, [232, 432], 1, [280, 300], [378, 480, 442], [40, 50], blue],
-    [0, [120, 514], 1, [136, 172], [228, 302, 432], [40, 50]],
+    // Over the open hatch: a short hop reaches the wall, holding the key all the way reaches the stone.
+    [0, [560, 420], -1, [484, 518], [368, 432, 442], [36, 44], blue],
+    [0, [560, 420], -1, [464, 508], [228, 344, 432], [76, 200], blue],
+    [0, [428, 442], -1, [382, 406], [228, 344, 432], [24, 40, 60], blue],
+    [0, [470, 420], -1, [380, 402], [228, 344, 432], [40, 50]],
+    [0, [338, 432], -1, [232, 324], [16, 172, 374], [84, 200]],
+    [0, [120, 374], 1, [140, 168], [228, 344, 432], [40, 60]],
+    [0, [232, 432], 1, [310, 340], [368, 480, 518], [40, 50], blue],
+    [0, [120, 514], 1, [136, 172], [228, 344, 432], [40, 72]],
     // Along the lower floor and up to the house.
-    [1, [1000, 658], -1, [920, 948], [800, 850, 658], [40, 45]],
-    [1, [842, 658], -1, [806, 836], [640, 733, 658], [50, 200]],
-    [1, [620, 658], 1, [704, 728], [800, 850, 658], [40, 45]],
-    [1, [806, 658], 1, [822, 844], [917, 1008, 658], [40, 200]],
+    [1, [1000, 658], -1, [886, 918], [600, 772, 658], [80, 200]],
+    [1, [640, 658], 1, [732, 764], [878, 1008, 658], [80, 200]],
     [1, [720, 658], -1, [616, 680], [446, 614, 606], [40, 200]],
     [0, [420, 658], 1, [424, 446], [446, 614, 606], [40, 200]],
     [1, [160, 658], -1, [66, 118], [16, 64, 572], [40, 200], red],
     [0, [20, 572], 1, [30, 60], [114, 189, 514], [40]],
-    [1, [250, 514], 1, [292, 376], [378, 480, 518], [40, 60], blue],
-    // Water comes back over the lava in the middle.
-    [1, [500, 420], 1, [556, 578], [657, 703, 442], [40]],
-    [1, [662, 442], 1, [690, 700], [789, 862, 442], [40, 200]],
+    [1, [250, 514], 1, [334, 366], [368, 480, 518], [40, 60], blue],
+    // Water crosses the lava in the middle, both ways.
+    [1, [500, 420], 1, [534, 576], [648, 736, 442], [52, 200]],
+    [1, [662, 442], 1, [686, 720], [784, 862, 442], [48, 200]],
+    [1, [850, 442], -1, [796, 830], [648, 736, 442], [44, 48]],
+    [1, [720, 442], -1, [662, 704], [470, 580, 420], [60, 200]],
   ])
     for (const hold of holds)
       for (let takeoff = first; takeoff <= last; takeoff += 2) {
@@ -201,7 +202,7 @@ test('the yellow fan of design 19 keeps everybody away from the blue lever until
             const { left: place, top: feet } = state.players[role]
             assert.ok(feet > 300 || place < 366 || place > 556, 'at the lever ' + place)
           }
-          assert.equal(state.latches, 0)
+          assert.equal(state.latches & (blue | yellow), 0)
         }
 })
 
@@ -272,8 +273,7 @@ test('whoever drops down too early in design 19 finds the way back up', () => {
     Object.assign(actor, still, { left: 960, top: 658 })
     if (role) {
       go(role, 940)
-      leap(role, -1, [800, 850, 658], true)
-      leap(role, -1, [650, 733, 658], true)
+      leap(role, -1, [650, 770, 658], true)
     }
     leap(role, -1, [446, 614, 606], true)
     until(role, 1, (body) => body.left < 350)
@@ -282,11 +282,11 @@ test('whoever drops down too early in design 19 finds the way back up', () => {
     leap(role, -1, [16, 64, 572], true)
     leap(role, 1, [114, 182, 514], true)
     go(role, 150)
-    leap(role, 1, [228, 302, 432], true)
+    leap(role, 1, [228, 344, 432], true)
     leap(role, 1, [370, 480, 420], true)
     until(role, 2, (body) => body.left > 500)
     if (role) {
-      leap(role, 1, [657, 703, 442], true)
+      leap(role, 1, [648, 736, 442], true)
       leap(role, 1, [789, 824, 442], true)
     } else until(role, 2, (body) => body.left > 770)
     leap(role, 1, [824, 862, 370])
@@ -310,7 +310,7 @@ test('nobody is locked in below the open hatch of design 19', () => {
     state.platforms[0].offset = level.platforms[0].travel
     Object.assign(state.players[role], still, { left: 444, top: 420, grounded: false })
     until(role, 0, (actor) => actor.top === 518)
-    leap(role, -1, [378, 432, 442])
+    leap(role, -1, [368, 432, 442])
   }
 })
 
