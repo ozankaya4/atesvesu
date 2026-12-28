@@ -50,12 +50,10 @@ test('design 10 can be finished with every gem', () => {
       go(1, 112)
       leap(1, -1, [40, 104, 212])
       leap(1, 1, [138, 260, 164], true)
-      leap(1, 1, [318, 480, 164], true)
       until(1, 2, (actor) => actor.left > 1000)
       leap(1, 1, [1052, 1097, 74], true)
     }
   }
-  leap(0, 1, [130, 160, 270])
   go(0, 660)
   until(1, 2, () => ball.top > 95)
   // The ball comes over the poison and Fire returns it.
@@ -73,9 +71,6 @@ test('design 10 can be finished with every gem', () => {
   go(1, 800)
   leap(1, -1, [690, 770, 83], true)
   go(1, 671)
-  go(0, 178)
-  leap(0, -1, [118, 160, 270])
-  until(0, 1, (actor) => actor.left < 118)
   go(0, 112)
   leap(0, -1, [40, 104, 212])
   leap(0, 1, [138, 260, 164], true)
@@ -84,7 +79,6 @@ test('design 10 can be finished with every gem', () => {
   go(0, 50)
   assert.equal(state.found, 1)
   until(0, 2, (actor) => actor.top === 164 && actor.grounded)
-  leap(0, 1, [318, 420, 164], true)
   go(0, 360)
   leap(0, 1, [437, 520, 83], true)
   go(0, 539)
@@ -206,34 +200,23 @@ test('the raised platform of design 10 is a step for both once the crate holds t
   }
 })
 
-test('the ball of design 10 comes over the poison however Water pushes it', () => {
+test('the ball of design 10 comes over the poison by itself, also when nobody waits on the island', () => {
   const level = design(10)
   for (let start = 1078; start <= 1094; start += 4)
     for (const stop of [12, 25, 40, 70, 400]) {
       const state = stage(level, aside, [start, 74])
       const [ball] = state.balls
+      let island = false
       for (let time = 0; time < 1800; time++) {
         // A push that was too short is followed by another one.
         const push = ball.top < 91 && time % 150 < stop
         advance(level, state, [0, push ? 2 : 0])
+        island ||= Math.abs(ball.top - 286) < 0.1 && ball.left < 700
       }
-      // The lip at the left end stops it when nobody waits on the island.
-      if (ball.top > 100)
-        assert.ok(ball.top === 286 && ball.left >= 163.9 && ball.left < 700, 'at ' + ball.left)
+      assert.equal(state.gates[0], 0)
+      if (ball.top > 100) assert.ok(island, 'at ' + ball.left + ',' + ball.top)
       else assert.ok(stop < 40 && ball.left > 1100)
     }
-})
-
-test('Fire can bring the ball of design 10 back from the lip at the far end', () => {
-  const { state, until, leap } = player(design(10))
-  const [ball] = state.balls
-  Object.assign(ball, { left: 164, top: 286 })
-  Object.assign(state.players[1], { left: aside[0], top: aside[1] })
-  Object.assign(state.players[0], still, { left: 104, top: 286 })
-  leap(0, 1, [126, 150, 270])
-  until(0, 2, (actor) => actor.left > 700)
-  until(0, 0, () => ball.top > 360 && state.gates[0] === 1)
-  assert.equal(state.active & 2, 2)
 })
 
 test('a feeble push never leaves the ball of design 10 in the poison', () => {
@@ -312,39 +295,23 @@ test('whoever follows the ball of design 10 down the triangle can climb back', (
   }
 })
 
-test('the ball of design 10 stays on the fifth floor when it is headed back over the crest', () => {
+test('a ball of design 10 that is pushed off the left end of a floor is lost', () => {
   const level = design(10)
-  let returned = 0
-  // One pushes the ball off, the other jumps below the shelf and heads it back up.
-  for (const role of [0, 1])
-    for (let first = 66 + 2 * role; first < 100; first += 4)
-      for (const rhythm of [43, 49, 55])
-        for (const stop of [25, 30]) {
-          const below = [1184, 162.2]
-          const state = stage(level, role ? [1080, 74] : below, role ? below : [1080, 74])
-          const [ball] = state.balls
-          for (let time = 0; time < 1500; time++) {
-            const jump = time >= first && time < 500 && (time - first) % rhythm < 6 ? 4 : 0
-            const push = time < stop ? 2 : 0
-            advance(level, state, role ? [push, jump] : [jump, push])
-            assert.ok(ball.top < 200 || ball.left > 140, 'lost at ' + ball.left + ',' + ball.top)
-          }
-          if (ball.top !== 164) continue
-          returned++
-          assert.ok(ball.left >= 333.9, 'at ' + ball.left)
-        }
-  assert.ok(returned > 0)
-})
-
-test('Water can bring the ball of design 10 back from the lip of the fifth floor', () => {
-  const { state, until, leap } = player(design(10))
-  const [ball] = state.balls
-  Object.assign(ball, { left: 334, top: 164 })
-  Object.assign(state.players[0], { left: aside[0], top: aside[1] })
-  Object.assign(state.players[1], still, { left: 200, top: 164 })
-  leap(1, 1, [290, 325, 148])
-  until(1, 2, () => ball.left > 1100, 1800)
-  until(1, 0, () => ball.top === 286 && ball.left < 700, 1800)
+  // Nothing holds it there, neither for Water on the fifth floor nor for Fire on the one below.
+  for (const [role, top] of [
+    [1, 164],
+    [0, 286],
+  ]) {
+    const spot = [260, top]
+    const state = stage(level, role ? aside : spot, role ? spot : aside, { ball: [200, top] })
+    const [ball] = state.balls
+    for (let time = 0; time < 900; time++) {
+      const push = ball.top < top + 1 ? 1 : 0
+      advance(level, state, role ? [0, push] : [push, 0])
+    }
+    assert.ok(ball.top > top + 40, 'at ' + ball.left + ',' + ball.top)
+    assert.equal(state.gates[0], 0)
+  }
 })
 
 test('a partner on the right shore of design 10 cannot send the ball straight into the niche', () => {
@@ -382,7 +349,7 @@ test('the jump from the ledge of design 10 to the fifth floor leaves room for th
           advance(level, state, role ? [0, keys] : [keys, 0])
           if (time > press + 5 && actor.grounded) landed = actor.top
         }
-        if (landed === 164 || landed === 148) good++
+        if (landed === 164) good++
       }
       assert.ok(good >= 20, good + ' ticks from ' + left)
     }

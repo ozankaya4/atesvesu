@@ -1216,8 +1216,6 @@ export const designs = [
       { left: 194, top: 530, width: 24, depth: 22 },
       { left: 1065, top: 328, width: 56, depth: 44 },
       { left: 1064, top: 74, width: 21, depth: 16 },
-      { left: 300, top: 148, width: 18, depth: 16 },
-      { left: 130, top: 270, width: 18, depth: 16 },
       { left: 935, top: 136, width: 10, depth: 25 },
       { left: 1165, top: 524, width: 35, depth: 14 },
     ],
