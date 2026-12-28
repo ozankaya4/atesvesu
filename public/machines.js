@@ -229,6 +229,8 @@ function obstructed(level, state, shaft, from, to) {
     const raised = riders.includes(body) ? head + to - from : Math.min(head, to - body.height)
     const hits = (underside) => head >= underside - 0.01 && raised < underside - 0.001
     return (
+      // The upper edge of the scene is a ceiling as well.
+      hits(0) ||
       level.floors.some(
         (floor) => over(body, floor.left + slack, floor.width - 2 * slack) && hits(floor.top + floor.depth),
       ) ||

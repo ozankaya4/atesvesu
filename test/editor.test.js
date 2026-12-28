@@ -342,6 +342,15 @@ test('linked platforms and ramps are cleaned and checked', () => {
   assert.deepEqual(found(), [])
   level.platforms[0].travel = 380
   assert.ok(found().some((message) => message.startsWith('Platformun hareketi')))
+  // At rest it may lie at the ceiling when it comes down far enough, but it must not carry anyone up there.
+  const moves = (top, travel) => {
+    Object.assign(level.platforms[0], { top, travel })
+    return !found().some((message) => message.startsWith('Platformun hareketi'))
+  }
+  assert.ok(moves(0, 68))
+  assert.ok(!moves(0, 40))
+  assert.ok(!moves(300, -280))
+  assert.ok(!moves(30, -20))
   assert.throws(() =>
     normalize({ ...level, platforms: [{ ...level.platforms[0], channel: 0.5 }] }, simple[0]),
   )
