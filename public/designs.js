@@ -2061,8 +2061,8 @@ export const designs = [
       { left: 418, top: 428, width: 28, depth: 140 },
       { left: 550, top: 434, width: 28, depth: 134 },
       { left: 62, top: 492, width: 32, depth: 108 },
+      { left: 1086, top: 487, width: 114, depth: 24 },
       { left: 288, top: 452, width: 30, depth: 90 },
-      { left: 1086, top: 490, width: 114, depth: 22 },
       { left: 126, top: 392, width: 32, depth: 54 },
       { left: 62, top: 578, width: 102, depth: 22 },
       { left: 226, top: 518, width: 92, depth: 24 },
@@ -2137,7 +2137,7 @@ export const designs = [
     crates: [{ left: 325, top: 370 }],
     balls: [],
     exits: [
-      { left: 1140, top: 490 },
+      { left: 1140, top: 487 },
       { left: 1140, top: 660 },
     ],
     gems: [

@@ -11,6 +11,7 @@ const ground = 660
 const [ring, finale] = design(17).seesaws
 const [button] = design(17).pads
 const [scales] = design(17).pulleys
+const redLedge = design(17).exits[0].top
 const surface = (state, index, left) => {
   const { center, top } = design(17).seesaws[index]
   return top + (left - center) * Math.tan(state.seesaws[index].angle)
@@ -105,7 +106,7 @@ function finale17({ state, go, until, leap, press }) {
   hop({ until, press }, 0)
   hop({ until, press }, 0)
   until(0, 2, (actor) => actor.left > 1010)
-  leap(0, 1, [1074, 1184, 490], true)
+  leap(0, 1, [1074, 1184, redLedge], true)
   go(0, 1140)
   until(1, 2, (actor) => actor.left > 1138 || state.finishedAt)
 }
@@ -164,7 +165,7 @@ test('design 17 can be finished with every gem', () => {
   hop(game, 1)
   hop(game, 1)
   finale17(game)
-  assert.equal(fire.top, 490)
+  assert.equal(fire.top, redLedge)
   assert.equal(water.top, ground)
   finish()
   assert.equal(state.rank, 'A')
@@ -366,12 +367,28 @@ test('Fire reaches the own door of design 17 comfortably while Water stands at t
         run(scene, 115)
         assert.ok(fire.grounded && fire.top < 640)
         let jumped = 0
-        for (let time = 0; time < 400 && fire.top !== 490; time++) {
+        for (let time = 0; time < 400 && fire.top !== redLedge; time++) {
           if (!jumped && fire.left >= takeOff) jumped = 1
           run(scene, 1, [2 | (jumped && jumped++ < 7 ? 4 : 0), 0])
         }
-        assert.ok(fire.grounded && fire.top === 490, [post, entry, takeOff].join(' '))
+        assert.ok(fire.grounded && fire.top === redLedge, [post, entry, takeOff].join(' '))
       }
+})
+
+test('Fire alone does not reach the own door of design 17 with a run over the plank and one jump', () => {
+  for (const start of [606, 640, 700, 760, 820])
+    for (let takeOff = 840; takeOff <= 1064; takeOff += 4) {
+      const scene = stage({ angles: [undefined, -finale.limit] })
+      const { state } = scene
+      const [fire] = state.players
+      Object.assign(fire, { left: start, top: surface(state, 1, start) })
+      let jumped = 0
+      for (let time = 0; time < 360; time++) {
+        if (!jumped && fire.left >= takeOff) jumped = 1
+        run(scene, 1, [2 | (jumped && jumped++ < 7 ? 4 : 0), 0])
+        assert.ok(!fire.grounded || fire.top > redLedge + 0.5, start + ' ' + takeOff)
+      }
+    }
 })
 
 test('the jumps of design 17 leave room for the thumb', () => {
