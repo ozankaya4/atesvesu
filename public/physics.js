@@ -1053,8 +1053,11 @@ function motion(level, state, role, keys, tracks) {
     for (const ramp of ceilings(level)) {
       if (target + actorRadius <= ramp.left || target - actorRadius >= ramp.left + ramp.width) continue
       const bottom = rampUnderside(ramp, target, actorRadius)
+      // Whoever glides over from the piece before arrives a little above the edge of this one.
+      const arrives = start + actorRadius <= ramp.left || start - actorRadius >= ramp.left + ramp.width
+      const slack = arrives ? Math.abs((target - start) * (ramp.end - ramp.top)) / ramp.width : 0
       if (
-        player.top - actorHeight < rampUnderside(ramp, start, actorRadius) - 0.01 ||
+        player.top - actorHeight < rampUnderside(ramp, start, actorRadius) - slack - 0.01 ||
         next - actorHeight >= bottom
       )
         continue

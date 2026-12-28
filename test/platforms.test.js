@@ -208,6 +208,36 @@ test('a jump that glides along a sloped ceiling keeps its speed below the slab i
     }
   }
 })
+test('a jump glides on along a sloped ceiling that is cut into several pieces', () => {
+  // The same slant in one piece and in three, falling to the right and to the left.
+  const whole = { left: 400, top: 480, width: 120, end: 570, ceiling: true }
+  const third = (part) => ({
+    left: 400 + 40 * part,
+    top: 480 + 30 * part,
+    width: 40,
+    end: 510 + 30 * part,
+    ceiling: true,
+  })
+  const mirror = (ramp) => ({ ...ramp, left: 1200 - ramp.left - ramp.width, top: ramp.end, end: ramp.top })
+  const scenes = [[whole], [0, 1, 2].map(third)]
+  for (const direction of [1, -1])
+    for (let start = 330; start <= 470; start += 4) {
+      const [smooth, cut] = scenes.map((ramps) => {
+        const level = scene({ ramps: direction > 0 ? ramps : ramps.map(mirror) })
+        const state = begin(level)
+        const [actor] = state.players
+        actor.left = direction > 0 ? start : 1200 - start
+        const track = []
+        for (let time = 0; time < 120; time++) {
+          advance(level, state, [(direction > 0 ? 2 : 1) | (time > 10 && time < 40 ? 4 : 0), 0])
+          track.push([actor.left, actor.top].map((value) => value.toFixed(3)).join())
+        }
+        return track
+      })
+      assert.deepEqual(cut, smooth, 'from ' + start + ' towards ' + direction)
+    }
+})
+
 test('the thick side of a ramp is a wall and its slope cannot be entered from below', () => {
   const level = scene({ ramps: [{ left: 400, top: 580, width: 100, end: 640, ceiling: false }] })
   const state = begin(level)
