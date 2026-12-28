@@ -123,38 +123,6 @@ const race = 'Aynı anda yola çıkın, en iyi sürenizi yakalayın.'
 
 const courses = [
   climb(
-    'Kızıl Çark',
-    lift,
-    60,
-    [-3.5, 4.5, 3.5],
-    'f6 r6 p11:2.6 s17 b17',
-    'p10:6 *10 b10:85 r16',
-    'P0@6 G0@10 L0@13 p17:2.4',
-    'p8:2.6 f13 r13 s18 b18',
-  ),
-  climb(
-    'Buz Sığınağı',
-    crystal,
-    58,
-    [3, 3.5, 4],
-    's6 C9:13 P0@13 G0@17',
-    'p7:2.4 f14:2.4',
-    'P1@5 G1@9 L1@13 s17',
-    'p13:7.25 *13 d13:85',
-  ),
-  parallel('Ters Akıntı', race, 12, 's4:2.5 p10:2.4 r13 s17:2.7 r20', 'f4:2.5 p10:2.4 b13 f17:2.7 b20', true),
-  (id) =>
-    build(id, 'Alacakaranlık', crystal, 50, (lane, step) => {
-      lane(0, 0, 24, 'A4 B20 f6 s18 p12:5 *12 d12:85')
-      step(1, 0, 3)
-      step(1, 21, 24)
-      lane(2, 3.8, 20.2, 'p6:1.6 L0@8 G1@10 G0@14 l1@16 p18:1.6')
-      step(3, 10.5, 13.5, true)
-      lane(4, 2, 10.4, 'R3 f7')
-      lane(4, 13.6, 22, 'S21 s17')
-    }),
-  parallel('İkiz Akıntı', race, 13, 'p4 r7 f10:3 p16:7 *16 r16:85', 'p4 b7 s10:3 p16:7 *16 b16:85'),
-  climb(
     'Asma Geçit',
     crate,
     56,
