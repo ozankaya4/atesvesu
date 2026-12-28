@@ -12,12 +12,13 @@ export const gateLength = 138
 // A gate in a low doorway has its own length.
 export const gateSpan = (gate) => gate.length ?? gateLength
 // The upper and the lower edge of a gate. An ordinary one goes up out of sight. One that rises stays whole
-// and closes the space above its doorway.
+// and closes the space above its doorway, one that sinks does the same below it.
+export const staysWhole = (gate) => gate.rises || gate.sinks
 export function gateEdges(gate, amount) {
-  const lower = gate.top - amount * gateSpan(gate)
-  return [(gate.rises ? lower : gate.top) - gateSpan(gate), lower]
+  const lower = gate.top + (gate.sinks ? amount : -amount) * gateSpan(gate)
+  return [(staysWhole(gate) ? lower : gate.top) - gateSpan(gate), lower]
 }
-export const gateStands = (gate, amount) => gate.rises || amount < 1
+export const gateStands = (gate, amount) => staysWhole(gate) || amount < 1
 const platformSpeed = 1.7
 // A basin shuts before whoever let go of it can walk over and slip through as well.
 const basinSpeed = 2.8

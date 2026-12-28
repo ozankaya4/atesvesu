@@ -112,8 +112,10 @@ function clean(key, o) {
     const signal = { ...pos, channel: num(o.channel, 0, channels - 1) }
     if (key === 'gates') {
       if ((o.length ?? gateLength) !== gateLength) signal.length = num(o.length, 40, gateLength)
-      // Only a gate that closes the space above its doorway carries the field, so older drafts stay as they were.
+      // Only a gate that stays whole and closes the space above or below its doorway carries one of these fields,
+      // so older drafts stay as they were.
       if (o.rises === true) signal.rises = true
+      else if (o.sinks === true) signal.sinks = true
       return signal
     }
     return { ...signal, lever: o.lever === true, rest: o.lever === true ? (o.rest === -1 ? -1 : 1) : 0 }

@@ -9,6 +9,7 @@ import {
   poolsAt,
   swingPin,
   boardHalf,
+  gateEdges,
 } from './machines.js'
 import {
   liftTop,
@@ -390,6 +391,20 @@ function gateRoom(level, gate) {
     .filter((room) => room > 40)
   return Math.min(gateSpan(gate), ...rooms)
 }
+// The free spaces, from top to bottom, in which a sunken gate shows below the floor of its doorway.
+function openingsBelow(level, gate) {
+  const stones = level.floors
+    .filter((floor) => gate.left > floor.left && gate.left < floor.left + floor.width)
+    .sort((one, other) => one.top - other.top)
+  const [, foot] = gateEdges(gate, 1)
+  const openings = []
+  let from = gate.top
+  for (const { top, depth } of [...stones, { top: foot, depth: 0 }]) {
+    if (top > from) openings.push([from, Math.min(top, foot)])
+    from = Math.max(from, top + depth)
+  }
+  return openings.filter(([upper, lower]) => lower > upper)
+}
 // The free spaces, from top to bottom, in which a rising gate shows above its doorway.
 function openingsAbove(level, gate, room, crest) {
   const stones = level.floors
@@ -406,6 +421,8 @@ function openingsAbove(level, gate, room, crest) {
 }
 // A gate without stone above it keeps its frame inside its own opening.
 function gateFrame(level, gate) {
+  // A gate that sinks comes out of a slot in the floor.
+  if (gate.sinks) return { upper: gate.top, half: 23 }
   const upper = gate.top - gateRoom(level, gate)
   const held = level.floors.some(
     ({ left, top, width, depth }) =>
@@ -1083,11 +1100,36 @@ function machinery(level, state) {
   })
 }
 
+function gateSegment(left, row, channel) {
+  box(left - 15, row, 30, 22, fade(row, 22, '#98835e', '#4c5146', '#202923'), 3, '#0a1715')
+  box(left - 10, row + 4, 20, 3, metal[channel], 1)
+}
+// It stays whole on its way down. The stone it passes hides it.
+function sinkingGate(level, gate, amount) {
+  const { left, top, channel } = gate
+  const [upper, lower] = gateEdges(gate, amount)
+  brush.save()
+  brush.beginPath()
+  brush.rect(left - 20, upper - 1, 40, Math.max(0, top - upper + 1))
+  for (const [from, to] of openingsBelow(level, gate)) brush.rect(left - 20, from, 40, to - from)
+  brush.clip()
+  for (let row = lower - 23; row > upper - 23; row -= 23) gateSegment(left, row, channel)
+  if (amount) light(left, lower, 30, metal[channel] + '90')
+  brush.restore()
+  if (amount >= 1) return
+  box(left - 16, upper, 32, 7, '#665f3b', 3, '#221e19')
+  box(left - 13, upper + 2, 26, 3, metal[channel], 1)
+}
+
 function mechanisms(level, state) {
   machinery(level, state)
   for (const [index, gate] of level.gates.entries()) {
     const { left, top, channel } = gate
     const span = gateSpan(gate)
+    if (gate.sinks) {
+      sinkingGate(level, gate, state.gates[index])
+      continue
+    }
     const offset = span * state.gates[index]
     brush.save()
     brush.beginPath()
@@ -1112,8 +1154,7 @@ function mechanisms(level, state) {
     for (let segment = 0; segment < span / 23; segment++) {
       const row = top - 23 - segment * 23 - offset
       if (!gate.rises && row + 23 < top - room) break
-      box(left - 15, row, 30, 22, fade(row, 22, '#98835e', '#4c5146', '#202923'), 3, '#0a1715')
-      box(left - 10, row + 4, 20, 3, metal[channel], 1)
+      gateSegment(left, row, channel)
     }
     if (gate.rises && offset) {
       box(left - 15, top - span - offset, 30, 4, '#fff5b5', 1)

@@ -464,8 +464,9 @@ function inspect() {
             [
               [0, 'Yukarıda kaybolur'],
               [1, 'Yukarıyı kapatır'],
+              [2, 'Aşağı iner'],
             ],
-            Number(!!o.rises),
+            o.sinks ? 2 : Number(!!o.rises),
           )
       if (k === 'platforms') {
         const reach = travelLimit(o)
@@ -628,8 +629,9 @@ function bindFields(entry) {
           if (value) owner.ratchet = true
           else delete owner.ratchet
         } else if (key === 'rises') {
-          if (value) owner.rises = true
-          else delete owner.rises
+          delete owner.rises
+          delete owner.sinks
+          if (value) owner[value === 2 ? 'sinks' : 'rises'] = true
         } else if (key === 'sideways') {
           if (value) owner.sideways = true
           else {
@@ -922,10 +924,10 @@ function outline(e, color, active) {
     ctx.strokeRect(goal.left, goal.top, w, h)
     ctx.setLineDash([])
   }
-  if (active && selection.length === 1 && e.k === 'gates' && e.o.rises) {
+  if (active && selection.length === 1 && e.k === 'gates' && (e.o.rises || e.o.sinks)) {
     const length = e.o.length ?? gateLength
     ctx.setLineDash([4 / scale, 4 / scale])
-    ctx.strokeRect(e.o.left - 16, e.o.top - 2 * length, 32, length)
+    ctx.strokeRect(e.o.left - 16, e.o.sinks ? e.o.top : e.o.top - 2 * length, 32, length)
     ctx.setLineDash([])
   }
   if (active && selection.length === 1 && e.k === 'pulleys') {

@@ -306,6 +306,134 @@ test('the page predicts a rising gate as the server moves it', () => {
   assert.equal(server.gates[0], 1)
 })
 
+// The same two storeys, but the gate stands on the upper one and goes down into the corridor below.
+const cellar = (details = {}) =>
+  course({
+    floors: [floor(0, 600, 1200, 80), floor(300, 500, 600, 20)],
+    gates: [{ left: 600, top: 500, channel: 2, length: 80, sinks: true }],
+    pads: [{ left: 1100, top: 600, channel: 2, lever: false }],
+    ...details,
+  })
+
+test('a gate that sinks opens its doorway and closes the space below it', () => {
+  const level = cellar()
+  assert.deepEqual(validate(level), [])
+  const walks = (top, open) => {
+    const state = begin(level)
+    const [walker, holder] = state.players
+    holder.left = open ? 1100 : 1000
+    play(level, state, [0, 0], 60)
+    assert.equal(state.gates[0], open ? 1 : 0)
+    assert.deepEqual(gateEdges(level.gates[0], state.gates[0]), open ? [500, 580] : [420, 500])
+    Object.assign(walker, { left: 400, top })
+    play(level, state, [2, 0], 140)
+    apart(level, state)
+    return walker.left > 640
+  }
+  assert.deepEqual([walks(500, false), walks(600, false)], [false, true])
+  assert.deepEqual([walks(500, true), walks(600, true)], [true, false])
+})
+
+test('a gate that sinks into thick stone closes again from below', () => {
+  const level = cellar({
+    gates: [{ left: 600, top: 600, channel: 2, sinks: true }],
+    floors: [floor(0, 600, 1200, 80)],
+  })
+  assert.deepEqual(validate(level), [])
+  const state = begin(level)
+  const [walker, holder] = state.players
+  holder.left = 1100
+  play(level, state, [0, 0], 60)
+  play(level, state, [2, 0], 200)
+  assert.ok(walker.left > 640 && walker.top === 600, 'held up at ' + walker.left)
+  Object.assign(walker, { left: 400 })
+  holder.left = 1000
+  let previous = 600
+  for (let tick = 0; tick < 60; tick++) {
+    advance(level, state, [0, 0])
+    const [upper] = gateEdges(level.gates[0], state.gates[0])
+    assert.ok(upper <= previous)
+    previous = upper
+  }
+  assert.equal(previous, 600 - gateLength)
+  play(level, state, [2, 0], 200)
+  assert.equal(walker.left, 600 - 28)
+})
+
+test('a sinking gate pushes to the nearer side on its way down and on its way up, and lifts nobody', () => {
+  const push = (top, offset, keys = 0, details) => {
+    const level = cellar(details)
+    const state = begin(level)
+    const [walker, holder] = state.players
+    const opens = top === 600
+    holder.left = opens ? 1000 : 1100
+    play(level, state, [0, 0], 60)
+    holder.left = opens ? 1100 : 1000
+    Object.assign(walker, { left: 600 + offset, top, grounded: true, horizontal: 0, velocity: 0 })
+    for (let tick = 0; tick < 160; tick++) {
+      const { left } = walker
+      advance(level, state, [keys, 0])
+      apart(level, state)
+      assert.ok(Math.abs(walker.left - left) < 4, 'thrown aside at once')
+      if (!keys) assert.equal(walker.top, top)
+    }
+    assert.equal(state.gates[0], opens ? 1 : 0, 'stopped at ' + offset + ' with ' + keys)
+    return walker.left - 600
+  }
+  for (const top of [600, 500]) {
+    for (const offset of [-26, -12, -3, 3, 12, 26]) {
+      assert.ok(push(top, offset) * Math.sign(offset) >= 27.9, 'on the wrong side from ' + offset)
+      for (const keys of [1, 2]) push(top, offset, keys)
+    }
+    const floors = [floor(0, 600, 1200, 80), floor(300, 500, 600, 20), floor(616, top - 60, 40, 60)]
+    assert.ok(push(top, 0, 0, { floors }) <= -27.9)
+  }
+})
+
+test('a crate or a ball holds a sinking gate on both ways', () => {
+  for (const kind of ['crates', 'balls'])
+    for (const top of [600, 500]) {
+      const level = cellar({ [kind]: [{ left: 600, top }] })
+      const state = begin(level)
+      const opens = top === 600
+      // Closed at first, the gate would stand on the goods, so they come after it has opened.
+      Object.assign(state[kind][0], { left: 760 })
+      state.players[1].left = opens ? 1000 : 1100
+      play(level, state, [0, 0], 60)
+      Object.assign(state[kind][0], { left: 600, top })
+      state.players[1].left = opens ? 1100 : 1000
+      play(level, state, [0, 0], 120)
+      const [upper, lower] = gateEdges(level.gates[0], state.gates[0])
+      const size = kind === 'crates' ? 46 : 32
+      assert.ok(Math.abs(opens ? lower - (600 - size) : upper - 500) < 0.02, kind + ' ' + top + ': ' + upper)
+      assert.equal(state[kind][0].top, top)
+    }
+})
+
+test('the page predicts a sinking gate as the server moves it', () => {
+  const level = cellar()
+  const server = begin(level)
+  Object.assign(server.players[0], { left: 590, top: 600 })
+  for (let tick = 0; tick < 300; tick++) {
+    server.players[1].left = tick % 100 < 50 ? 1100 : 1000
+    const page = JSON.parse(JSON.stringify(server))
+    const keys = [tick % 50 < 25 ? 2 : 5, 0]
+    advance(level, server, keys)
+    predict(level, page, 0, keys[0])
+    assert.deepEqual(page, JSON.parse(JSON.stringify(server)))
+  }
+})
+
+test('the editor keeps the choice that a gate sinks', () => {
+  const gate = { left: 500, top: 600, channel: 0 }
+  const pads = [{ left: 900, top: 600, channel: 0, lever: false }]
+  const cleaned = (details) => course({ gates: [{ ...gate, ...details }], pads }).gates[0]
+  assert.deepEqual(cleaned({ sinks: true }), { ...gate, sinks: true })
+  // A gate goes one way only.
+  assert.deepEqual(cleaned({ sinks: true, rises: true }), { ...gate, rises: true })
+  for (const sinks of [false, 1, 'yes']) assert.deepEqual(cleaned({ sinks }), gate)
+})
+
 test('the editor keeps the choice that a gate rises and checks its room', () => {
   const gate = { left: 500, top: 600, channel: 0 }
   const pads = [{ left: 900, top: 600, channel: 0, lever: false }]

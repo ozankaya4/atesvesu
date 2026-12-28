@@ -22,6 +22,7 @@ import {
   gateLength,
   gateSpan,
   gateStands,
+  staysWhole,
   crown,
   ballRadius,
   rampUnderside,
@@ -185,7 +186,7 @@ function throwLever(level, state, pad, index) {
   if (tick === leverDuration) state.drivers[index] = -1
 }
 
-const carries = (gate, amount) => gate.rises || (gate.length && amount < 1)
+const carries = (gate, amount) => staysWhole(gate) || (gate.length && amount < 1)
 // Whether a player stands in the way of a closing gate.
 const gateReach = 16 + actorRadius
 const underGate = (gate, { left, top }) =>
@@ -218,11 +219,32 @@ function hasWayOut(level, state, gate, player, role, side) {
 function roomAbove(state, gate, amount) {
   const [upper] = gateEdges(gate, amount)
   const feet = bodiesOf(state)
-    .filter((body) => Math.abs(body.left - gate.left) < 16 + body.reach - 0.01)
-    .filter((body) => body.feet - body.height / 2 < upper)
+    .filter((body) => beside(gate, body) && body.feet - body.height / 2 < upper)
     .map((body) => (gateEdges(gate, 0)[0] - body.feet) / gateSpan(gate))
   return Math.max(amount, Math.min(1, ...feet))
 }
+const beside = (gate, body) => Math.abs(body.left - gate.left) < 16 + body.reach - 0.01
+// How far a sinking gate opens before it meets a head, and how far it closes again before it meets feet.
+function roomBelow(state, gate, amount) {
+  const [, lower] = gateEdges(gate, amount)
+  const heads = bodiesOf(state)
+    .filter((body) => beside(gate, body) && body.feet - body.height / 2 > lower)
+    .map((body) => (body.feet - body.height - gate.top) / gateSpan(gate))
+  return Math.max(amount, Math.min(1, ...heads))
+}
+function roomToClose(state, gate, amount) {
+  const [upper] = gateEdges(gate, amount)
+  const feet = bodiesOf(state)
+    .filter((body) => beside(gate, body) && body.feet - body.height / 2 < upper)
+    .map((body) => (body.feet - gate.top) / gateSpan(gate) + 1)
+  return Math.min(amount, Math.max(0, ...feet))
+}
+// Whether a sinking gate has reached this head and still has to go on.
+const sinksOnto = (gate, amount, { left, top }) =>
+  Math.abs(left - gate.left) < gateReach - 0.01 &&
+  top - actorHeight / 2 > gateEdges(gate, amount)[1] &&
+  top - actorHeight < gateEdges(gate, amount)[1] + 1 &&
+  top - actorHeight < gateEdges(gate, 1)[1] - 0.01
 // Whether a gate on its way up has reached these feet and still has to go on.
 function liftsInto(gate, amount, { left, top }) {
   const [upper] = gateEdges(gate, amount)
@@ -230,7 +252,7 @@ function liftsInto(gate, amount, { left, top }) {
     Math.abs(left - gate.left) < gateReach - 0.01 &&
     top - actorHeight / 2 < upper &&
     top > upper - 1 &&
-    top > gateEdges(gate, 1)[0] + 0.01
+    top > gateEdges(gate, gate.sinks ? 0 : 1)[0] + 0.01
   )
 }
 // The side to which a gate that comes down on a head or up to the feet pushes this player, or 0.
@@ -238,7 +260,10 @@ function gatePush(level, state, role) {
   const player = state.players[role]
   for (const [index, gate] of level.gates.entries()) {
     const amount = state.gates[index]
-    if (state.active & (1 << gate.channel)) {
+    const open = state.active & (1 << gate.channel)
+    if (gate.sinks) {
+      if (!(open ? sinksOnto : liftsInto)(gate, amount, player)) continue
+    } else if (open) {
       if (!gate.rises || !liftsInto(gate, amount, player)) continue
     } else if (!amount || !underGate(gate, player)) continue
     else if (gateEdges(gate, amount)[1] < player.top - actorHeight - 1) continue
@@ -303,8 +328,10 @@ function switches(level, state) {
     const heads = state.players
       .filter((player) => state.gates[index] > 0 && underGate(gate, player))
       .map((player) => (gate.top - player.top + actorHeight) / gateSpan(gate))
-    const highest = gate.rises ? roomAbove(state, gate, state.gates[index]) : 1
-    const goal = open || blocked ? highest : clamp(Math.max(0, ...heads), 0, 1)
+    const amount = state.gates[index]
+    const highest = gate.rises ? roomAbove(state, gate, amount) : 1
+    let goal = open || blocked ? highest : clamp(Math.max(0, ...heads), 0, 1)
+    if (gate.sinks) goal = (open ? roomBelow : roomToClose)(state, gate, amount)
     state.gates[index] = approach(state.gates[index], goal, 1 / 26)
   }
 }

@@ -104,6 +104,20 @@ check(2, 'Odak, sayı okları ve tek tıkla çoğaltma', async () => {
   assert.equal(await field('top').inputValue(), '360')
   assert.equal(await page.locator('[data-layer^="crates:"]').count(), 3)
 })
+check(5, 'Geçidin yönü tek bir ayarla seçilir', async () => {
+  await layer('gates:0')
+  for (const [value, rises, sinks] of [
+    ['2', undefined, true],
+    ['1', true, undefined],
+    ['2', undefined, true],
+    ['0', undefined, undefined],
+  ]) {
+    await field('rises').selectOption(value)
+    assert.equal(await field('rises').inputValue(), value)
+    await saved()
+    assert.deepEqual([draft.gates[0].rises, draft.gates[0].sinks], [rises, sinks])
+  }
+})
 check(5, 'İpucu satır sonu, geçersiz ad ve kesirli süre', async () => {
   await set('hint', 'Birinci\nİkinci')
   assert.equal(await field('hint').inputValue(), 'Birinci İkinci')
