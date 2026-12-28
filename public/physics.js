@@ -1431,6 +1431,9 @@ function motion(level, state, role, keys, tracks) {
   }
   if (player.grounded && (riding?.drive || riding?.pivot) && covers(riding, target))
     next = Math.max(next, along(riding, target))
+  // The feet follow a sinking basket first, so that a ledge it passes during this tick still holds them.
+  if (ground && player.grounded && riding?.basket && covers(riding, target, actorRadius))
+    next = Math.max(next, along(riding, target))
   for (const floor of level.floors) {
     // At a join the centre of the foot transfers the weight, not the outer edge.
     if (
