@@ -47,6 +47,9 @@ function rise({ leap, until, go }) {
   until(1, 1, (actor) => actor.top === 152)
   go(1, 75)
   leap(1, 1, [100, 200, 90, 15])
+  // She lands on the slope below Fire's door, or beside it, and slides off when the key is let go.
+  until(1, 2, (actor) => actor.grounded && actor.left > 300)
+  until(1, 0, (actor) => actor.grounded && actor.top >= 228)
   until(1, 2, (actor) => actor.top === 304)
   until(1, 1, (actor) => actor.left < 392)
   leap(1, 1, [405, 432, 229])
