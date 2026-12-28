@@ -425,6 +425,16 @@ function inspect() {
             ],
             o.channel === undefined ? 0 : o.running ? 1 : 2,
           )
+      if (k === 'crates')
+        panel += choice(
+          'returns',
+          'Kol geri çevrilince',
+          [
+            [0, 'Olduğu yerde kalır'],
+            [1, 'Kapağına geri döner'],
+          ],
+          Number(o.channel !== undefined),
+        )
       if (k === 'gates') panel += field('length', 'Yükseklik', o.length ?? gateLength, 40, gateLength)
       if (k === 'platforms') {
         const reach = travelLimit(o)
@@ -548,6 +558,9 @@ function bindFields(entry) {
             delete owner.channel
             delete owner.running
           }
+        } else if (key === 'returns') {
+          if (value) owner.channel = 0
+          else delete owner.channel
         } else if (key === 'sideways') {
           if (value) owner.sideways = true
           else delete owner.sideways
@@ -582,9 +595,9 @@ function bindFields(entry) {
       status()
       draw()
       // The colours of the link come and go with this choice.
-      if (key === 'power') {
+      if (key === 'power' || key === 'returns') {
         inspect()
-        $('#inspector [data-field=power]').focus()
+        $(`#inspector [data-field=${key}]`).focus()
       }
     }
   }

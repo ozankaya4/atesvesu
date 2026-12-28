@@ -84,6 +84,11 @@ function clean(key, o) {
     return { top, center: num(o.center), width: num(o.width, 70, 1180), limit: num(o.limit, 0.025, 0.65) }
   const pos = { left: num(o.left), top }
   if (key === 'spawns') return { ...pos, face: o.face === -1 ? -1 : 1 }
+  if (key === 'crates' && o.channel !== undefined) {
+    // Only a crate that returns to its hatch carries the field, so older drafts stay as they were.
+    check(Number.isInteger(o.channel))
+    return { ...pos, channel: num(o.channel, 0, channels - 1) }
+  }
   if (['exits', 'crates', 'balls'].includes(key)) return pos
   if (key === 'gates' || key === 'pads') {
     check(Number.isInteger(o.channel))
@@ -271,6 +276,18 @@ export function validate(l) {
         if (!l.pads.some((p) => p.channel === obj.channel))
           add('Platforma aynı renkte bir kol veya düğme bağla.', obj)
       }
+      if (
+        key === 'crates' &&
+        obj.channel !== undefined &&
+        !(l.platforms || []).some(
+          (deck) =>
+            deck.channel === obj.channel &&
+            Math.abs(deck.top - y) < 0.01 &&
+            x >= deck.left &&
+            x <= deck.left + deck.width,
+        )
+      )
+        add('Kolla geri dönen kutuyu aynı renkteki bir platformun üstüne koy.', obj)
       if (key === 'balls') {
         if (x < ballRadius || x > 1200 - ballRadius || y < 2 * ballRadius || y > 680)
           add('Top alanın içinde kalmalı.', obj)
