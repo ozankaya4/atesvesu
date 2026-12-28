@@ -168,11 +168,43 @@ test('nobody gets past the winds of design 27 without the lever of the other', (
       assert.ok(!wanders(level, role, () => stage(level, spots, setting), goal, seed), goal + ' ' + seed)
 })
 
-test('the blue fan of design 27 leaves Fire alone until he jumps', () => {
+test('Fire may hop in the basket of design 27 while the blue fan blows, on the way up and at the top', () => {
   const level = design(27)
-  const state = stage(level, { 0: [785, lowest], 1: [540, highest] }, { latches: yellow | red, crate: 587 })
-  for (let time = 0; time < 900; time++) advance(level, state, [0, 0])
-  assert.deepEqual([state.players[0].left, state.players[0].top, state.dead], [785, highest, -1])
+  // The gem hangs right above him, so he will jump for it before Water has reached her lever.
+  for (const left of [755, 785, 815])
+    for (const first of [20, 100, 180, 260]) {
+      const state = stage(
+        level,
+        { 0: [left, lowest], 1: [549, highest] },
+        { latches: yellow | red, crate: 587 },
+      )
+      for (let time = 0; time < 2400 && state.dead < 0; time++)
+        advance(level, state, [time >= first && (time - first) % 90 < 8 ? 4 : 0, 0])
+      const [fire] = state.players
+      assert.equal(state.dead, -1, [left, first].join(' '))
+      assert.ok(fire.left > 739 && fire.left < 840 && fire.top <= highest, [fire.left, fire.top].join(' '))
+    }
+})
+
+// The tip is a slope: she slides off it after little more than half a second and has to try again.
+test('Water climbs over the stone tip of design 27 from any take-off point and need not hurry', () => {
+  const level = design(27)
+  for (let left = 13; left <= 42; left += 3)
+    for (const pause of [1, 8, 20, 32])
+      for (const waiting of [0, 2]) {
+        const state = stage(level, { 0: [1150, 436], 1: [left, 476] }, { latches: yellow | red })
+        const water = state.players[1]
+        const jump = () => {
+          for (let time = 0; time < 200 && (time < 9 || !water.grounded); time++) {
+            press(level, state, 1, time < 8 ? 6 : 2)
+            if (water.top <= 351 && water.left > 98) return true
+          }
+          return false
+        }
+        assert.ok(!jump() && water.top < 424, 'not on the tip from ' + left)
+        for (let time = 0; time < pause; time++) press(level, state, 1, waiting)
+        assert.ok(jump(), [left, pause, waiting].join(' ') + ' ended at ' + water.left + ',' + water.top)
+      }
 })
 
 test('once the chain of design 27 runs, Fire reaches the top whatever Water does', () => {
