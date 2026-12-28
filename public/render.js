@@ -1076,9 +1076,13 @@ function mechanisms(level, state) {
     const load = state.loads[index] / (plateDwell + plateTravel)
     buttonPad(pad, state.switches[index], load, padRoom(level, pad))
   }
-  for (const { left, top: base, rise, angle } of state.crates) {
+  for (const { left, top: base, rise, angle, returned, channel } of state.crates) {
     const top = base - rise
+    // A crate that is back on its hatch fades in within a glow of the colour of the lever.
+    const shown = returned ? Math.min(1, (state.ticks - returned) / 24) : 1
+    if (shown < 1) light(left, top - 23, 60, metal[channel] + 'a0')
     brush.save()
+    brush.globalAlpha *= shown
     brush.translate(left, top)
     brush.rotate(angle)
     brush.translate(-left, -top)

@@ -329,6 +329,22 @@ test('linked platforms and ramps are cleaned and checked', () => {
     normalize({ ...level, platforms: [{ ...level.platforms[0], channel: 0.5 }] }, simple[0]),
   )
 })
+test('a crate that returns to its hatch keeps its channel and needs a platform of that colour below it', () => {
+  const hatch = { left: 300, top: 300, width: 80, travel: 80, channel: 3, sideways: true }
+  const crate = { left: 340, top: 300, channel: 3 }
+  const check = (item) => {
+    const lever = { left: 700, top: 640, channel: 3, lever: true, rest: 1 }
+    const level = normalize({ ...simple[0], platforms: [hatch], pads: [lever], crates: [item] }, simple[0])
+    return [level.crates[0], validate(level).filter((issue) => issue.item === level.crates[0])]
+  }
+  assert.deepEqual(check(crate), [crate, []])
+  const { channel, ...plain } = crate
+  assert.deepEqual(check(plain), [plain, []])
+  for (const change of [{ channel: 2 }, { top: 640 }, { left: 390 }])
+    assert.match(check({ ...crate, ...change })[1][0].message, /aynı renkteki bir platformun/)
+  for (const wrong of [-1, 6, 1.5, 'red']) assert.throws(() => check({ ...crate, channel: wrong }))
+})
+
 test('a side fan snaps its mouth to the face of any wall, however thin or close to the edge', () => {
   const index = palette.findIndex(([, name]) => name === 'Yan fan')
   for (const [left, width] of [

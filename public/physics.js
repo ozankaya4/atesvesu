@@ -423,6 +423,46 @@ function drags(level, track, x, margin) {
     !level.floors.some((floor) => Math.abs(floor.top - track.top) < 0.01 && covers(floor, x))
   )
 }
+const standsOnStone = (level, x, feet) =>
+  level.floors.some((floor) => Math.abs(floor.top - feet) < 0.01 && covers(floor, x))
+// Of the crates that hold up this one, the one that carries most of it.
+const supportOf = ({ crates }, { oldX, oldY }) =>
+  crates
+    .filter((other) => Math.abs(other.oldX - oldX) < 45.99 && Math.abs(other.oldY - 46 - oldY) < 0.01)
+    .sort((one, other) => Math.abs(one.oldX - oldX) - Math.abs(other.oldX - oldX))[0]
+// A crate with a channel belongs to the hatch of that colour. Once the hatch has shut again the crate lies
+// on it as at the start, unless something stands on it. A pair stays together until both hatches are shut.
+function returnCrates(level, state) {
+  const shut = level.crates.map(
+    ({ channel }) =>
+      channel !== undefined &&
+      !(state.active & (1 << channel)) &&
+      !level.platforms.some((deck, order) => deck.channel === channel && state.platforms[order].offset),
+  )
+  for (const [index, { left, top }] of level.crates.entries()) {
+    const box = state.crates[index]
+    if (!shut[index] || !box.grounded) continue
+    const feet = box.top - box.rise
+    const stacked = (body, reach, gap) =>
+      Math.abs(body.left - box.left) < reach && Math.abs(body.top - feet - gap) < 1
+    const inShaft = (body, half, tall) =>
+      Math.abs(body.left - left) < 23 + half && body.top > top - 46 && body.top - tall < top
+    if (
+      state.crates.some(
+        (other, order) =>
+          inShaft(other, 23, 46) ||
+          stacked(other, 45.99, -46) ||
+          (level.crates[order].channel !== undefined && !shut[order] && stacked(other, 45.99, 46)),
+      ) ||
+      state.players.some(
+        (actor) => inShaft(actor, actorRadius, actorHeight) || (actor.grounded && stacked(actor, 34, -46)),
+      )
+    )
+      continue
+    const still = { rise: 0, horizontal: 0, velocity: 0, angle: 0, spin: 0 }
+    Object.assign(box, still, { left, top, returned: state.ticks })
+  }
+}
 function moveCrates(level, state, tracks) {
   // Resolve simultaneous pushes before either player moves. Opposite inputs cancel.
   for (const box of state.crates) {
@@ -475,7 +515,9 @@ function moveCrates(level, state, tracks) {
       )
       if (slide) box.horizontal = clamp(box.horizontal + slope, -3, 3)
     }
-    const carry = (box.grounded && track?.shift?.(x)) || 0
+    // A crate below has already moved during this tick and takes the one on top of it along.
+    const support = box.grounded && !track && !standsOnStone(level, x, feet) && supportOf(state, box)
+    const carry = support ? support.left - support.oldX : (box.grounded && track?.shift?.(x)) || 0
     let target = clamp(x + box.horizontal + carry, 23, width - 23)
     const block = (left, right, top, bottom, margin = 23) => {
       if (top >= bottom || feet <= top + 0.01 || feet - 46 >= bottom - 0.01) return
@@ -1315,6 +1357,7 @@ export function advance(level, state, inputs) {
   for (const [role, player] of state.players.entries()) player.keys = inputs[role]
   const before = [...state.switches]
   switches(level, state)
+  returnCrates(level, state)
   const tracks = moveMachines(level, state, gravity)
   moveCrates(level, state, tracks)
   if (state.balls.length)

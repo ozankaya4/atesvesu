@@ -295,3 +295,132 @@ test('a crate that comes down on someone in a shaft is not eased into the wall',
       }
     }
 })
+// Two crates on top of each other on a floor with a low post at its right end.
+function tower(offset = 0) {
+  const level = structuredClone(levels[3])
+  Object.assign(level, { floors: [{ left: 0, top: 600, width: 1200, depth: 40 }], ramps: [], slopes: [] })
+  for (const key of ['lifts', 'platforms', 'seesaws', 'pulleys', 'gates', 'pads', 'pools', 'gems', 'balls'])
+    level[key] = []
+  level.crates = [
+    { left: 400, top: 600 },
+    { left: 400 + offset, top: 554 },
+  ]
+  return level
+}
+test('a crate on top of a pushed crate rides along with it, and so does whoever stands on both', () => {
+  for (const direction of [1, -1])
+    for (const offset of [-40, -10, 0, 25, 40]) {
+      const level = tower(offset)
+      const s = begin(level)
+      const [lower, upper] = s.crates
+      Object.assign(s.players[0], { left: 400 - direction * 60, top: 600 })
+      Object.assign(s.players[1], { left: 400 + offset, top: 508 })
+      step(level, s, 150, direction > 0 ? 2 : 1, 0)
+      assert.ok((lower.left - 400) * direction > 80, 'pushed to ' + lower.left)
+      close(upper.left - lower.left, offset)
+      close(upper.top, 554)
+      close(s.players[1].left - upper.left, 0)
+      close(s.players[1].top, 508)
+    }
+})
+test('the upper crate of a moving pair stops at stone and drops once its support has left', () => {
+  const level = tower()
+  level.floors.push({ left: 460, top: 500, width: 60, depth: 40 })
+  const s = begin(level)
+  const [lower, upper] = s.crates
+  Object.assign(s.players[0], { left: 340, top: 600 })
+  Object.assign(s.players[1], { left: 900, top: 600 })
+  for (let tick = 0; tick < 400; tick++) {
+    // Once the lower crate is out from under it, the player makes room.
+    step(level, s, 1, lower.left < 484 ? 2 : 1, 0)
+    assert.ok(upper.left <= 437.01, 'in the stone at ' + upper.left)
+    if (lower.left < 480) close(upper.top, 554)
+  }
+  close(upper.top, 600)
+})
+// A crate on a hatch above a long floor. Its lever stands on the same floor, far to the right.
+function dispenser(extra = {}) {
+  const level = tower()
+  level.floors.push(
+    { left: 340, top: 200, width: 36, depth: 60 },
+    { left: 424, top: 200, width: 36, depth: 60 },
+  )
+  level.platforms = [{ left: 360, top: 260, width: 80, travel: 80, channel: 2, sideways: true }]
+  level.pads = [{ left: 1000, top: 600, channel: 2, lever: true, rest: 1 }]
+  level.crates = [{ left: 400, top: 260, channel: 2 }]
+  return Object.assign(level, extra)
+}
+test('a crate with a channel is back on its hatch once the lever is put back and the hatch has shut', () => {
+  const level = dispenser()
+  const s = begin(level)
+  const [box] = s.crates
+  Object.assign(s.players[0], { left: 340, top: 600 })
+  Object.assign(s.players[1], { left: 700, top: 600 })
+  s.latches = 1 << 2
+  step(level, s, 200, 0, 0)
+  assert.equal(box.top, 600)
+  step(level, s, 60, 2, 0)
+  assert.ok(box.left > 420 && box.top === 600, 'an open hatch leaves the crate where it is')
+  const walker = s.players[0].left
+  s.latches = 0
+  while (s.platforms[0].offset) {
+    step(level, s, 1, 0, 0)
+    if (s.platforms[0].offset) assert.equal(box.top, 600)
+  }
+  step(level, s, 2, 0, 0)
+  assert.deepEqual([box.left, box.top], [400, 260])
+  assert.ok(Math.abs(s.players[0].left - walker) < 12, 'nobody goes along')
+  // It lies there as at the start and falls once more, past the player who makes room for it.
+  s.players[0].left = 300
+  step(level, s, 200, 0, 0)
+  assert.equal(box.top, 260)
+  s.latches = 1 << 2
+  step(level, s, 200, 0, 0)
+  assert.equal(box.top, 600)
+})
+test('only what stands on a crate keeps it from its hatch, and one without a channel never goes back', () => {
+  const rest = { left: 700, top: 600 }
+  for (const [name, change, returns] of [
+    ['someone on it', (s) => Object.assign(s.players[0], { left: 700, top: 554 })],
+    ['a crate on it', (s) => Object.assign(s.crates[1], { left: 710, top: 554 })],
+    ['no channel', () => {}],
+    [
+      'on a crate that never goes back',
+      (s) => (Object.assign(s.crates[1], rest), Object.assign(s.crates[0], { top: 554 })),
+      true,
+    ],
+    ['nothing on it', () => {}, true],
+  ]) {
+    const level = dispenser()
+    level.crates.push({ left: 1100, top: 600 })
+    if (name === 'no channel') delete level.crates[0].channel
+    const s = begin(level)
+    Object.assign(s.players[0], { left: 100, top: 600 })
+    Object.assign(s.players[1], { left: 160, top: 600 })
+    Object.assign(s.crates[0], rest)
+    change(s)
+    const { left, top } = s.crates[0]
+    step(level, s, 100, 0, 0)
+    assert.deepEqual([s.crates[0].left, s.crates[0].top], returns ? [400, 260] : [left, top], name)
+  }
+})
+test('a pair of crates stays together until the hatches of both have shut', () => {
+  const level = dispenser()
+  level.platforms.push({ left: 760, top: 260, width: 80, travel: 80, channel: 3, sideways: true })
+  level.crates.push({ left: 800, top: 260, channel: 3 })
+  for (const first of [2, 3]) {
+    const s = begin(level)
+    Object.assign(s.players[0], { left: 100, top: 600 })
+    Object.assign(s.players[1], { left: 160, top: 600 })
+    s.latches = (1 << 2) | (1 << 3)
+    step(level, s, 100, 0, 0)
+    Object.assign(s.crates[1], { left: 600, top: 600 })
+    Object.assign(s.crates[0], { left: 600, top: 554 })
+    s.latches ^= 1 << first
+    step(level, s, 200, 0, 0)
+    assert.deepEqual([s.crates[0].top, s.crates[1].top], [554, 600])
+    s.latches = 0
+    step(level, s, 100, 0, 0)
+    assert.deepEqual([s.crates[0].top, s.crates[1].top], [260, 260])
+  }
+})
