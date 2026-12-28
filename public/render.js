@@ -960,7 +960,11 @@ function machinery(level, state) {
   }
   state.seesaws.forEach(({ angle }, i) => {
     const { center, top, width } = level.seesaws[i]
-    const base = top + 211
+    // The trestle stands on the first floor below the pivot that has room for both of its feet.
+    const base = level.floors
+      .filter((floor) => floor.left <= center - 69 && floor.left + floor.width >= center + 69)
+      .reduce((found, floor) => (floor.top > top + 30 ? Math.min(found, floor.top) : found), top + 211)
+    const scale = (base - top) / 211
     poly(
       [
         [center - 69, base],
@@ -975,20 +979,21 @@ function machinery(level, state) {
     poly(
       [
         [center - 37, base],
-        [center, top + 61],
+        [center, top + 61 * scale],
         [center + 37, base],
       ],
       '#123537',
       '#e6ad57',
     )
-    box(center - 79, base - 14, 158, 15, '#93643b', 4, '#121d1b', 3)
+    const sill = Math.max(8, 14 * scale)
+    box(center - 79, base - sill, 158, sill + 1, '#93643b', 4, '#121d1b', 3)
     brush.save()
     brush.translate(center, top)
     brush.rotate(angle)
     const span = width / Math.cos(angle)
     deck(-span / 2, 0, span)
     brush.restore()
-    spindle(center, top + 8, 23, angle)
+    spindle(center, top + 8, Math.max(15, 23 * scale), angle)
   })
   level.swings?.forEach((hanger, index) => {
     const { angle, tilt = 0 } = state.swings[index]
