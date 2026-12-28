@@ -50,7 +50,7 @@ test('design 31 can be finished with every gem', () => {
   wait(30)
   // Now Fire falls through the right-hand room, takes the way over the ledges and climbs to the ball.
   leap(0, 1, [964, 1010, 98], true)
-  until(0, 2, (actor) => actor.left > 1096)
+  until(0, 2, (actor) => actor.left > 1110)
   until(0, 1, (actor) => actor.grounded)
   until(0, 1, (actor) => actor.left < 1050)
   until(0, 2, (actor) => actor.top > 530 && actor.grounded)
