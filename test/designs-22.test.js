@@ -18,9 +18,7 @@ function leaveCave({ go, leap, until }) {
 }
 // From the peak of the hook over the island to the way Water came.
 function climbToWater({ leap, until }, role) {
-  leap(role, -1, [640, 752, 335, 25], false, 99)
-  until(role, 1, (actor) => actor.left < 688)
-  leap(role, -1, [400, 626, 290, 50], true, 99)
+  leap(role, -1, [640, 752, 324, 28], false, 99)
   until(role, 1, (actor) => actor.left < 500)
 }
 function throwWhite({ state, go, leap, until }) {
@@ -32,9 +30,9 @@ function throwWhite({ state, go, leap, until }) {
 // Over the island and the tips of the diagonals to the yellow lever, and over its handle to the far side.
 function throwYellow({ state, leap, until }, role) {
   until(role, 2, (actor) => actor.left > 580)
-  leap(role, 1, [650, 700, 316, 3], true, 99)
-  leap(role, 1, [734, 850, 290, 41], true, 99)
-  leap(role, 1, [804, 900, 261, 30], true, 99)
+  leap(role, 1, [640, 702, 303, 8], true, 99)
+  leap(role, 1, [720, 766, 250, 12], true, 99)
+  leap(role, 1, [770, 900, 261, 30], true, 99)
   until(role, 2, (actor) => actor.left > 1076)
   until(role, 1, () => state.latches & yellow)
 }
@@ -63,10 +61,12 @@ function sinkDown({ until }, role) {
   until(role, 1, (actor) => actor.left < 80 && actor.top === 560)
 }
 
-// Into the pit, out of it on the left and along the hill.
+// Over the island, back under its tip into the pit, out of it on the left and along the hill.
 function fromLedgeToHill({ leap, until }, role) {
-  until(role, 2, (actor) => actor.left > 634)
-  until(role, 0, (actor) => actor.grounded)
+  until(role, 2, (actor) => actor.left > 580)
+  leap(role, 1, [640, 752, 324, 28], true, 99)
+  until(role, 2, (actor) => actor.left > 751)
+  until(role, 1, (actor) => actor.left < 640 && actor.grounded)
   leap(role, -1, [540, 612, 460, 20], false, 99)
 }
 
@@ -132,15 +132,15 @@ test('every jump that design 22 asks for forgives an early or a late take-off', 
   for (const [role, [left, top], walk, flight, [first, last], [from, to, lowest]] of [
     [0, [800, 582], 1, -1, [842, 876], [796, 836, 526]],
     [0, [832, 522], -1, -1, [810, 820], [600, 800, 480]],
-    [0, [797, 447], -1, -1, [770, 794], [640, 752, 362]],
-    [0, [690, 315], -1, -1, [662, 684], [400, 630, 335]],
+    [0, [797, 447], -1, -1, [770, 794], [640, 752, 352]],
+    [1, [560, 292], 1, 1, [592, 634], [640, 752, 324]],
     [0, [410, 246], 1, 1, [442, 466], [488, 600, 177]],
-    [1, [580, 304], 1, 1, [584, 608], [652, 750, 366]],
-    [1, [666, 317], 0, 1, [668, 700], [734, 850, 330]],
-    [1, [754, 247], 1, 1, [760, 790], [804, 900, 290]],
+    [1, [650, 309], 1, 1, [664, 704], [720, 850, 312]],
+    [1, [726, 253], 1, 1, [726, 754], [770, 900, 290]],
+    [0, [800, 231], -1, -1, [772, 810], [640, 760, 352]],
     [1, [1100, 672], 1, 1, [1112, 1148], [1145, 1190, 633]],
     [1, [1184, 616], -1, -1, [1162, 1184], [1040, 1114, 557]],
-    [1, [926, 452], 1, 1, [944, 976], [992, 1168, 433]],
+    [1, [926, 452], 1, 1, [956, 980], [992, 1168, 433]],
     [1, [1090, 432], 1, -1, [1120, 1160], [1066, 1124, 354]],
     [0, [424, 648], 1, 1, [426, 450], [536, 582, 600]],
     [0, [440, 648], -1, -1, [410, 438], [300, 394, 582]],
@@ -274,4 +274,46 @@ test('without the ball a player in the pit of design 22 still opens the blue gat
   throwYellow(game, 1)
   roundTheRight(game)
   game.finish()
+})
+
+test('whoever floats up to the ball of design 22 and simply walks on pushes it into the channel', () => {
+  const level = design(22)
+  for (const from of [45, 60])
+    for (let height = 78; height <= 106; height += 4) {
+      const state = begin(level)
+      settle(level, state, yellow)
+      const [fire] = state.players
+      Object.assign(fire, still, { left: from, top: 220 })
+      let walks = false
+      for (let time = 0; time < 1500 && !(state.active & blue); time++) {
+        walks ||= fire.top <= height
+        advance(level, state, [walks ? 2 : 0, 0])
+      }
+      // Nobody may end up on top of the ball or on its far side, from where it would roll back into the shaft.
+      assert.ok(state.active & blue, `${from} at ${height}: ${state.balls[0].left}, ${fire.left}`)
+    }
+})
+
+test('the two notches on the upper way of design 22 let go of a player on both sides', () => {
+  const level = design(22)
+  // Between the ledge and the island, and between the tips of the diagonals.
+  for (const [left, top, before, behind] of [
+    [636, 329, 600, 652],
+    [756, 248, 722, 772],
+  ])
+    for (const role of [0, 1])
+      for (const heading of [1, 2]) {
+        const state = begin(level)
+        const actor = Object.assign(state.players[role], still, { left, top })
+        Object.assign(state.players[1 - role], still, role ? { left: 740, top: 581 } : { left: 200, top: 77 })
+        const press = (keys) => advance(level, state, role ? [0, keys] : [keys, 0])
+        for (let time = 0; time < 60; time++) press(0)
+        assert.ok(Math.abs(actor.left - left) < 8 && Math.abs(actor.top - top) < 8, 'rests at ' + actor.left)
+        const free = () => (heading === 1 ? actor.left < before : actor.left > behind) && actor.grounded
+        for (let time = 0; time < 120 && !free(); time++) press(heading | (time < 8 ? 4 : 0))
+        assert.ok(
+          free() && (heading === 1 || actor.top < top),
+          `${heading} from ${left}: ${actor.left}, ${actor.top}`,
+        )
+      }
 })
