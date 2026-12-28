@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validate } from '../admin/model.js'
-import { advance, begin, finishDuration } from '../public/physics.js'
+import { advance, begin, finishDuration, jumpKey } from '../public/physics.js'
 import { design, player } from './play.js'
 
 test('design 1 can be finished with every gem', () => {
@@ -175,7 +175,13 @@ test('design 3 can be finished with every gem', () => {
     const side = role ? -1 : 1
     const mirror = (left) => (role ? 1200 - left : left)
     // Down onto the tower, across the last pool and through the door.
-    until(role, role ? 1 : 2, (actor) => actor.top > 100 && actor.grounded)
+    const [ahead, back] = role ? [1, 2] : [2, 1]
+    until(role, ahead, (actor) => actor.top > 100 && actor.grounded)
+    // Over the top for the own gem on the slope of the partner, and back up before the feet slide off.
+    until(role, ahead | jumpKey, (actor) => mirror(actor.left) > 600)
+    until(role, ahead, (actor) => mirror(actor.left) > 682)
+    until(role, back | jumpKey, (actor) => mirror(actor.left) < 590 && actor.grounded)
+    assert.ok(state.found & (1 << (role ? 18 : 19)))
     go(role, mirror(496))
     leap(role, -side, role ? [780, 907, 299] : [293, 420, 299])
     go(role, mirror(355))
@@ -184,6 +190,20 @@ test('design 3 can be finished with every gem', () => {
   }
   finish()
   assert.ok(state)
+})
+
+test('the gem on the slope of the partner in design 3 leaves room to turn round', () => {
+  const level = design(3)
+  for (const role of [0, 1])
+    for (let turn = 676; turn <= 700; turn += 4) {
+      const { state, until } = player(level)
+      const mirror = (left) => (role ? 1200 - left : left)
+      const [ahead, back] = role ? [1, 2] : [2, 1]
+      Object.assign(state.players[role], { left: 600, top: 178, grounded: true })
+      until(role, ahead, (actor) => mirror(actor.left) > turn)
+      until(role, back | jumpKey, (actor) => mirror(actor.left) < 590)
+      assert.ok(state.found & (1 << (role ? 18 : 19)), 'turned at ' + turn)
+    }
 })
 
 test('nobody lands or rides inside the walls beside the baskets of design 4', () => {
@@ -221,6 +241,23 @@ test('design 4 keeps Fire on the upper way until the lever is thrown', () => {
   assert.equal(fire.top, 136)
 })
 
+test('Water cannot push the crate of design 4 off its basket and drop Fire', () => {
+  const level = design(4)
+  for (let left = 851; left <= 873; left += 2)
+    for (const keys of [2, 6]) {
+      const state = begin(level)
+      state.pulleys[0].travel = -160
+      const [fire, water] = state.players
+      const [crate] = state.crates
+      Object.assign(fire, { left: 70, top: 321, grounded: true })
+      Object.assign(crate, { left: Math.max(left + 36, 886), top: 451, grounded: true })
+      Object.assign(water, { left, top: 451, grounded: true })
+      for (let time = 0; time < 400; time++) advance(level, state, [0, time % 90 < 45 ? 2 : keys])
+      assert.equal(fire.top, 321, 'from ' + left + ' the crate went to ' + crate.left)
+      assert.ok(crate.left < 934)
+    }
+})
+
 test('design 4 can be finished with every gem', () => {
   const level = design(4)
   assert.deepEqual(validate(level), [])
@@ -242,6 +279,8 @@ test('design 4 can be finished with every gem', () => {
   go(0, 530)
   leap(0, 1, [550, 700, 136])
   // Water climbs to the button and opens the way to the lever.
+  // She hops over the stop that keeps the crate on the basket.
+  leap(1, 1, [975, 1060, 471], true)
   until(1, 2, (actor) => actor.left > 1040)
   go(1, 985)
   leap(1, 1, [1078, 1186, 412, 14], true)
