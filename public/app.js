@@ -13,7 +13,7 @@ import {
   plateDwell,
   plateTravel,
 } from './physics.js'
-import { ballRadius, basketTop, deckAt } from './machines.js'
+import { ballRadius, basketTop, deckAt, poolsAt } from './machines.js'
 import { render, dust } from './render.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
@@ -128,7 +128,7 @@ function motionCues(game, level, time) {
     const before = effects?.pools[role] ?? -1
     if (before === actor.pool || (!effects && game.dead !== role)) continue
     const out = actor.pool < 0
-    const pool = level.pools[out ? before : actor.pool]
+    const pool = poolsAt(level, game)[out ? before : actor.pool]
     if (!pool) continue
     const left = Math.max(pool.left + 8, Math.min(pool.left + pool.width - 8, actor.left))
     splashes.push({ left, top: pool.top, role: pool.role, born: time, out })

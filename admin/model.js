@@ -145,6 +145,11 @@ function clean(key, o) {
     pos.channel = num(o.channel, 0, channels - 1)
     // Only sliding platforms carry the field, so older drafts stay as they were.
     if (o.sideways === true) pos.sideways = true
+    if (o.pool !== undefined) {
+      check([0, 1, 2].includes(o.pool))
+      if (pos.sideways) pos.pool = o.pool
+    }
+    if (o.held === true) pos.held = true
     const reach = travelLimit(pos)
     pos.travel = num(o.travel, -reach, reach)
   }
@@ -294,6 +299,8 @@ export function validate(l) {
           add('Platformun hareketi alanın içinde kalmalı.', obj)
         if (!l.pads.some((p) => p.channel === obj.channel))
           add('Platforma aynı renkte bir kol veya düğme bağla.', obj)
+        else if (obj.held && !l.pads.some((p) => p.channel === obj.channel && !p.lever))
+          add('Yalnız düğmeyle çalışan platforma aynı renkte bir düğme bağla.', obj)
       }
       if (
         key === 'crates' &&

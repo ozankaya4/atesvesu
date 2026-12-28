@@ -8,6 +8,7 @@ import {
   ceilings,
   crown,
   platformDepth,
+  poolsAt,
   rampUnderside,
   updraft,
   sidewind,
@@ -415,12 +416,12 @@ function influence(ball, state, gravity) {
   return riders
 }
 
-function current(level, ball) {
+function current(pools, ball) {
   const speed = Math.abs(ball.horizontal)
   // A push or a rest on dry stone starts a new crossing.
   if (speed > currentSpeed + 2 * currentPull) ball.flow = 0
   if (!ball.grounded || speed >= currentSpeed) return
-  const pool = level.pools.find(
+  const pool = pools.find(
     ({ left, top, width, role }) =>
       role === 2 &&
       Math.abs(ball.top - top) < 0.3 &&
@@ -430,7 +431,7 @@ function current(level, ball) {
   if (!pool) {
     const over = ({ left, width }) =>
       ball.left > left - currentReach && ball.left < left + width + currentReach
-    if (!speed && !ball.grade && !level.pools.some(over)) ball.flow = 0
+    if (!speed && !ball.grade && !pools.some(over)) ball.flow = 0
     return
   }
   const way = Math.sign(ball.horizontal)
@@ -442,6 +443,7 @@ function current(level, ball) {
 
 export function moveBalls(level, state, scene, gravity, width, height) {
   const { balls } = state
+  const pools = poolsAt(level, state)
   let quickest = 0
   const plans = balls.map((ball) => {
     ball.oldX = ball.left
@@ -464,7 +466,7 @@ export function moveBalls(level, state, scene, gravity, width, height) {
       )
         ball.velocity = Math.max(ball.velocity, top - previous)
     const riders = influence(ball, state, gravity)
-    current(level, ball)
+    current(pools, ball)
     const wind = sidewind(level, state, ball, ball.top, 2 * ballRadius)
     if (wind) {
       const flow = wind - ball.horizontal

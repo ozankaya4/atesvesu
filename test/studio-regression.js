@@ -325,9 +325,17 @@ check(34, 'Yana kayan platformun yönü, hedefi ve alan sınırı', async () => 
   await set('travel', -450)
   await saved()
   assert.ok(validate(draft).some((issue) => /Platformun hareketi/.test(issue.message)))
+  // A pool and the choice of switch can be set and taken back. An upright platform has no pool.
+  await field('pool').selectOption('2')
+  await field('held').selectOption('1')
+  await saved()
+  assert.deepEqual([draft.platforms[0].pool, draft.platforms[0].held], [2, true])
+  await field('held').selectOption('0')
   // Turning it upright again keeps the goal inside the scene.
   await field('sideways').selectOption('0')
   await saved()
+  assert.equal(await field('pool').count(), 0)
+  assert.ok(!('pool' in draft.platforms[0]) && !('held' in draft.platforms[0]))
   assert.ok(!('sideways' in draft.platforms[0]))
   assert.equal(draft.platforms[0].travel, -155)
   assert.equal(await field('travel').inputValue(), '-155')

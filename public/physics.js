@@ -16,6 +16,7 @@ import {
   meetBoards,
   passesOver,
   barriers,
+  poolsAt,
   crown,
   ballRadius,
   rampUnderside,
@@ -84,6 +85,7 @@ export function begin(level) {
     leverTicks: level.pads.map(() => leverDuration),
     gates: level.gates.map(() => 0),
     active: 0,
+    pressed: 0,
     players: level.spawns.map((start) => ({
       ...start,
       velocity: 0,
@@ -200,7 +202,7 @@ function hasWayOut(level, state, gate, player, role, side) {
     hasRoom(level, spot, player.top) &&
     !inTheWay(player.top - actorHeight / 2) &&
     !inTheWay(player.top - actorHeight + 2) &&
-    !level.pools.some(
+    !poolsAt(level, state).some(
       (pool) =>
         pool.role !== role &&
         Math.abs(pool.top - player.top) < 3 &&
@@ -255,6 +257,7 @@ function switches(level, state) {
     state.switches[index] = fraction * fraction * (3 - 2 * fraction)
     if (loaded && load >= plateBottom - 1) pressed |= 1 << pad.channel
   }
+  state.pressed = pressed
   state.active = pressed | state.latches
   for (const [index, gate] of level.gates.entries()) {
     const open = state.active & (1 << gate.channel)
@@ -1369,13 +1372,14 @@ function motion(level, state, role, keys, tracks) {
   player.sliding = slippery > 0.5 && landed && (!direction || direction * player.horizontal < 0)
   if (ground && landed && !player.sliding) player.distance += Math.abs(target - start - carry)
   // Contact stays on the surface plane. Depth follows the feet as they wade in and out.
+  const pools = poolsAt(level, state)
   player.pool = landed
-    ? level.pools.findIndex(
+    ? pools.findIndex(
         (pool) =>
           Math.abs(next - pool.top) < 2 && target > pool.left + 3 && target < pool.left + pool.width - 3,
       )
     : -1
-  const pool = level.pools[player.pool]
+  const pool = pools[player.pool]
   const depth =
     pool?.role === role ? Math.min(poolDepth, target - pool.left, pool.left + pool.width - target) : 0
   player.depth = approach(player.depth, depth, landed ? 2.7 : 5)
@@ -1442,7 +1446,7 @@ export function advance(level, state, inputs) {
       tall: actorHeight,
       fits: (left, top) => left >= 16 && left <= width - 16 && hasRoom(level, left, top),
     })
-    if (player.top > height + 45 || (player.pool >= 0 && level.pools[player.pool].role !== role)) {
+    if (player.top > height + 45 || (player.pool >= 0 && poolsAt(level, state)[player.pool].role !== role)) {
       state.dead = role
       return
     }

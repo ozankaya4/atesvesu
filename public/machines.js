@@ -9,6 +9,9 @@ export const leverDuration = 36
 export const leverStrike = 28
 export const leverCatch = 21
 const platformSpeed = 1.7
+// A basin shuts before whoever let go of it can walk over and slip through as well.
+const basinSpeed = 2.8
+const basinPull = 0.2
 const platformPull = 0.055
 export const along = (track, x, past = false) =>
   past && track.before
@@ -106,14 +109,41 @@ export const ceilings = (level) => (level.ramps || []).filter((ramp) => ramp.cei
 export const deckAt = ({ left, top, sideways }, offset) =>
   sideways ? { left: left + offset, top } : { left, top: top + offset }
 
+// A platform that has to be held open listens to the buttons of its colour only, not to a lever.
+// A server that is still running the previous release sends no buttons.
+export const deckRuns = ({ channel, held }, state) =>
+  !!((held ? (state.pressed ?? state.active) : state.active) & (1 << channel))
+
+// The basin of a sliding platform as a pool, as far as no stone at its height covers it.
+function basinAt(level, shaft, offset) {
+  const { left, top } = deckAt(shaft, offset)
+  let from = left
+  let to = left + shaft.width
+  for (const floor of level.floors) {
+    if (floor.top > top + 0.01 || floor.top + floor.depth <= top) continue
+    const right = floor.left + floor.width
+    if (floor.left <= from) from = Math.max(from, right)
+    if (right >= to) to = Math.min(to, floor.left)
+  }
+  return { left: from, top, width: Math.max(0, to - from), role: shaft.pool }
+}
+// Every pool where it is right now. The basins follow the fixed pools, so each keeps its place in the list.
+export function poolsAt(level, state) {
+  const basins = (level.platforms || []).flatMap((shaft, index) =>
+    shaft.pool === undefined ? [] : [basinAt(level, shaft, state.platforms[index].offset)],
+  )
+  return basins.length ? [...level.pools, ...basins] : level.pools
+}
+
 function bodiesOf(state) {
   return [
-    ...state.players.map((actor) => ({
+    ...state.players.map((actor, role) => ({
       left: actor.left,
       feet: actor.top,
       height: actorHeight,
       reach: actorRadius,
       grounded: actor.grounded,
+      role,
     })),
     ...state.crates.map((box) => ({
       left: box.left,
@@ -215,20 +245,71 @@ function obstructed(level, state, shaft, from, to) {
   })
 }
 
+// As high as a jump from the shore of a basin carries the feet.
+const basinWatch = 110
+// Long enough for one climb.
+const basinMercy = 80
+// A closing basin spares whoever it would kill on the way through its opening, but only one of them: it
+// shuts once the partner who let go of it comes this near in the room below, or both would get through.
+function spares(state, { left, top, width, pool }, role, near) {
+  const partner = state.players[1 - role]
+  const below = partner.top - top
+  const follows =
+    below > platformDepth &&
+    below < basinWatch &&
+    partner.left > left - near &&
+    partner.left < left + width + near
+  return role !== pool && !follows
+}
+// It draws back for one climb each time it is let go. A partner who keeps hopping gains nothing.
+function drawsBack(state, shaft, drive) {
+  const { left, top, width, pool } = shaft
+  if (pool === undefined || !drive.offset || drive.mercy === 0) return false
+  const climbing = state.players.some(
+    (actor, role) =>
+      spares(state, shaft, role, 100) &&
+      actor.left > left &&
+      actor.left < left + width &&
+      actor.top > (actor.grounded ? top + 0.01 : top - basinWatch) &&
+      actor.top - actorHeight < top + platformDepth - 0.01,
+  )
+  const mercy = drive.mercy ?? basinMercy
+  if (climbing) drive.mercy = mercy - 1
+  else if (mercy < basinMercy) drive.mercy = 0
+  return climbing
+}
+// After that it still waits instead of sliding in below somebody in the air.
+function slipsUnder(state, shaft, from, to) {
+  const { left, top, width, pool } = shaft
+  if (pool === undefined) return false
+  const covered = ({ left: middle }, offset) => middle > left + offset && middle < left + offset + width
+  return state.players.some(
+    (actor, role) =>
+      spares(state, shaft, role, 220) &&
+      !actor.grounded &&
+      actor.top <= top + 0.01 &&
+      actor.top > top - basinWatch &&
+      covered(actor, to) &&
+      !covered(actor, from),
+  )
+}
 function movePlatform(level, state, shaft, drive) {
-  const goal = state.active & (1 << shaft.channel) ? shaft.travel : 0
+  const runs = deckRuns(shaft, state)
+  if (runs) delete drive.mercy
+  const goal = runs || drawsBack(state, shaft, drive) ? shaft.travel : 0
   const gap = goal - drive.offset
   const from = drive.offset
   const before = deckAt(shaft, from)
   if (!gap) drive.velocity = 0
   else {
     // Pick up speed gently and brake in time for the stop.
-    const limit = Math.min(platformSpeed, Math.sqrt(2 * platformPull * Math.abs(gap)))
-    drive.velocity = clamp(drive.velocity + Math.sign(gap) * platformPull, -limit, limit)
+    const [pace, pull] = shaft.pool === undefined ? [platformSpeed, platformPull] : [basinSpeed, basinPull]
+    const limit = Math.min(pace, Math.sqrt(2 * pull * Math.abs(gap)))
+    drive.velocity = clamp(drive.velocity + Math.sign(gap) * pull, -limit, limit)
     const arrives = Math.abs(gap) <= Math.max(0.2, drive.velocity * Math.sign(gap))
     const next = arrives ? goal : drive.offset + drive.velocity
     const blocked = shaft.sideways
-      ? inTheWay(level, state, shaft, from, next)
+      ? inTheWay(level, state, shaft, from, next) || slipsUnder(state, shaft, from, next)
       : obstructed(level, state, shaft, before.top, shaft.top + next)
     if (blocked) drive.velocity = 0
     else drive.offset = next

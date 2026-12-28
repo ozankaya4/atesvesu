@@ -305,6 +305,23 @@ test('sliding platforms are checked at both ends and dragged by their front edge
     assert.equal(entry.o.top, 300)
   }
 })
+test('only a sliding platform carries a pool, and one that is held open needs a button', () => {
+  const base = structuredClone(levels[0])
+  const deck = { left: 500, top: 400, width: 150, travel: 90, channel: 1 }
+  const lever = { left: 300, top: base.floors[0].top, channel: 1, lever: true, rest: 1 }
+  const clean = (extra, pads = [lever]) =>
+    normalize({ ...base, pads, platforms: [{ ...deck, ...extra }] }, base)
+  assert.deepEqual(clean({}).platforms[0], deck)
+  assert.deepEqual(clean({ pool: 2, held: false }).platforms[0], deck)
+  const basin = { ...deck, sideways: true, pool: 0, held: true }
+  assert.deepEqual(clean(basin).platforms[0], basin)
+  assert.throws(() => clean({ sideways: true, pool: 3 }))
+  assert.throws(() => clean({ sideways: true, pool: '1' }))
+  const complaints = (level) => validate(level).filter(({ message }) => message.includes('Yalnız düğmeyle'))
+  assert.equal(complaints(clean(basin)).length, 1)
+  assert.equal(complaints(clean({ ...basin, held: undefined })).length, 0)
+  assert.equal(complaints(clean(basin, [lever, { ...lever, left: 380, lever: false }])).length, 0)
+})
 test('linked platforms and ramps are cleaned and checked', () => {
   assert.equal(platformDepth, gameDepth)
   assert.equal(ballRadius, gameRadius)
