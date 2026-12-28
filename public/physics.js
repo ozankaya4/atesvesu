@@ -899,7 +899,9 @@ function motion(level, state, role, keys, tracks) {
     else if (target > left && target < right && !(player.grounded && Math.abs(player.top - base) < 0.01)) {
       const height = (position) => top + ((end - top) * clamp(position - left, 0, ramp.width)) / ramp.width
       const outside = start <= left || start >= right || player.top <= height(start) + 0.01
-      if (outside && riding?.top !== top && player.top > height(target) + 0.01) target = start
+      // Whoever jumps at the foot of the slope is already higher at the end of this tick.
+      const rise = player.grounded ? 0 : Math.min(0, player.velocity + gravity)
+      if (outside && riding?.top !== top && player.top + rise > height(target) + 0.01) target = start
     }
   }
   // Ease a rider out from under a ledge while the lift closes in on it, before the head gets there.
@@ -1053,8 +1055,11 @@ function motion(level, state, role, keys, tracks) {
     for (const ramp of ceilings(level)) {
       if (target + actorRadius <= ramp.left || target - actorRadius >= ramp.left + ramp.width) continue
       const bottom = rampUnderside(ramp, target, actorRadius)
+      // Whoever glides over from the piece before arrives a little above the edge of this one.
+      const arrives = start + actorRadius <= ramp.left || start - actorRadius >= ramp.left + ramp.width
+      const slack = arrives ? Math.abs((target - start) * (ramp.end - ramp.top)) / ramp.width : 0
       if (
-        player.top - actorHeight < rampUnderside(ramp, start, actorRadius) - 0.01 ||
+        player.top - actorHeight < rampUnderside(ramp, start, actorRadius) - slack - 0.01 ||
         next - actorHeight >= bottom
       )
         continue
