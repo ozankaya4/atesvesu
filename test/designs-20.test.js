@@ -65,7 +65,7 @@ function leaveTogether({ go, leap, until, finish }) {
   finish()
 }
 function climbToFire({ leap }) {
-  leap(1, -1, [380, 466, 450], true)
+  leap(1, -1, [396, 466, 470], true)
   leap(1, -1, [300, 402, 423, 12], true)
 }
 
@@ -76,10 +76,10 @@ test('design 20 can be finished with every gem', () => {
   const { state, leap, until, wait } = game
   throwLever(game)
   pushBall(game)
-  until(1, 0, () => state.balls[0].top > 440)
+  until(1, 0, () => state.balls[0].top > 460)
   wait(60)
   // The ball waits on the purple platform until the crate lies on its button.
-  assert.ok(Math.abs(state.balls[0].top - 450) < 0.1)
+  assert.ok(Math.abs(state.balls[0].top - 470) < 0.1)
   dropCrate(game)
   until(1, 2, (actor) => actor.left > 925)
   leap(1, 1, [940, 1000, 108], true)
@@ -170,7 +170,7 @@ test('Fire can stand in for a crate that a jump has knocked past the button of d
   const [crate] = state.crates
   throwLever(game)
   pushBall(game)
-  until(1, 0, () => state.balls[0].top > 440)
+  until(1, 0, () => state.balls[0].top > 460)
   go(0, 344)
   for (let time = 0; time < 170; time++) press(0, time < 20 ? 5 : 0)
   // Too far left for the button, and nobody can get behind it.
@@ -207,10 +207,28 @@ test('the ball of design 20 waits on the platform until the crate has fallen, ho
           const pushing = ball.left > 712 ? 1 : follow ? Number(water.top < 300) : 2
           press(level, state, 1, pause ? 0 : pushing)
         }
-        assert.ok(Math.abs(ball.top - 450) < 0.1 && ball.left > 538 && ball.left < 543)
+        assert.ok(Math.abs(ball.top - 470) < 0.1 && ball.left > 538 && ball.left < 543)
         // Fire pushes the crate off, and the ball comes to rest on the pan below or right beside it.
         for (let time = 0; time < 500; time++) press(level, state, 0, state.crates[0].top < 424 ? 1 : 0)
         assert.ok(ball.left > 470 && ball.left < 592 && ball.top > 520, 'ball at ' + ball.left)
+      }
+})
+
+test('nobody can wait under the closed platform of design 20, where the ball would fall on their head', () => {
+  const level = design(20)
+  for (const role of [0, 1])
+    for (const start of [
+      [604, 510],
+      [700, 650],
+    ])
+      for (let beat = 24; beat < 80; beat += 5) {
+        const spots = { [role]: start, [1 - role]: role ? fireOnRock : [844, 360] }
+        const state = stage(level, spots, { latches: green, ball: [540, 470] })
+        const actor = state.players[role]
+        for (let time = 0; time < 500; time++) {
+          press(level, state, role, 1 | (time % beat < 6 ? 4 : 0))
+          assert.ok(actor.left > 569, 'at ' + actor.left + ',' + actor.top)
+        }
       }
 })
 
@@ -239,11 +257,14 @@ test('only the ball of design 20 fits into the passage to its button', () => {
   const level = design(20)
   for (const role of [0, 1])
     for (let time = 0; time < 60; time += 3) {
-      const state = stage(level, { [role]: [500, 536], [1 - role]: role ? fireOnRock : [844, 360] })
+      const spots = { [role]: [500, 536], [1 - role]: role ? fireOnRock : [844, 360] }
+      const state = stage(level, spots, { open: true })
       state.balls = []
       for (let tick = 0; tick < 260; tick++) {
         press(level, state, role, 1 | (tick >= time && tick < time + 6 ? 4 : 0))
-        assert.ok(state.players[role].left > 451, 'in at ' + state.players[role].left)
+        const { left, top } = state.players[role]
+        // A jump may lead up through the hatch.
+        assert.ok(left > 440 || top < 541, 'in at ' + left + ',' + top)
       }
     }
 })
@@ -304,8 +325,8 @@ test('every jump that design 20 asks for leaves room for the thumb', () => {
   for (const role of [0, 1])
     asked.push(
       // Through the hatch onto the pan, over the poison, and out of the corner with the button.
-      [role, [540, 526], -1, [380, 466, 450], { open: true, ball: [329, 668] }],
-      [role, [455, 450], -1, [300, 402, 423], { open: true, ball: [329, 668] }],
+      [role, [540, 526], -1, [396, 466, 470], { open: true, ball: [329, 668] }],
+      [role, [455, 470], -1, [300, 402, 423], { open: true, ball: [329, 668] }],
       [role, [395, 423], -1, [97, 154, 462], { latches: green | (1 << 5), open: true, ball: [329, 668] }],
       [role, [270, 490], 1, [300, 402, 450], { open: true, ball: [329, 668] }],
     )
