@@ -248,6 +248,44 @@ test('pulley counts stacks, keeps velocity under equal loads, reverses and stops
   close(drive.travel, 166)
   close(drive.velocity, 0)
 })
+test('a chain with a ratchet only lifts the right basket, and only with somebody in it', () => {
+  const ratchet = { ...chain, pulleys: [{ ...chain.pulleys[0], ratchet: true }] }
+  const [{ centers, top, travel }] = ratchet.pulleys
+  const state = begin(ratchet)
+  const [drive] = state.pulleys
+  const [first, second] = state.players
+  const [box] = state.crates
+  const still = { velocity: 0, horizontal: 0, grounded: true }
+  drive.travel = -travel
+  // The crate alone does not pull the empty basket away from whoever has not stepped in yet.
+  Object.assign(box, still, { left: centers[0], top: top - travel })
+  Object.assign(first, still, { left: 20, top: 40 })
+  Object.assign(second, still, { left: 60, top: 40 })
+  step(ratchet, state, 120)
+  assert.equal(drive.travel, -travel)
+  Object.assign(second, still, { left: centers[1], top: top + travel })
+  Object.assign(first, still, { left: centers[0], top: box.top - 46 })
+  step(ratchet, state, 60)
+  assert.deepEqual(drive.loads, [2, 1])
+  assert.ok(drive.travel > -travel && drive.velocity > 0)
+  // A hop only holds the baskets up for as long as it lasts.
+  step(ratchet, state, 2, 0, 4)
+  const { travel: held, velocity } = drive
+  step(ratchet, state, 40)
+  assert.deepEqual([drive.travel, drive.velocity], [held, velocity])
+  step(ratchet, state, 120)
+  assert.ok(second.grounded && drive.travel > held)
+  // Whatever leaves the left basket on the way, the rider reaches the top and stays there.
+  Object.assign(first, still, { left: 20, top: 40 })
+  Object.assign(box, still, { left: 60, top: 40 })
+  step(ratchet, state, 400)
+  assert.deepEqual([drive.travel, drive.velocity, drive.loads], [travel, 0, [0, 1]])
+  const saved = (scales) => normalize({ ...levels[0], pulleys: [scales] }, levels[0]).pulleys[0]
+  assert.equal(saved(ratchet.pulleys[0]).ratchet, true)
+  // Older drafts stay as they were.
+  for (const value of [undefined, false, 'yes'])
+    assert.ok(!('ratchet' in saved({ ...chain.pulleys[0], ratchet: value })))
+})
 test('shared controls can load both baskets and prediction follows the server', () => {
   const s = begin(chain)
   for (let i = 0; i < 360; i++) {

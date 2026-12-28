@@ -568,7 +568,7 @@ export function moveMachines(level, state, gravity) {
     if (bar) tracks.push(bar)
   })
   state.pulleys.forEach((drive, index) => {
-    const { centers, width, travel } = level.pulleys[index]
+    const { centers, width, travel, ratchet } = level.pulleys[index]
     const decks = centers.map((x, side) => {
       const previous = basketTop(level.pulleys[index], side, drive.travel)
       return { left: x - width / 2, width, previous, top: previous, grade: 0, oldGrade: 0 }
@@ -576,8 +576,13 @@ export function moveMachines(level, state, gravity) {
     drive.loads = decks.map((deck) => loadsOn(state, deck).reduce((n, load) => n + load.mass, 0))
     const [a, b] = drive.loads
     // Two identical baskets each have half a unit of inertia. No drag on the chain.
-    drive.velocity = clamp(drive.velocity + (gravity * (a - b)) / (a + b + 1), -2.8, 2.8)
-    stopAtEnds(drive, 'travel', travel)
+    // A ratchet only lets the right basket up, and only while something is in it. Once the chain runs
+    // it does not slow down, so whatever leaves the left basket on the way strands nobody.
+    if (b || !ratchet) {
+      const slowest = ratchet ? drive.velocity : -2.8
+      drive.velocity = clamp(drive.velocity + (gravity * (a - b)) / (a + b + 1), slowest, 2.8)
+      stopAtEnds(drive, 'travel', travel)
+    }
     decks.forEach((deck, side) => {
       deck.top = basketTop(level.pulleys[index], side, drive.travel)
       tracks.push(deck)
