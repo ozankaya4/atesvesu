@@ -439,10 +439,9 @@ function inspect() {
             ? choice(
                 'tint',
                 'Göbek rengi',
-                ['Bronz', 'Sarı', 'Mor', 'Yeşil', 'Kırmızı', 'Mavi', 'Beyaz'].map((name, index) => [
-                  index - 1,
-                  name,
-                ]),
+                ['Bronz', 'Sarı', 'Mor', 'Yeşil', 'Kırmızı', 'Mavi', 'Beyaz', 'Turuncu'].map(
+                  (name, index) => [index - 1, name],
+                ),
                 o.tint ?? -1,
               )
             : '')
