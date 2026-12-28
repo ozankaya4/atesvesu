@@ -127,17 +127,21 @@ function stoneAt(level, position, height, except) {
     })
   )
 }
-// Dark rims where plain stone meets the open air at its sides and underneath.
+// Dark rims where plain stone meets the open air at its sides and underneath. The spots looked at lie a
+// little off the whole pixels, where two pieces may meet and neither would count as stone.
+const besideJoint = 0.1
 function rims(level, piece, upper, lower) {
   const left = piece.left
   const right = left + piece.width
   for (let height = upper; height < lower; height += 2) {
     const tall = Math.min(2, lower - height)
-    if (!stoneAt(level, left - 2, height + 1, piece)) box(left, height, 3, tall, '#0a1c18')
-    if (!stoneAt(level, right + 2, height + 1, piece)) box(right - 3, height, 3, tall, '#0a1c18')
+    if (!stoneAt(level, left - 2 - besideJoint, height + 1 + besideJoint, piece))
+      box(left, height, 3, tall, '#0a1c18')
+    if (!stoneAt(level, right + 2 + besideJoint, height + 1 + besideJoint, piece))
+      box(right - 3, height, 3, tall, '#0a1c18')
   }
   for (let position = left; position < right; position += 2)
-    if (!stoneAt(level, position + 1, lower + 2, piece))
+    if (!stoneAt(level, position + 1 + besideJoint, lower + 2 + besideJoint, piece))
       box(position, lower - 3, Math.min(2, right - position), 3, '#0a1c18')
 }
 function rampStone(level, ramp) {
