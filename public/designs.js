@@ -3690,7 +3690,7 @@ export const designs = [
       { left: 1038, top: 562, width: 68, depth: 78 },
       { left: 1106, top: 647, width: 94, depth: 33 },
       { left: 1170, top: 418, width: 30, depth: 24 },
-      { left: 690, top: 563, width: 110, depth: 14 },
+      { left: 690, top: 563, width: 138, depth: 14 },
     ],
     slopes: [],
     ramps: [

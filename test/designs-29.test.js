@@ -227,6 +227,22 @@ test('nobody who runs on to the right over the wall of design 29 falls into the 
       }
 })
 
+test('whoever runs out of the chamber of design 29 lands on the step and can turn round there', () => {
+  for (const role of [0, 1])
+    for (let from = 456; from <= 575; from += 7)
+      for (const after of [0, 1, 2]) {
+        const { level, state } = stage(only(role, at(from, 392)), yellow | 4)
+        const actor = state.players[role]
+        let landed = 0
+        for (let time = 0; time < 500 && state.dead < 0; time++) {
+          landed ||= actor.grounded && actor.top === 563 && time
+          // With the key held the way goes on to the bank behind the poison.
+          press(level, state, role, landed && time > landed + 6 ? after : 2)
+        }
+        assert.ok(landed && state.dead < 0, [role, from, after, actor.left, actor.top].join(' '))
+      }
+})
+
 test('Water of design 29 throws the lever with the key held and does not turn it back on the way out', () => {
   for (const from of [460, 490, 520, 545, 565])
     for (const hold of [40, 60, 300]) {
