@@ -296,3 +296,43 @@ test('the levers of design 11 can be thrown back and over again', () => {
     }
   }
 })
+
+test('a ball of design 11 that stops on the very edge of its ledge can still be pushed over it', () => {
+  const level = design(11)
+  for (const role of [0, 1])
+    for (const [index, edge, top, own] of [
+      [1, 996, 270, 2],
+      [0, 1142, 142, white],
+    ])
+      for (let past = -2; past <= 3; past += 0.25) {
+        const state = stage(level, role, [edge - 60, top], index ? 0 : 2)
+        Object.assign(state.balls[index], { left: edge + past, top, horizontal: 0, velocity: 0, spin: 0 })
+        for (let time = 0; time < 1200 && !(state.active & own); time++)
+          press(level, state, role, state.balls[index].top < top + 20 ? 2 : 0)
+        assert.ok(state.active & own, 'rests at ' + state.balls[index].left)
+      }
+})
+
+test('whoever runs past a lever of design 11 can jump back over it', () => {
+  const level = design(11)
+  level.balls = []
+  for (const [role, spot, away, channel, start] of [
+    [1, [90, 657], 2, green, 164],
+    [0, [560, 657], 1, red, 417],
+  ]) {
+    const far = stage(level, role, spot)
+    const actor = far.players[role]
+    const side = away === 2 ? 1 : -1
+    for (let time = 0; time < 300 && (actor.left - start) * side < 60; time++) press(level, far, role, away)
+    for (let time = 0; time < 30; time++) press(level, far, role, 0)
+    assert.ok(far.active & channel)
+    let good = 0
+    for (let time = 0; time < 60 && far.active & channel; time++) {
+      const state = structuredClone(far)
+      for (let tick = 0; tick < 110; tick++) press(level, state, role, (3 - away) | (tick < 6 ? 4 : 0))
+      if (state.active & channel && (state.players[role].left - start) * side < -30) good++
+      press(level, far, role, 3 - away)
+    }
+    assert.ok(good >= 15, good + ' ticks to jump back over the lever at ' + start)
+  }
+})
