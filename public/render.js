@@ -1012,7 +1012,7 @@ function machinery(level, state) {
     brush.restore()
   })
   state.pulleys.forEach(({ travel, loads }, i) => {
-    const { centers, width, axle } = level.pulleys[i]
+    const { centers, width, axle, ratchet } = level.pulleys[i]
     chainBehindStone(level, centers[0] + 23, centers[1] - 23, axle - 23, -travel)
     centers.forEach((x, side) => {
       const sign = side ? -1 : 1
@@ -1020,6 +1020,16 @@ function machinery(level, state) {
       const pivot = x + sign * 23
       chain(x, axle, x, y - 77, sign * travel)
       spindle(pivot, axle, 23, -travel / 23)
+      // The pawl that keeps the wheel from turning back.
+      if (side && ratchet) {
+        const claw = [
+          [pivot - 15, axle + 21],
+          [pivot - 32, axle + 40],
+          [pivot - 39, axle + 33],
+        ]
+        poly(claw, '#e6ad57', '#201e1a')
+        box(pivot - 42, axle + 30, 13, 13, '#ffe697', 7, '#201e1a', 2)
+      }
       for (const dir of [-1, 1]) chain(x, y - 67, x + dir * (width / 2 - 12), y - 2)
       box(x - 10, y - 83, 20, 21, '#ba802f', 10, '#251a10', 3)
       box(x - 4, y - 78, 8, 10, '#1f3531', 5)
