@@ -14,11 +14,15 @@ import {
   leverStrike,
   leverCatch,
   meetBoards,
+  meetPlank,
+  plankCorners,
+  turnedDeck,
   passesOver,
   barriers,
   poolsAt,
   bodiesOf,
   gateEdges,
+  gateHalf,
   gateLength,
   gateSpan,
   gateStands,
@@ -31,7 +35,7 @@ import {
   actorHeight,
   actorRadius,
 } from './machines.js'
-import { clearance, hasRoom, moveBalls, placeBalls, playerClearance, standsOn } from './balls.js'
+import { ballHasRoom, clearance, hasRoom, moveBalls, placeBalls, playerClearance, standsOn } from './balls.js'
 import { width, height } from './levels.js'
 
 export const leftKey = 1,
@@ -187,7 +191,7 @@ function throwLever(level, state, pad, index) {
   if (tick === leverDuration) state.drivers[index] = -1
 }
 
-const carries = (gate, amount) => staysWhole(gate) || (gate.length && amount < 1)
+const carries = (gate, amount) => (gate.turns ? !amount : staysWhole(gate) || (gate.length && amount < 1))
 // Whether a player stands in the way of a closing gate.
 const gateReach = 16 + actorRadius
 const underGate = (gate, { left, top }) =>
@@ -260,6 +264,7 @@ function liftsInto(gate, amount, { left, top }) {
 function gatePush(level, state, role) {
   const player = state.players[role]
   for (const [index, gate] of level.gates.entries()) {
+    if (gate.turns) continue
     const amount = state.gates[index]
     const open = state.active & (1 << gate.channel)
     if (gate.sinks) {
@@ -311,6 +316,10 @@ function switches(level, state) {
   state.active = pressed | state.latches
   for (const [index, gate] of level.gates.entries()) {
     const open = state.active & (1 << gate.channel)
+    if (gate.turns) {
+      turnGate(level, state, gate, index, open)
+      continue
+    }
     // Goods hold a gate open. A player only stops it for the moment it takes to push them out.
     const blocked =
       state.gates[index] > 0 &&
@@ -334,6 +343,116 @@ function switches(level, state) {
     let goal = open || blocked ? highest : clamp(Math.max(0, ...heads), 0, 1)
     if (gate.sinks) goal = (open ? roomBelow : roomToClose)(state, gate, amount)
     state.gates[index] = approach(state.gates[index], goal, 1 / 26)
+  }
+}
+
+// Ticks for a quarter turn, and the farthest that the plank shoves a body within one of them.
+const turnTicks = 40
+const longestShove = 9
+// Where a body can go that the plank meets: straight away from it, along the ground, or up or down a wall.
+function shoved({ depth, across, up }, { left, top }, fits) {
+  const ways = [[across * depth, up * depth]]
+  if (Math.abs(across) > 0.2) ways.push([depth / across, 0])
+  if (Math.abs(up) > 0.2) ways.push([0, depth / up])
+  return ways.find(
+    ([aside, down]) => Math.hypot(aside, down) <= longestShove && fits(left + aside, top + down),
+  )
+}
+const stands = (level, left, top) =>
+  left >= 16 &&
+  left <= width - 16 &&
+  hasRoom(level, left, top) &&
+  !(level.ramps || []).some(
+    (ramp) =>
+      !ramp.ceiling &&
+      covers(ramp, left) &&
+      top > ramp.top + ((ramp.end - ramp.top) * (left - ramp.left)) / ramp.width + 0.01 &&
+      top - actorHeight < Math.max(ramp.top, ramp.end),
+  )
+// Everybody a plank can meet, with the size of their body and the places where they fit.
+const plankBodies = (level, state) => [
+  ...state.players.map((body) => ({
+    body,
+    radius: actorRadius,
+    tall: actorHeight,
+    fits: (left, top) =>
+      stands(level, left, top) &&
+      [2, actorHeight / 2, actorHeight - 2].every((up) =>
+        barriers(level, state, top - up, null).every(
+          ([from, to]) => from >= left + actorRadius - 0.6 || to <= left - actorRadius + 0.6,
+        ),
+      ),
+  })),
+  ...state.crates.map((body) => ({
+    body,
+    radius: 23,
+    tall: 46,
+    fits: (left, top) =>
+      !level.floors.some(
+        (floor) =>
+          covers(floor, left, 22.9) && top > floor.top + 0.01 && top - 46 < floor.top + floor.depth - 0.01,
+      ),
+  })),
+  ...state.balls.map((body) => ({
+    body,
+    radius: ballRadius,
+    tall: 2 * ballRadius,
+    fits: (left, top) => ballHasRoom(level, left, top),
+  })),
+]
+function shove(body, contact, [aside, down]) {
+  body.left += aside
+  body.top += down
+  const { across, up } = contact
+  const pace = Math.min(contact.depth, 2.5) - body.horizontal * across - body.velocity * up
+  if (pace <= 0) return
+  body.horizontal += pace * across
+  body.velocity += pace * up
+}
+// The plank takes along whoever is in its way. It waits for those who cannot give way,
+// and never shuts anybody in who is standing on its own button.
+function turnGate(level, state, gate, index, open) {
+  const amount = state.gates[index]
+  const next = approach(amount, open ? 1 : 0, 1 / turnTicks)
+  if (next === amount) return
+  const deck = turnedDeck(gate)
+  const presses = (player) =>
+    player.grounded &&
+    covers(deck, player.left, actorRadius) &&
+    level.pads.some(
+      (pad) =>
+        !pad.lever &&
+        pad.channel === gate.channel &&
+        onPlate(player, pad) &&
+        Math.abs(player.left - pad.left) <= plateEdge,
+    )
+  if (open && state.players.some(presses)) return
+  const moves = []
+  for (const { body, radius, tall, fits } of plankBodies(level, state)) {
+    const contact = meetPlank(gate, next, body, radius, tall)
+    if (!contact) continue
+    const way = shoved(contact, body, fits)
+    if (!way) return
+    moves.push([body, contact, way])
+  }
+  for (const move of moves) shove(...move)
+  state.gates[index] = next
+}
+// Whoever runs or falls against a plank that is still turning stays outside it.
+function meetPlanks(level, state, body, { radius, tall, fits }) {
+  for (const [index, gate] of level.gates.entries()) {
+    const amount = state.gates[index]
+    if (!gate.turns || !amount || amount === 1) continue
+    const contact = meetPlank(gate, amount, body, radius, tall)
+    const way = contact && shoved(contact, body, fits)
+    if (!way) continue
+    body.left += way[0]
+    body.top += way[1]
+    const inward = Math.min(0, body.horizontal * contact.across + body.velocity * contact.up)
+    body.horizontal -= inward * contact.across
+    body.velocity -= inward * contact.up
+    // Firm enough under the feet for a jump.
+    if (contact.up < -0.5 && body.grace !== undefined && body.velocity > -1) body.grace = 6
   }
 }
 
@@ -623,7 +742,7 @@ function moveCrates(level, state, tracks) {
       else block(-Infinity, ramp.left + ramp.width, end, top)
     }
     level.gates.forEach((gate, i) =>
-      block(gate.left - 16, gate.left + 16, ...gateEdges(gate, state.gates[i])),
+      block(gate.left - gateHalf(gate), gate.left + gateHalf(gate), ...gateEdges(gate, state.gates[i])),
     )
     for (const other of state.crates)
       if (other !== box)
@@ -717,7 +836,7 @@ function moveCrates(level, state, tracks) {
         land(other.top - other.rise - 46, other.oldY - 46)
     for (const actor of state.players) if (Math.abs(actor.left - target) < 34) land(actor.top - actorHeight)
     for (const [index, gate] of level.gates.entries())
-      if (carries(gate, state.gates[index]) && Math.abs(target - gate.left) < 39)
+      if (carries(gate, state.gates[index]) && Math.abs(target - gate.left) < 23 + gateHalf(gate))
         land(gateEdges(gate, state.gates[index])[0])
     for (const ball of state.balls)
       if (Math.abs(target - ball.left) < 23 + ballRadius) {
@@ -785,6 +904,8 @@ const surroundings = (level, state, tracks, before) => ({
   tracks: [...tracks, ...liftDecks(level, state.ticks)],
   gates: level.gates.map((gate, index) => ({
     left: gate.left,
+    half: gateHalf(gate),
+    turning: gate.turns && state.gates[index] % 1 ? plankCorners(gate, state.gates[index]) : null,
     top: gateEdges(gate, state.gates[index])[0],
     bottom: gateEdges(gate, state.gates[index])[1],
   })),
@@ -988,7 +1109,7 @@ function motion(level, state, role, keys, tracks) {
       const [, underside] = gateEdges(gate, state.gates[index])
       if (
         gateStands(gate, state.gates[index]) &&
-        Math.abs(target - gate.left) < 16 + foot &&
+        Math.abs(target - gate.left) < gateHalf(gate) + foot &&
         player.top > underside
       )
         if (player.top - actorHeight >= underside - 0.01 && head < underside - 0.01) target = start
@@ -1070,7 +1191,7 @@ function motion(level, state, role, keys, tracks) {
     }
   }
   for (const [index, gate] of level.gates.entries())
-    wall(gate.left - 16, gate.left + 16, ...gateEdges(gate, state.gates[index]))
+    wall(gate.left - gateHalf(gate), gate.left + gateHalf(gate), ...gateEdges(gate, state.gates[index]))
   for (const crate of state.crates) {
     if (
       carrier === crate ||
@@ -1168,7 +1289,7 @@ function motion(level, state, role, keys, tracks) {
       if (!ramp.ceiling) underside(ramp.left, ramp.width, Math.max(ramp.top, ramp.end))
     for (const [index, gate] of level.gates.entries())
       if (gateStands(gate, state.gates[index]))
-        underside(gate.left - 16, 32, gateEdges(gate, state.gates[index])[1])
+        underside(gate.left - gateHalf(gate), 2 * gateHalf(gate), gateEdges(gate, state.gates[index])[1])
     for (const crate of state.crates) {
       if (Math.abs(target - crate.left) >= 34 || player.top - actorHeight < crate.oldY - 0.01) continue
       if (next - actorHeight < crate.top - crate.rise && crate.top - crate.rise >= ceiling) {
@@ -1312,7 +1433,7 @@ function motion(level, state, role, keys, tracks) {
       // The plate does not press a head into the end of a hanging gate.
       for (const [index, gate] of level.gates.entries()) {
         const roof = gateEdges(gate, state.gates[index])[1] + actorHeight
-        if (carries(gate, state.gates[index]) && Math.abs(target - gate.left) < 16 + actorRadius)
+        if (carries(gate, state.gates[index]) && Math.abs(target - gate.left) < gateHalf(gate) + actorRadius)
           if (player.top >= roof - 0.01 && next < roof) next = Math.min(roof, pad.top)
       }
       landed = true
@@ -1334,8 +1455,9 @@ function motion(level, state, role, keys, tracks) {
     }
     // The edge of the foot is enough to stand on a platform, just as on a ledge.
     if (on === null && t.solid && target > t.left - actorRadius && target < t.left + t.width + actorRadius) {
-      const standing = player.grounded && Math.abs(player.top - t.previous) < 0.01
-      if (standing || (player.top <= t.previous + 0.01 && next >= t.top)) on = t.top
+      const [before, now] = [along(t, start, true), along(t, target)]
+      const standing = player.grounded && Math.abs(player.top - before) < 0.01
+      if (standing || (player.top <= before + 0.01 && next >= now)) on = now
     }
     if (on !== null && (!landed || on <= next)) {
       next = on
@@ -1353,7 +1475,8 @@ function motion(level, state, role, keys, tracks) {
     }
   // The upper end of a short or rising gate carries players, as it does balls.
   for (const [index, gate] of level.gates.entries())
-    if (carries(gate, state.gates[index])) catchOn(gate.left - 16, 32, gateEdges(gate, state.gates[index])[0])
+    if (carries(gate, state.gates[index]))
+      catchOn(gate.left - gateHalf(gate), 2 * gateHalf(gate), gateEdges(gate, state.gates[index])[0])
   for (const crate of state.crates) {
     catchOn(crate.left - 22, 44, crate.top - crate.rise - 46, crate.oldY - 46)
   }
@@ -1494,6 +1617,9 @@ export function advance(level, state, inputs) {
         tall: 2 * radius,
         fits: (left, top) => !inside(left, top, radius, 2 * radius),
       })
+  if (level.gates.some((gate, index) => gate.turns && state.gates[index] % 1))
+    for (const { body, ...size } of plankBodies(level, { ...state, players: [], balls: [] }))
+      meetPlanks(level, state, body, size)
   const walkable = [...tracks.map((track) => reachTip(level, track)), ...handles(level, state)]
   for (const [role, player] of state.players.entries()) {
     motion(
@@ -1512,6 +1638,11 @@ export function advance(level, state, inputs) {
         left <= width - 16 &&
         hasRoom(level, left, top) &&
         !tracks.some((track) => track.stone && sinksInto(track, [from, feet], [left, top])),
+    })
+    meetPlanks(level, state, player, {
+      radius: actorRadius,
+      tall: actorHeight,
+      fits: (left, top) => stands(level, left, top),
     })
     if (player.top > height + 45 || (player.pool >= 0 && poolsAt(level, state)[player.pool].role !== role)) {
       state.dead = role

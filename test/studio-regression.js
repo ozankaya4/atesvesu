@@ -106,16 +106,21 @@ check(2, 'Odak, sayı okları ve tek tıkla çoğaltma', async () => {
 })
 check(5, 'Geçidin yönü tek bir ayarla seçilir', async () => {
   await layer('gates:0')
-  for (const [value, rises, sinks] of [
-    ['2', undefined, true],
-    ['1', true, undefined],
-    ['2', undefined, true],
-    ['0', undefined, undefined],
+  for (const [value, name] of [
+    ['2', 'sinks'],
+    ['3', 'turns'],
+    ['1', 'rises'],
+    ['2', 'sinks'],
+    ['3', 'turns'],
+    ['0', undefined],
   ]) {
     await field('rises').selectOption(value)
     assert.equal(await field('rises').inputValue(), value)
+    assert.equal(await field('slant').count(), Number(name === 'turns'))
+    if (name === 'turns') await set('slant', '8')
     await saved()
-    assert.deepEqual([draft.gates[0].rises, draft.gates[0].sinks], [rises, sinks])
+    const kept = ['rises', 'sinks', 'turns', 'slant'].filter((key) => key in draft.gates[0])
+    assert.deepEqual(kept, name === 'turns' ? ['turns', 'slant'] : name ? [name] : [])
   }
 })
 check(5, 'İpucu satır sonu, geçersiz ad ve kesirli süre', async () => {

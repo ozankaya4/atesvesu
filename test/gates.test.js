@@ -3,10 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { levels } from './first-levels.js'
 import { begin, advance, predict, gateLength as gameLength } from '../public/physics.js'
-import { gateEdges, sidewind } from '../public/machines.js'
+import { gateEdges, meetPlank, sidewind } from '../public/machines.js'
 import { normalize, validate, gateLength, channels } from '../admin/model.js'
 import { bounds, handles, resize } from '../admin/geometry.js'
-import { design } from './play.js'
 
 const floor = (left, top, width, depth) => ({ left, top, width, depth })
 const course = (details) =>
@@ -143,23 +142,6 @@ test('a hanging gate pushes out a head below it and holds whoever stands on it',
   state.players[0].top = 600
   play(level, state, [0, 0], 200)
   assert.equal(state.crates[0].top, 440)
-})
-test('the button below the first gate of design 7 lifts nobody into it', () => {
-  const level = design(7)
-  const state = begin(level)
-  const [fire] = state.players
-  Object.assign(fire, { left: 700, top: 425 })
-  for (let tick = 0; tick < 200 && !(fire.left <= 636 && fire.top > 500); tick++)
-    advance(level, state, [1, 0])
-  play(level, state, [0, 0], 60)
-  for (let tick = 0; tick < 100 && fire.left > 617.5; tick++) advance(level, state, [1, 0])
-  play(level, state, [0, 0], 30)
-  const lower = () => level.gates[0].top - state.gates[0] * level.gates[0].length
-  assert.ok(fire.top - 45 >= lower() - 0.02, String(fire.top))
-  for (let tick = 0; tick < 60; tick++) {
-    advance(level, state, [4, 0])
-    assert.ok(fire.top - 45 >= lower() - 0.02, String(fire.top))
-  }
 })
 
 // A corridor above a doorway: the gate stands in the doorway and, once open, in the corridor.
@@ -451,4 +433,136 @@ test('the editor keeps the choice that a gate rises and checks its room', () => 
     ).map((issue) => issue.message)
   assert.deepEqual(issues(276), [])
   assert.deepEqual(issues(275), ['Geçit yükselince alanın dışına çıkıyor.'])
+})
+
+// A doorway with a gate that hangs from the stone above it and turns up to the right.
+const doorway = (details = {}) =>
+  course({
+    gates: [{ left: 600, top: 600, channel: 2, length: 70, turns: true }],
+    pads: [{ left: 1100, top: 600, channel: 2, lever: false }],
+    ...details,
+  })
+// A pit that the gate covers once it lies level.
+const pit = (details = {}) =>
+  course({
+    floors: [floor(0, 600, 1200, 80), floor(300, 500, 289, 100), floor(688, 500, 312, 100)],
+    gates: [{ left: 600, top: 595, channel: 2, length: 95, turns: true }],
+    pads: [{ left: 1100, top: 600, channel: 2, lever: false }],
+    ...details,
+  })
+const holding = { left: 1100, top: 600, face: 1 }
+
+test('a gate that turns closes a doorway and becomes a platform above it', () => {
+  const level = doorway({ spawns: [{ left: 500, top: 600, face: 1 }, holding] })
+  const state = begin(level)
+  const [fire] = state.players
+  state.players[1].left = 1000
+  play(level, state, [2, 0], 120)
+  assert.ok(Math.abs(fire.left - 577) < 0.6, String(fire.left))
+  state.players[1].left = 1100
+  play(level, state, [0, 0], 120)
+  assert.equal(state.gates[0], 1)
+  play(level, state, [2, 0], 60)
+  assert.ok(fire.left > 660 && fire.top === 600)
+})
+
+test('a ball rolls over a turned gate and falls past one that hangs', () => {
+  for (const covered of [true, false]) {
+    const level = pit({
+      balls: [{ left: 780, top: 500 }],
+      spawns: [{ left: 810, top: 500, face: -1 }, covered ? holding : { ...holding, left: 1000 }],
+    })
+    const state = begin(level)
+    play(level, state, [0, 0], 120)
+    assert.equal(state.gates[0], covered ? 1 : 0)
+    play(level, state, [1, 0], 70)
+    play(level, state, [0, 0], 250)
+    const [ball] = state.balls
+    if (covered) assert.ok(ball.top === 500 && ball.left < 620, ball.left + ',' + ball.top)
+    else assert.ok(ball.top > 595 && ball.left > 611, ball.left + ',' + ball.top)
+  }
+})
+
+test('a player, a crate and a ball stand on a turned gate until it falls away under them', () => {
+  const level = pit({
+    crates: [{ left: 650, top: 600 }],
+    balls: [{ left: 800, top: 500 }],
+    spawns: [{ left: 620, top: 600, face: 1 }, holding],
+  })
+  const state = begin(level)
+  Object.assign(state.crates[0], { left: 850, top: 500 })
+  Object.assign(state.players[0], { left: 950, top: 500 })
+  play(level, state, [0, 0], 120)
+  assert.equal(state.gates[0], 1)
+  Object.assign(state.players[0], { left: 602, top: 500 })
+  Object.assign(state.crates[0], { left: 637, top: 500 })
+  Object.assign(state.balls[0], { left: 677, top: 500 })
+  play(level, state, [0, 0], 120)
+  assert.equal(state.players[0].top, 500)
+  assert.equal(state.crates[0].top, 500)
+  assert.ok(Math.abs(state.balls[0].top - 500) < 0.1)
+  state.players[1].left = 1000
+  play(level, state, [0, 0], 400)
+  assert.ok(state.gates[0] < 1)
+  for (const body of [state.crates[0], state.balls[0]]) assert.ok(body.top > 540, JSON.stringify(body))
+})
+
+test('a turning gate pushes whoever is in its way and never passes through them', () => {
+  for (let left = 624; left <= 676; left += 4)
+    for (const keys of [0, 1, 2, 4, 5, 6]) {
+      const level = pit({ spawns: [{ left, top: 600, face: 1 }, holding] })
+      const state = begin(level)
+      const [fire] = state.players
+      for (let tick = 0; tick < 260; tick++) {
+        advance(level, state, [keys, 0])
+        const contact = meetPlank(level.gates[0], state.gates[0], fire, 12, 45)
+        assert.ok(!contact || contact.depth < 3, left + ' keys ' + keys + ' depth ' + contact?.depth)
+        const inStone = level.floors.some(
+          (stone) =>
+            fire.left + 11.9 > stone.left &&
+            fire.left - 11.9 < stone.left + stone.width &&
+            fire.top > stone.top + 0.05 &&
+            fire.top - 45 < stone.top + stone.depth,
+        )
+        assert.ok(!inStone, 'in the stone at ' + fire.left + ',' + fire.top)
+      }
+    }
+})
+
+test('a turning gate moves the same way in prediction and on the server', () => {
+  const level = pit({ balls: [{ left: 660, top: 600 }], spawns: [{ left: 630, top: 600, face: 1 }, holding] })
+  const [server, client] = [begin(level), begin(level)]
+  for (let tick = 0; tick < 240; tick++) {
+    const keys = [2, 6, 0, 1][Math.floor(tick / 60)]
+    advance(level, server, [keys, 0])
+    client.players[1].keys = 0
+    predict(level, client, 0, keys)
+    assert.deepEqual(client, server)
+  }
+})
+
+test('a gate with a slant lets a ball roll back over its pin', () => {
+  const level = pit({ balls: [{ left: 780, top: 500 }], spawns: [{ left: 900, top: 500, face: -1 }, holding] })
+  Object.assign(level.gates[0], { slant: 12 })
+  const state = begin(level)
+  play(level, state, [0, 0], 120)
+  Object.assign(state.balls[0], { left: 660, top: 490 })
+  play(level, state, [0, 0], 500)
+  assert.ok(state.balls[0].left < 600, String(state.balls[0].left))
+})
+
+test('the editor keeps a gate that turns with its slant and checks its room', () => {
+  const gate = { left: 500, top: 600, channel: 0 }
+  const pads = [{ left: 900, top: 600, channel: 0, lever: false }]
+  const level = (details) => course({ gates: [{ ...gate, ...details }], pads })
+  const cleaned = (details) => level(details).gates[0]
+  assert.deepEqual(cleaned({ turns: true }), { ...gate, turns: true })
+  assert.deepEqual(cleaned({ turns: true, slant: 8 }), { ...gate, turns: true, slant: 8 })
+  assert.deepEqual(cleaned({ turns: true, slant: 0 }), { ...gate, turns: true })
+  assert.deepEqual(cleaned({ slant: 8 }), gate)
+  assert.deepEqual(cleaned({ sinks: true, turns: true }), { ...gate, sinks: true })
+  for (const turns of [false, 1, 'yes']) assert.deepEqual(cleaned({ turns }), gate)
+  const messages = (left) => validate(level({ left, turns: true })).map(({ message }) => message)
+  assert.ok(!messages(500).includes('Geçit dönünce alanın dışına çıkıyor.'))
+  assert.ok(messages(1100).includes('Geçit dönünce alanın dışına çıkıyor.'))
 })

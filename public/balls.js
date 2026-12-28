@@ -217,9 +217,10 @@ function surroundings(level, state, { tracks, gates, plates }, ball) {
         ]
     shapes.push(block([...slanted, third]))
   }
-  for (const { left, top, bottom } of gates)
-    if (bottom > top && close(left - 16, left + 16, top, bottom))
-      shapes.push(slab(left - 16, left + 16, top, bottom))
+  for (const { left, half, top, bottom, turning } of gates)
+    if (turning) shapes.push(block(turning))
+    else if (bottom > top && close(left - half, left + half, top, bottom))
+      shapes.push(slab(left - half, left + half, top, bottom))
   for (const plate of plates)
     if (close(plate.left - 38, plate.left + 38, plate.top - 16, plate.top)) shapes.push({ plate, grip })
   for (const track of tracks) {
@@ -233,7 +234,18 @@ function surroundings(level, state, { tracks, gates, plates }, ball) {
         shiftLeft: track.left - (track.before || track).left,
         shiftTop: track.top - track.previous,
       }
-      shapes.push(slab(left, left + width, track.top, track.top + platformDepth, details))
+      const [top, end] = ends
+      shapes.push(
+        block(
+          [
+            [left, top],
+            [left + width, end],
+            [left + width, end + platformDepth],
+            [left, top + platformDepth],
+          ],
+          details,
+        ),
+      )
       continue
     }
     if (track.stone && track.grade) continue
@@ -315,6 +327,14 @@ function settle(ball, shapes, share, step, stoneOnly) {
     if (!deepest) return
     press(ball, owner, deepest, step)
   }
+}
+// Whether the stone of a level leaves room for a ball here.
+export function ballHasRoom(level, left, top) {
+  if (left < ballRadius || left > 1200 - ballRadius || top < 2 * ballRadius) return false
+  const ball = { left, top, oldX: left, oldY: top, horizontal: 0, velocity: 0 }
+  const scene = { tracks: [], gates: [], plates: [] }
+  const shapes = surroundings(level, { crates: [], players: [] }, scene, ball)
+  return shapes.every((shape) => (touch(shape, ball, 1)?.depth ?? 0) < 0.6)
 }
 function insideScene(ball, step, width) {
   const left = clamp(ball.left, ballRadius, width - ballRadius)

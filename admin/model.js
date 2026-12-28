@@ -22,6 +22,8 @@ export const collections = [
 export const platformDepth = 22
 export const ballRadius = 16
 export const gateLength = 138
+// Half the thickness of a gate. One that turns is as thick as a platform.
+export const gateHalf = (gate) => (gate.turns ? platformDepth / 2 : 16)
 export const channels = 7
 const max = {
   floors: 160,
@@ -112,10 +114,14 @@ function clean(key, o) {
     const signal = { ...pos, channel: num(o.channel, 0, channels - 1) }
     if (key === 'gates') {
       if ((o.length ?? gateLength) !== gateLength) signal.length = num(o.length, 40, gateLength)
-      // Only a gate that stays whole and closes the space above or below its doorway carries one of these fields,
+      // Only a gate that closes the space above or below its doorway, or turns into a platform, carries a field,
       // so older drafts stay as they were.
       if (o.rises === true) signal.rises = true
       else if (o.sinks === true) signal.sinks = true
+      else if (o.turns === true) {
+        signal.turns = true
+        if (o.slant) signal.slant = num(o.slant, 0, 12)
+      }
       return signal
     }
     return { ...signal, lever: o.lever === true, rest: o.lever === true ? (o.rest === -1 ? -1 : 1) : 0 }
@@ -335,6 +341,8 @@ export function validate(l) {
         add('Geçide aynı renkte bir kol veya düğme bağla.', obj)
       if (key === 'gates' && obj.rises && y < 2 * (obj.length ?? gateLength))
         add('Geçit yükselince alanın dışına çıkıyor.', obj)
+      if (key === 'gates' && obj.turns && x - gateHalf(obj) + (obj.length ?? gateLength) > 1200)
+        add('Geçit dönünce alanın dışına çıkıyor.', obj)
       if (
         key === 'pads' &&
         ![...l.gates, ...(l.platforms || []), ...(l.fans || [])].some(
@@ -365,7 +373,12 @@ export function validate(l) {
           left < to && right > from && top < y - 0.01 && bottom > y - 80
         if (
           l.gates.some((gate) =>
-            inTheWay(gate.left - 16, gate.left + 16, gate.top - (gate.length ?? gateLength), gate.top),
+            inTheWay(
+              gate.left - gateHalf(gate),
+              gate.left + gateHalf(gate),
+              gate.top - (gate.length ?? gateLength),
+              gate.top,
+            ),
           ) ||
           (l.platforms || []).some((deck) =>
             inTheWay(deck.left, deck.left + deck.width, deck.top, deck.top + platformDepth),
@@ -381,7 +394,8 @@ export function validate(l) {
         key === 'gates' &&
         l.floors.some(
           (f) =>
-            (Math.abs(f.left + f.width - x + 16) < 0.01 || Math.abs(f.left - x - 16) < 0.01) &&
+            (Math.abs(f.left + f.width - x + gateHalf(obj)) < 0.01 ||
+              Math.abs(f.left - x - gateHalf(obj)) < 0.01) &&
             f.top < y &&
             f.top + f.depth > y - (obj.length ?? gateLength),
         )

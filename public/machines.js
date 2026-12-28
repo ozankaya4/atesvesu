@@ -14,11 +14,45 @@ export const gateSpan = (gate) => gate.length ?? gateLength
 // The upper and the lower edge of a gate. An ordinary one goes up out of sight. One that rises stays whole
 // and closes the space above its doorway, one that sinks does the same below it.
 export const staysWhole = (gate) => gate.rises || gate.sinks
+// One that turns is a plank. It hangs from a pin at its upper end and swings up to the right, anticlockwise,
+// until it lies level. On the way it is neither a wall nor a floor. With a `slant` it turns a little further,
+// so that its free end rests that much higher and a ball rolls back over the pin.
+export const plankHalf = platformDepth / 2
+export const gateHalf = (gate) => (gate.turns ? plankHalf : 16)
+const plankAngle = (gate, amount) => amount * (Math.PI / 2 + Math.atan((gate.slant || 0) / gateSpan(gate)))
+export function plankEnds(gate, amount) {
+  const pin = [gate.left, gate.top - gateSpan(gate) + plankHalf]
+  const reach = gateSpan(gate) - platformDepth
+  const angle = plankAngle(gate, amount)
+  return [pin, [pin[0] + reach * Math.sin(angle), pin[1] + reach * Math.cos(angle)]]
+}
+// Its outline, clockwise from the upper left corner of the hanging plank.
+export function plankCorners(gate, amount) {
+  const [[left, top]] = plankEnds(gate, amount)
+  const angle = plankAngle(gate, amount)
+  const low = gateSpan(gate) - plankHalf
+  return [
+    [-plankHalf, -plankHalf],
+    [plankHalf, -plankHalf],
+    [plankHalf, low],
+    [-plankHalf, low],
+  ].map(([across, down]) => [
+    left + across * Math.cos(angle) + down * Math.sin(angle),
+    top - across * Math.sin(angle) + down * Math.cos(angle),
+  ])
+}
+export const turnedDeck = (gate) => ({
+  left: gate.left - plankHalf,
+  width: gateSpan(gate),
+  top: gate.top - gateSpan(gate),
+  grade: -(gate.slant || 0) / gateSpan(gate),
+})
 export function gateEdges(gate, amount) {
+  if (gate.turns) return [gate.top - gateSpan(gate), amount ? gate.top - gateSpan(gate) : gate.top]
   const lower = gate.top + (gate.sinks ? amount : -amount) * gateSpan(gate)
   return [(staysWhole(gate) ? lower : gate.top) - gateSpan(gate), lower]
 }
-export const gateStands = (gate, amount) => staysWhole(gate) || amount < 1
+export const gateStands = (gate, amount) => (gate.turns ? !amount : staysWhole(gate) || amount < 1)
 const platformSpeed = 1.7
 // A basin shuts before whoever let go of it can walk over and slip through as well.
 const basinSpeed = 2.8
@@ -409,7 +443,10 @@ export function barriers(level, state, height, body) {
   }
   for (const box of state.crates) if (box !== body) add(box.left - 23, box.left + 23, box.top - 46, box.top)
   for (const [index, gate] of level.gates.entries()) {
-    add(gate.left - 16, gate.left + 16, ...gateEdges(gate, state.gates[index]))
+    add(gate.left - gateHalf(gate), gate.left + gateHalf(gate), ...gateEdges(gate, state.gates[index]))
+    if (!gate.turns || state.gates[index] < 1) continue
+    const { left, top, width, grade } = turnedDeck(gate)
+    add(left, left + width, top + Math.min(0, grade * width), top + platformDepth)
   }
   return spans
 }
@@ -555,6 +592,18 @@ function closest(body, board) {
   const apart = ([first, second]) => Math.hypot(first[0] - second[0], first[1] - second[1])
   return pairs.reduce((best, pair) => (apart(pair) < apart(best) ? pair : best))
 }
+// How deep a body sinks into the plank of a turning gate, and the way out of it. Null where they do not meet.
+export function meetPlank(gate, amount, { left, top }, radius, tall) {
+  const spine = [
+    [left, top - radius],
+    [left, top - tall + radius],
+  ]
+  const [near, spot] = closest(spine, plankEnds(gate, amount))
+  const apart = Math.hypot(near[0] - spot[0], near[1] - spot[1])
+  const depth = radius + plankHalf - apart
+  if (depth <= 0.01 || !apart) return null
+  return { depth, across: (near[0] - spot[0]) / apart, up: (near[1] - spot[1]) / apart }
+}
 // The board of a swing is solid all round. Whoever is not standing on it gets pushed out of it, slides
 // down its side and turns it in return. Bodies are rounded: a middle line with a radius around it.
 export function meetBoards(level, state, body, { radius, tall, fits }) {
@@ -692,6 +741,11 @@ export function moveMachines(level, state, gravity) {
   }
   for (const [index, shaft] of (level.platforms || []).entries())
     tracks.push(movePlatform(level, state, shaft, state.platforms[index]))
+  for (const [index, gate] of level.gates.entries()) {
+    if (!gate.turns || state.gates[index] < 1) continue
+    const deck = turnedDeck(gate)
+    tracks.push({ ...deck, previous: deck.top, oldGrade: deck.grade, slick: !!deck.grade, solid: true })
+  }
   state.swings.forEach((drive, index) => {
     const bar = moveSwing(level, state, index, gravity)
     if (bar) tracks.push(bar)

@@ -549,6 +549,7 @@ function base(level) {
     brush.restore()
   }
   for (const gate of level.gates) {
+    if (gate.turns) continue
     const frame = gateFrame(level, gate)
     if (!frame.loose) gateLintel(gate, frame)
   }
@@ -1121,11 +1122,34 @@ function sinkingGate(level, gate, amount) {
   box(left - 13, upper + 2, 26, 3, metal[channel], 1)
 }
 
+// A plank on a pin. It hangs down as a gate and turns up into a platform.
+function turningGate(gate, amount) {
+  const { left, top, channel } = gate
+  const span = gateSpan(gate)
+  const half = platformDepth / 2
+  brush.save()
+  brush.translate(left, top - span + half)
+  brush.rotate(-amount * (Math.PI / 2 + Math.atan((gate.slant || 0) / span)))
+  box(-half, -half, 2 * half, span, fade(-half, span, '#98835e', '#5d5a48', '#2b332b'), 5, '#0a1715')
+  box(-half + 5, half, 2 * half - 10, span - 2 * half - 7, metal[channel], 2)
+  for (let row = half + 12; row < span - half - 14; row += 23)
+    box(-half + 2, row, 2 * half - 4, 3, '#26322c', 1)
+  box(-half, span - half - 5, 2 * half, 5, '#665f3b', 2, '#221e19')
+  brush.restore()
+  light(left, top - span + half, 22, metal[channel] + '70')
+  box(left - 8, top - span + half - 8, 16, 16, '#665f3b', 8, '#221e19')
+  box(left - 4, top - span + half - 4, 8, 8, metal[channel], 4)
+}
+
 function mechanisms(level, state) {
   machinery(level, state)
   for (const [index, gate] of level.gates.entries()) {
     const { left, top, channel } = gate
     const span = gateSpan(gate)
+    if (gate.turns) {
+      turningGate(gate, state.gates[index])
+      continue
+    }
     if (gate.sinks) {
       sinkingGate(level, gate, state.gates[index])
       continue
