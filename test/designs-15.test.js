@@ -119,6 +119,32 @@ test('every jump that design 15 asks for forgives an early or a late take-off', 
         }
 })
 
+test('every gem on the way down in design 15 can be taken from many take-off points', () => {
+  const level = design(15)
+  // Start, direction, first and last take-off, how long to steer on, and the gem.
+  for (const [name, start, direction, [first, last], hold, [left, top]] of [
+    ['above the valley', [330, 206], -1, [210, 330], 200, [240, 142]],
+    ['beside the opening', [430, 156], 1, [404, 540], 200, [556, 156]],
+    ['above the pool', [590, 302], -1, [392, 512], 200, [380, 278]],
+    ['above the shaft, from the ledge', [250, 326], -1, [198, 222], 60, [84, 228]],
+    ['above the shaft, from the slope', [250, 326], -1, [156, 192], 34, [84, 228]],
+    ['in the shaft', [30, 420], 1, [36, 104], 200, [176, 446]],
+    ['above the step', [230, 672], 1, [240, 312], 200, [330, 586]],
+  ])
+    for (const role of [0, 1]) {
+      const index = level.gems.findIndex(
+        (gem) => gem.left === seenFrom(role, left) && gem.top === top && gem.role === role,
+      )
+      assert.ok(index >= 0, 'no gem ' + name)
+      for (let takeoff = first; takeoff <= last; takeoff += 3) {
+        const way = role ? -direction : direction
+        const from = [seenFrom(role, start[0]), start[1]]
+        const landed = jump(level, role, from, way, seenFrom(role, takeoff), hold)
+        assert.ok(landed && landed.found & (1 << index), name + ' missed from ' + takeoff)
+      }
+    }
+})
+
 test('whoever comes down the wrong side of design 15 can jump the pool there', () => {
   const level = design(15)
   // From the hill outwards and from the outer ledge back to the hill.
@@ -273,29 +299,31 @@ test('both can be out on the swings of design 15 at the same time', () => {
   }
 })
 
-test('two who race through design 15 at the same time earn the best rank', () => {
-  const level = design(15)
-  const { state, tick, finish } = player(level)
-  // The ways down never cross, so each is played alone first. One is a little behind the other.
-  const ways = [0, 1].map((role) => {
-    const alone = player(level)
-    descend(alone, role)
-    return alone.inputs.map((keys) => keys[role])
+// The race ends as soon as both stand at their doors, and the way to the swings leads past them.
+for (const gap of [30, 90])
+  test('two who pass the doors of design 15 ' + gap + ' ticks apart race on and earn the best rank', () => {
+    const level = design(15)
+    const { state, tick, finish } = player(level)
+    // The ways down never cross, so each is played alone first. One is a little behind the other.
+    const ways = [0, 1].map((role) => {
+      const alone = player(level)
+      descend(alone, role)
+      return alone.inputs.map((keys) => keys[role])
+    })
+    ways[1].unshift(...Array(gap).fill(0))
+    const trips = [0, 1].map((role) => outing(level, state, role, 0))
+    for (let time = 0; time < level.par * 60 && !state.finishedAt; time++)
+      tick(
+        ways.map((way, role) => {
+          if (time < way.length) return way[time]
+          const step = trips[role].next()
+          if (!step.done) return step.value
+          return seenFrom(role, state.players[role].left) > 100 ? steer(role, -1) : 0
+        }),
+      )
+    finish()
+    assert.equal(state.rank, 'A')
   })
-  ways[1].unshift(...Array(90).fill(0))
-  const trips = [0, 1].map((role) => outing(level, state, role, 0))
-  for (let time = 0; time < level.par * 60 && !state.finishedAt; time++)
-    tick(
-      ways.map((way, role) => {
-        if (time < way.length) return way[time]
-        const step = trips[role].next()
-        if (!step.done) return step.value
-        return seenFrom(role, state.players[role].left) > 100 ? steer(role, -1) : 0
-      }),
-    )
-  finish()
-  assert.equal(state.rank, 'A')
-})
 
 // The way down, wherever someone stands: in to the opening, out over the pool and the tip, in off the thorn.
 function wayDown(left, top) {
