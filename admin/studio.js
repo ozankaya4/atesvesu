@@ -499,7 +499,7 @@ function inspect() {
           '<p>Tahta zincirin ucundaki halkanın çevresinde serbestçe döner. Ortadan uzakta duran onu eğer, bekleyen kayıp düşer. Koşup atlayan zinciri sallar, uzun zincir daha yavaş sallanır.</p>'
       if (k === 'fans')
         panel += o.facing
-          ? '<p>Yana eser. Menzili içinde kimse rüzgâra karşı yürüyemez, sonrasında rüzgâr zayıflar. Araya giren zemin, kutu veya kapalı geçit rüzgârı keser.</p>'
+          ? '<p>Yana eser. Menzili içinde kimse rüzgâra karşı yürüyemez, sonrasında rüzgâr zayıflar. Fanın ağzı oyuncudan alçaksa itişi de azalır. Araya giren taş, rampa, platform, kutu veya kapalı geçit rüzgârı keser.</p>'
           : '<p>Hava yükseldikçe yavaşlar. Karakter bu yükseklikte süzülür, kutu biraz daha aşağıda kalır. Üstteki zemin havayı keser.</p>'
       if (k === 'balls')
         panel +=

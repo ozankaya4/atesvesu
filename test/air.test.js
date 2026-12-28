@@ -458,9 +458,20 @@ test('the wind of a side fan stays in front of its opening and behind no stone',
   }
   const post = { left: 330, top: 560, width: 20, depth: 80 }
   const ledge = { left: 300, top: 530, width: 200, depth: 10 }
+  const hill = [
+    { left: 300, top: 640, width: 30, end: 560 },
+    { left: 330, top: 560, width: 30, end: 640 },
+  ]
+  const overhang = { left: 300, top: 540, width: 60, end: 630, ceiling: true }
+  const deck = { left: 300, top: 604, width: 60, travel: -100, channel: 0 }
   assert.ok(still(windy(), 60), 'behind the fan')
   assert.ok(still(windy({ floors: [...windy().floors, post] }), 400), 'behind a post')
   assert.ok(still(windy({ floors: [...windy().floors, ledge] }), 400, 530), 'above the opening')
+  assert.ok(still(windy({ ramps: hill }), 400), 'behind a hill')
+  assert.ok(still(windy({ ramps: [overhang] }), 400), 'behind a sloped ceiling')
+  assert.ok(still(windy({ platforms: [deck] }), 400), 'behind a platform')
+  assert.ok(!still(windy({ platforms: [{ ...deck, top: 560 }] }), 400), 'below a platform')
+  assert.ok(!still(windy({ floors: [windy().floors[0], { ...wall, width: 100.005 }] }), 400), 'rounded wall')
   assert.ok(!still(windy(), 400))
   const far = windy()
   const state = begin(far)

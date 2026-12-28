@@ -1,5 +1,5 @@
 import { dragon } from './dragon.js'
-import { platformDepth, ballRadius, basketTop, deckAt, swingPin, boardHalf } from './machines.js'
+import { barriers, platformDepth, ballRadius, basketTop, deckAt, swingPin, boardHalf } from './machines.js'
 import {
   liftTop,
   speed,
@@ -1214,7 +1214,7 @@ function platform(shaft, offset, active) {
 }
 
 // The blades flicker in the grille while streaks climb the jet and slow down with it.
-function breeze(level, fan, { left, top, width }, time, { power, turn }) {
+function breeze(level, state, fan, { left, top, width }, time, { power, turn }) {
   const { reach } = fan
   const middle = left + width / 2
   for (let blade = 0; blade < 5; blade++) {
@@ -1223,24 +1223,29 @@ function breeze(level, fan, { left, top, width }, time, { power, turn }) {
     box(middle + side * (width / 2 - 14) - 5, top + 2, 10, 4, side > 0 ? '#8fb3ad' : '#55736f', 2)
   }
   if (power < 0.02) return
-  // Stone shelters only what is right above it, as in the physics.
+  // Whatever stands in the way shelters only what is right behind it, as in the physics.
   const blocks = level.floors.map((floor) => {
     const right = floor.left + floor.width
     const bottom = floor.top + floor.depth
-    if (!fan.facing) return [floor.left - fan.left, right - fan.left, fan.top - bottom]
-    return fan.facing > 0
-      ? [floor.top - fan.top, bottom - fan.top, floor.left - fan.left]
-      : [fan.top + width - bottom, fan.top + width - floor.top, fan.left - right]
+    return [floor.left - fan.left, right - fan.left, fan.top - bottom]
   })
-  const heightAt = (column) =>
-    Math.min(
+  function heightAt(column) {
+    if (!fan.facing)
+      return Math.min(
+        reach * 1.12,
+        ...blocks
+          .filter(([from, to, distance]) => from <= column && to >= column && distance > 0)
+          .map(([, , distance]) => distance),
+      )
+    const across = fan.top + (fan.facing > 0 ? column - left : left + width - column)
+    return Math.min(
       reach * 1.12,
-      ...blocks
-        .filter(
-          ([from, to, distance]) => from <= column && to >= column && distance > (fan.facing ? -0.01 : 0),
-        )
-        .map(([, , distance]) => Math.max(0, distance)),
+      ...barriers(level, state, across)
+        .map((ends) => ends.map((end) => (end - fan.left) * fan.facing).sort((near, far) => near - far))
+        .filter(([, far]) => far > 0.01)
+        .map(([near]) => Math.max(0, near)),
     )
+  }
   brush.save()
   // Thin slices that fade towards both edges, so the jet has no visible border.
   const slices = 14
@@ -1375,7 +1380,9 @@ export function render(level, state, me, time, effects) {
   level.pools.forEach((spot) => pool(spot, time))
   level.exits.forEach((spot, role) => door(spot, role, state.players[role].door, time))
   level.fans?.forEach((fan, index) =>
-    atFan(fan, (shape) => breeze(level, fan, shape, time, state.fans?.[index] || { power: 1, turn: 0 })),
+    atFan(fan, (shape) =>
+      breeze(level, state, fan, shape, time, state.fans?.[index] || { power: 1, turn: 0 }),
+    ),
   )
   mechanisms(level, state)
   for (const [index, pad] of level.pads.entries()) {

@@ -272,8 +272,33 @@ export function updraft(level, state, body, reach, feet, gravity) {
   return push
 }
 
+// What stands in the way at one height, as spans from left to right: stone, closed gates, platforms, crates.
+export function barriers(level, state, height, body) {
+  const spans = []
+  function add(left, right, top, bottom) {
+    if (top < height && bottom > height) spans.push([left, right])
+  }
+  for (const { left, top, width, depth } of level.floors) add(left, left + width, top, top + depth)
+  for (const { left, top, width, end, ceiling } of level.ramps || []) {
+    const crossing = left + (width * (height - top)) / (end - top)
+    const onLeft = end > top !== !!ceiling
+    add(onLeft ? left : crossing, onLeft ? crossing : left + width, Math.min(top, end), Math.max(top, end))
+  }
+  for (const [index, shaft] of (level.platforms || []).entries()) {
+    const { left, top } = deckAt(shaft, state.platforms?.[index]?.offset || 0)
+    add(left, left + shaft.width, top, top + platformDepth)
+  }
+  for (const box of state.crates) if (box !== body) add(box.left - 23, box.left + 23, box.top - 46, box.top)
+  for (const [index, gate] of level.gates.entries()) {
+    const span = gate.length ?? 138
+    add(gate.left - 16, gate.left + 16, gate.top - span, gate.top - state.gates[index] * span)
+  }
+  return spans
+}
+
 // Air from a fan in a wall, as its speed past a body standing in the way: positive blows to the right.
-// `top` is the upper edge of such a fan and `width` its opening. Within `reach` nobody can walk against it.
+// `top` is the upper edge of such a fan and `width` its opening. Within `reach` nobody
+// whose whole body stands in the opening can walk against it.
 export function sidewind(level, state, body, feet, tall) {
   let total = 0
   const middle = feet - tall / 2
@@ -283,27 +308,11 @@ export function sidewind(level, state, body, feet, tall) {
     if (!fan.facing || !power || distance <= 0) continue
     const inside = Math.min(fan.top + fan.width, feet) - Math.max(fan.top, feet - tall)
     if (inside <= 0) continue
-    const between = (left, right, top, bottom) =>
-      top < middle &&
-      bottom > middle &&
-      Math.max(left, Math.min(fan.left, body.left)) < Math.min(right, Math.max(fan.left, body.left))
-    const sheltered =
-      level.floors.some((floor) =>
-        between(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth),
-      ) ||
-      state.crates.some(
-        (box) => box !== body && between(box.left - 23, box.left + 23, box.top - 46, box.top),
-      ) ||
-      level.gates.some((gate, gateIndex) => {
-        const span = gate.length ?? 138
-        return between(
-          gate.left - 16,
-          gate.left + 16,
-          gate.top - span,
-          gate.top - state.gates[gateIndex] * span,
-        )
-      })
-    if (sheltered) continue
+    const from = Math.min(fan.left, body.left)
+    const to = Math.max(fan.left, body.left)
+    // The wall of the fan may reach past its mouth by a rounding error.
+    if (barriers(level, state, middle, body).some(([left, right]) => left < to - 0.01 && right > from + 0.01))
+      continue
     total += (fan.facing * power * windPast(fan.reach, distance, state.ticks) * inside) / tall
   }
   return total
