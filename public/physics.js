@@ -4,6 +4,7 @@ import {
   covers,
   covered,
   updraft,
+  sidewind,
   along,
   ride,
   ceilings,
@@ -411,6 +412,9 @@ function moveCrates(level, state, tracks) {
         continue
       push += dir
     }
+    const wind = sidewind(level, state, box, feet, 46)
+    const drift = approach(wind, 0, crateGrip) * 0.5
+    if (!box.grounded) box.horizontal = approach(box.horizontal, wind * 0.6, Math.abs(wind) * 0.008)
     if (box.grounded) {
       const slide = track?.slick || (track?.pivot && Math.abs(grade) > 0.15)
       const slope = slide ? (gravity * grade) / (1 + grade * grade) : 0
@@ -418,7 +422,7 @@ function moveCrates(level, state, tracks) {
       const friction = push ? 0.042 : slide || followed ? loose : 0.22
       box.horizontal = approach(
         box.horizontal,
-        speed * 0.58 * Math.sign(push),
+        speed * 0.58 * Math.sign(push) + drift,
         friction * Math.max(1, Math.abs(push)),
       )
       if (slide) box.horizontal = clamp(box.horizontal + slope, -3, 3)
@@ -660,6 +664,10 @@ const slipOff = (offset) =>
 // Farther out than this, a ball is too steep to stand on.
 const foothold = 21
 const steepSlip = 3
+// How much of a side wind takes a body along. Feet on the ground and crates hold against a part of it.
+const windGrip = 0.8
+const standGrip = 1.5
+const crateGrip = 4
 function motion(level, state, role, keys, tracks) {
   const player = state.players[role]
   const direction = directionOf(keys)
@@ -693,6 +701,7 @@ function motion(level, state, role, keys, tracks) {
     const reach = playerClearance(ball, player.top)
     return reach && Math.abs(offset) < reach + 1 && ball.horizontal * Math.sign(offset) > 0.3
   })
+  const wind = sidewind(level, state, player, player.top, actorHeight) * windGrip
   if (slippery) {
     const downhill = (gravity * tilt) / (1 + tilt * tilt)
     const uphill = direction * tilt < 0
@@ -704,8 +713,13 @@ function motion(level, state, role, keys, tracks) {
     if (player.horizontal * ascent > climb)
       player.horizontal = approach(player.horizontal, ascent * climb, 0.1)
     // Too little to hold anyone, but enough to end the swinging between two slopes.
-    if (!direction)
+    if (wind) player.horizontal = clamp(player.horizontal + wind * 0.025, -speed * 1.6, speed * 1.6)
+    else if (!direction)
       player.horizontal = approach(player.horizontal, 0, Math.min(0.004, Math.abs(downhill) / 2))
+  } else if (wind) {
+    const held = ground && !direction ? approach(wind, 0, standGrip) : wind
+    const goal = clamp(direction * speed + held, -speed * 1.6, speed * 1.6)
+    player.horizontal = approach(player.horizontal, goal, ground ? 0.16 : 0.12)
   } else {
     const turning = direction * player.horizontal < 0
     let acceleration = ground ? 0.047 + (0.035 * Math.abs(player.horizontal)) / speed : 0.058

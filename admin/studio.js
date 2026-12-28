@@ -1,6 +1,6 @@
 import { begin, advance, stepMs, formatTime, elapsed } from '/physics.js'
 import { moveMachines, along, covers, deckAt } from '/machines.js'
-import { render, backgroundReady } from '/render.js'
+import { render, backgroundReady, metal } from '/render.js'
 import { SharedKeyboard } from '/local.js'
 import {
   collections,
@@ -47,7 +47,7 @@ const clone = structuredClone,
   paper = $('#paper'),
   overlay = $('#overlay'),
   ctx = overlay.getContext('2d')
-const colors = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493', '#6f9dff']
+const colors = metal
 const tags = { duo: 'İşbirliği', race: 'Zamana karşı', gem: 'Beyaz elmas' }
 let level,
   meta,
@@ -393,7 +393,7 @@ function inspect() {
       if (o.width)
         panel += field(
           'width',
-          'Genişlik',
+          o.facing ? 'Fan boyu' : 'Genişlik',
           o.width,
           k === 'floors' ? 10 : k === 'swings' ? 60 : ['seesaws', 'pulleys'].includes(k) ? 70 : 20,
           k === 'pulleys' ? 560 : k === 'seesaws' ? 1180 : k === 'swings' ? 400 : 1200,
@@ -412,7 +412,19 @@ function inspect() {
         panel +=
           field('drop', 'Zincir boyu', o.drop, 40, 500) +
           field('start', 'Başlangıç açısı (°)', (o.start * 180) / Math.PI, -35.5, 35.5, 0.5, true)
-      if (k === 'fans') panel += field('reach', 'Süzülme yüksekliği', o.reach, 40, 640)
+      if (k === 'fans')
+        panel +=
+          field('reach', o.facing ? 'Rüzgâr menzili' : 'Süzülme yüksekliği', o.reach, 40, 640) +
+          choice(
+            'power',
+            'Çalışma',
+            [
+              [0, 'Hep çalışır'],
+              [1, 'Kol veya düğme durdurur'],
+              [2, 'Kol veya düğme çalıştırır'],
+            ],
+            o.channel === undefined ? 0 : o.running ? 1 : 2,
+          )
       if (k === 'gates') panel += field('length', 'Yükseklik', o.length ?? gateLength, 40, gateLength)
       if (k === 'platforms') {
         const reach = travelLimit(o)
@@ -437,15 +449,15 @@ function inspect() {
           palette.filter((t) => t[0] === k).map((t) => [t[2].role, t[1]]),
           o.role,
         )
-      if (o.face || o.lever)
+      if (o.face || o.lever || o.facing)
         panel += choice(
-          o.face ? 'face' : 'rest',
+          o.facing ? 'facing' : o.face ? 'face' : 'rest',
           'Yön',
           [
             [-1, 'Sol'],
             [1, 'Sağ'],
           ],
-          o.face || o.rest,
+          o.facing || o.face || o.rest,
         )
       panel += '</div>'
       if (o.channel !== undefined) {
@@ -473,7 +485,7 @@ function inspect() {
           '</div><p>' +
           n +
           ' bağlı ' +
-          (k === 'pads' ? 'geçit veya platform' : 'anahtar') +
+          (k === 'pads' ? 'geçit, platform veya fan' : 'anahtar') +
           '</p>'
       }
       if (k === 'pulleys')
@@ -486,8 +498,9 @@ function inspect() {
         panel +=
           '<p>Tahta zincirin ucundaki halkanın çevresinde serbestçe döner. Ortadan uzakta duran onu eğer, bekleyen kayıp düşer. Koşup atlayan zinciri sallar, uzun zincir daha yavaş sallanır.</p>'
       if (k === 'fans')
-        panel +=
-          '<p>Hava yükseldikçe yavaşlar. Karakter bu yükseklikte süzülür, kutu biraz daha aşağıda kalır. Üstteki zemin havayı keser.</p>'
+        panel += o.facing
+          ? '<p>Yana eser. Menzili içinde kimse rüzgâra karşı yürüyemez, sonrasında rüzgâr zayıflar. Araya giren zemin, kutu veya kapalı geçit rüzgârı keser.</p>'
+          : '<p>Hava yükseldikçe yavaşlar. Karakter bu yükseklikte süzülür, kutu biraz daha aşağıda kalır. Üstteki zemin havayı keser.</p>'
       if (k === 'balls')
         panel +=
           '<p>Yamaçtan kendiliğinden yuvarlanır, düz yerde itince uzun süre gider. Çukurdaki düğmenin üstünde kalıp onu basılı tutar.</p>'
@@ -529,7 +542,13 @@ function bindFields(entry) {
       else {
         const value = Number(field.value)
         if (key === '0' || key === '1') owner.centers[Number(key)] = value
-        else if (key === 'sideways') {
+        else if (key === 'power') {
+          if (value) Object.assign(owner, { channel: owner.channel ?? 0, running: value === 1 })
+          else {
+            delete owner.channel
+            delete owner.running
+          }
+        } else if (key === 'sideways') {
           if (value) owner.sideways = true
           else delete owner.sideways
           owner.travel = fitTravel(owner, owner.travel)
@@ -562,6 +581,11 @@ function bindFields(entry) {
       }
       status()
       draw()
+      // The colours of the link come and go with this choice.
+      if (key === 'power') {
+        inspect()
+        $('#inspector [data-field=power]').focus()
+      }
     }
   }
 }
@@ -668,7 +692,7 @@ function buildPalette() {
     ['Yapılar', 0, 19, 20, 1, 2],
     ['Havuzlar', 3, 4, 5],
     ['Bağlantılar', 6, 7, 8, 21],
-    ['Hareketli', 24, 9, 10, 11, 22, 23],
+    ['Hareketli', 24, 9, 10, 11, 22, 23, 25],
     ['Taşlar', 12, 13, 14],
     ['Başlangıç ve çıkış', 15, 16, 17, 18],
   ]
@@ -727,7 +751,7 @@ function buildPalette() {
         ? [425, 365, 350, 255]
         : k === 'lifts'
           ? [o.left - 5, 345, 105, 80]
-          : k === 'fans'
+          : k === 'fans' && !o.facing
             ? [x - 8, y - 48, w + 16, h + 52]
             : [x - 4, y - 4, w + 8, h + 8]
     const ratio = Math.min(c.width / r[2], c.height / r[3])
@@ -799,7 +823,9 @@ function outline(e, color, active) {
   }
   if (active && selection.length === 1 && e.k === 'fans') {
     ctx.setLineDash([4 / scale, 4 / scale])
-    ctx.strokeRect(x, e.o.top - e.o.reach, w, e.o.reach)
+    const { left, top, reach, facing } = e.o
+    if (facing) ctx.strokeRect(facing > 0 ? left : left - reach, top, reach, h)
+    else ctx.strokeRect(x, top - reach, w, reach)
     ctx.setLineDash([])
   }
   if (active && selection.length === 1 && e.k === 'platforms') {
@@ -832,7 +858,8 @@ function outline(e, color, active) {
     }
 }
 // Curve into the middle of a gate, or into the face of a platform.
-function linkEnd({ left, top, width, length = gateLength }) {
+function linkEnd({ left, top, width, facing, length = gateLength }) {
+  if (facing) return [left - facing * 80, top + width / 2, left, top + width / 2]
   return width
     ? [left + width / 2, top - 60, left + width / 2, top + 11]
     : [left, top - 18, left, top - length * 0.6]
@@ -860,7 +887,7 @@ function draw(redraw = true) {
     ctx.stroke()
   }
   for (const p of level.pads)
-    for (const gate of [...level.gates, ...level.platforms])
+    for (const gate of [...level.gates, ...level.platforms, ...level.fans])
       if (p.channel === gate.channel && (links || selection.some((e) => e.o === p || e.o === gate))) {
         ctx.beginPath()
         ctx.moveTo(p.left, p.top - 15)

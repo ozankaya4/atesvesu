@@ -22,7 +22,7 @@ export const collections = [
 export const platformDepth = 22
 export const ballRadius = 16
 export const gateLength = 138
-export const channels = 5
+export const channels = 6
 const max = {
   floors: 160,
   slopes: 32,
@@ -100,7 +100,19 @@ function clean(key, o) {
     if (key === 'gems') return pos
   }
   pos.width = num(o.width, key === 'floors' ? 10 : 20)
-  if (key === 'fans') pos.reach = num(o.reach, 40, 640)
+  if (key === 'fans') {
+    pos.reach = num(o.reach, 40, 640)
+    // Only fans in a wall and switched fans carry these fields, so older drafts stay as they were.
+    if (o.facing !== undefined) {
+      check(o.facing === 1 || o.facing === -1)
+      pos.facing = o.facing
+    }
+    if (o.channel !== undefined) {
+      check(Number.isInteger(o.channel))
+      pos.channel = num(o.channel, 0, channels - 1)
+      pos.running = o.running !== false
+    }
+  }
   if (key === 'floors') pos.depth = num(o.depth, 8, 680)
   if (key === 'slopes' || key === 'ramps') pos.end = num(o.end, 0, 680)
   if (key === 'ramps') pos.ceiling = o.ceiling === true
@@ -213,7 +225,8 @@ export function validate(l) {
   for (const key of collections)
     for (const obj of l[key] || []) {
       const { left: x, top: y, width: w } = obj
-      if (x + w > 1200.001 || y + obj.depth > 686.001) add('Nesne alanın dışına taşıyor.', obj)
+      if ((x + w > 1200.001 && !obj.facing) || y + obj.depth > 686.001)
+        add('Nesne alanın dışına taşıyor.', obj)
       if (key === 'pulleys') {
         const [a, b] = obj.centers
         if (
@@ -268,9 +281,27 @@ export function validate(l) {
         add('Geçide aynı renkte bir kol veya düğme bağla.', obj)
       if (
         key === 'pads' &&
-        ![...l.gates, ...(l.platforms || [])].some((target) => target.channel === obj.channel)
+        ![...l.gates, ...(l.platforms || []), ...(l.fans || [])].some(
+          (target) => target.channel === obj.channel,
+        )
       )
-        add('Bu anahtara bağlı bir geçit veya platform yok.', obj)
+        add('Bu anahtara bağlı bir geçit, platform veya fan yok.', obj)
+      if (key === 'fans') {
+        if (obj.channel !== undefined && !l.pads.some((p) => p.channel === obj.channel))
+          add('Fana aynı renkte bir kol veya düğme bağla.', obj)
+        // The back of a fan in a wall sits in stone over its whole opening.
+        const backed = (down) =>
+          (x <= 0.01 && obj.facing > 0) ||
+          (x >= 1199.99 && obj.facing < 0) ||
+          l.floors.some(
+            (floor) =>
+              down > floor.top &&
+              down < floor.top + floor.depth &&
+              Math.abs((obj.facing > 0 ? floor.left + floor.width : floor.left) - x) < 0.01,
+          )
+        if (obj.facing && (y + w > 680 || ![y + 1, y + w / 2, y + w - 1].every(backed)))
+          add('Yan fanı bir duvarın yüzüne oturt.', obj)
+      }
       if (key === 'pads' && obj.lever) {
         // Room for pushing the handle over from its tip and for climbing across it.
         const [from, to] = obj.rest > 0 ? [x - 14, x + 40] : [x - 40, x + 14]
@@ -300,6 +331,7 @@ export function validate(l) {
         )
       if (
         !(hung && (obj.length ?? gateLength) < gateLength) &&
+        !(key === 'fans' && obj.facing) &&
         ['pools', 'pads', 'gates', 'fans'].includes(key) &&
         (!floorAt(x) || (['pools', 'fans'].includes(key) && (!floorAt(x + w) || !floorAt(x + w / 2))))
       )

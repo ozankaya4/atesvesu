@@ -44,6 +44,7 @@ export function mechanisms(level) {
     })),
     platforms: (level.platforms || []).map(() => ({ offset: 0, velocity: 0 })),
     seesaws: (level.seesaws || []).map(() => ({ angle: 0, velocity: 0, torque: 0 })),
+    fans: (level.fans || []).map((fan) => ({ power: Number(fanRuns(fan, 0)), turn: 0 })),
   }
 }
 
@@ -234,14 +235,25 @@ function movePlatform(level, state, shaft, drive) {
 // Air from a fan. The jet slows down with height, and the push follows the square of
 // the wind speed past the body, so a rider settles where the push equals the weight.
 const hoverWind = 3
-export function windAt({ top, reach }, feet, ticks) {
-  const share = Math.max(0, top - feet) / reach
+// A fan without a channel always runs. The switch of its channel stops it, or starts one that stood still.
+export const fanRuns = ({ channel, running = true }, active) =>
+  channel === undefined || !(active & (1 << channel)) === running
+const spinUp = 1 / 45
+function turnFan(fan, drive, active) {
+  const goal = Number(fanRuns(fan, active))
+  drive.power += clamp(goal - drive.power, -spinUp, spinUp)
+  drive.turn = (drive.turn + 0.35 * drive.power) % (2 * Math.PI)
+}
+const windPast = (reach, distance, ticks) => {
+  const share = Math.max(0, distance) / reach
   const gust = 1 + 0.025 * Math.sin(ticks * 0.047) + 0.015 * Math.sin(ticks * 0.113)
   return hoverWind * gust * Math.max(0, 1 + 0.8 * (1 - share ** 3))
 }
+export const windAt = ({ top, reach }, feet, ticks) => windPast(reach, top - feet, ticks)
 export function updraft(level, state, body, reach, feet, gravity) {
   let push = 0
-  for (const fan of level.fans || []) {
+  for (const [index, fan] of (level.fans || []).entries()) {
+    if (fan.facing) continue
     const right = fan.left + fan.width
     if (feet > fan.top + 0.01 || body.left + reach <= fan.left || body.left - reach >= right) continue
     const beneath = (top, bottom) => top >= feet - 0.01 && bottom < fan.top
@@ -252,13 +264,50 @@ export function updraft(level, state, body, reach, feet, gravity) {
       )
     if (sheltered) continue
     const exposed = (Math.min(right, body.left + reach) - Math.max(fan.left, body.left - reach)) / (2 * reach)
-    const wind = windAt(fan, feet, state.ticks)
+    const wind = windAt(fan, feet, state.ticks) * state.fans[index].power
     // Still air above the jet does not slow anyone down.
     if (!wind) continue
     const flow = wind + body.velocity
     push += (exposed * gravity * flow * Math.abs(flow)) / hoverWind ** 2
   }
   return push
+}
+
+// Air from a fan in a wall, as its speed past a body standing in the way: positive blows to the right.
+// `top` is the upper edge of such a fan and `width` its opening. Within `reach` nobody can walk against it.
+export function sidewind(level, state, body, feet, tall) {
+  let total = 0
+  const middle = feet - tall / 2
+  for (const [index, fan] of (level.fans || []).entries()) {
+    const { power } = state.fans[index]
+    const distance = (body.left - fan.left) * fan.facing
+    if (!fan.facing || !power || distance <= 0) continue
+    const inside = Math.min(fan.top + fan.width, feet) - Math.max(fan.top, feet - tall)
+    if (inside <= 0) continue
+    const between = (left, right, top, bottom) =>
+      top < middle &&
+      bottom > middle &&
+      Math.max(left, Math.min(fan.left, body.left)) < Math.min(right, Math.max(fan.left, body.left))
+    const sheltered =
+      level.floors.some((floor) =>
+        between(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth),
+      ) ||
+      state.crates.some(
+        (box) => box !== body && between(box.left - 23, box.left + 23, box.top - 46, box.top),
+      ) ||
+      level.gates.some((gate, gateIndex) => {
+        const span = gate.length ?? 138
+        return between(
+          gate.left - 16,
+          gate.left + 16,
+          gate.top - span,
+          gate.top - state.gates[gateIndex] * span,
+        )
+      })
+    if (sheltered) continue
+    total += (fan.facing * power * windPast(fan.reach, distance, state.ticks) * inside) / tall
+  }
+  return total
 }
 
 // A chain with a bar that is pinned to its end by the middle. The chain swings to and fro, and the
@@ -451,6 +500,9 @@ function stopAtEnds(device, key, limit) {
 export const basketTop = ({ top, offset = 0 }, side, travel) => (side ? top + offset - travel : top + travel)
 
 export function moveMachines(level, state, gravity) {
+  // A server that is still running the previous release sends no fans.
+  state.fans ||= mechanisms(level).fans
+  level.fans?.forEach((fan, index) => turnFan(fan, state.fans[index], state.active))
   const tracks = (level.slopes || []).map(({ left, top, width, end }) => {
     const grade = (end - top) / width
     return { left, top, width, grade, previous: top, oldGrade: grade, fixed: true, slick: true, ice: true }

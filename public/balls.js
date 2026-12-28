@@ -10,6 +10,7 @@ import {
   platformDepth,
   rampUnderside,
   updraft,
+  sidewind,
 } from './machines.js'
 
 const topSpeed = 8
@@ -464,6 +465,11 @@ export function moveBalls(level, state, scene, gravity, width, height) {
         ball.velocity = Math.max(ball.velocity, top - previous)
     const riders = influence(ball, state, gravity)
     current(level, ball)
+    const wind = sidewind(level, state, ball, ball.top, 2 * ballRadius)
+    if (wind) {
+      const flow = wind - ball.horizontal
+      ball.horizontal += (0.0027 * flow * Math.abs(flow)) / (1 + riders)
+    }
     // Stone catches less of the wind than a wooden crate.
     const lift = (updraft(level, state, ball, ballRadius, ball.top, gravity) * 0.5) / (1 + riders)
     quickest = Math.max(quickest, Math.abs(ball.horizontal), Math.abs(ball.velocity) + gravity)

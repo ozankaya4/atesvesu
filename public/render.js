@@ -23,7 +23,7 @@ const image = (path) => {
 const hall = image('hall.webp')
 const tone = ['#ff6030', '#20daff', '#91f147']
 const glow = ['#ffd14b', '#adffff', '#efff56']
-const metal = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493', '#6f9dff']
+export const metal = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493', '#6f9dff', '#f4f8ff']
 const context = document.querySelector('#game').getContext('2d')
 let brush = context
 const backdrop = document.createElement('canvas')
@@ -384,7 +384,37 @@ function gateLintel(gate, { upper, half }) {
   box(gate.left - half, upper, 2 * half, 16, '#665f3b', 4, '#221e19')
   box(gate.left - half + 3, upper + 2, 2 * half - 6, 4, metal[gate.channel], 2)
 }
-function fanHousing({ left, top, width }) {
+// Draws a fan as if it blew upwards from the origin. One in a wall is turned to its side.
+function atFan({ left, top, width, facing }, paint) {
+  brush.save()
+  brush.translate(left, facing < 0 ? top + width : top)
+  if (facing) brush.rotate((facing * Math.PI) / 2)
+  paint({ left: 0, top: 0, width })
+  brush.restore()
+}
+// The deep casing of a fan in a wall, with a bar behind the grille that holds the motor.
+function casing({ width }, channel) {
+  const color = metal[channel] || '#94794a'
+  box(0, 2, width, 38, fade(2, 38, '#0b1a1c', '#13282a', '#1d2c2c'), 3, '#0c1a1a', 3)
+  for (let wire = 9; wire < width - 4; wire += 9) box(wire, 4, 1.5, 24, '#55736f90', 0)
+  for (let wire = 9; wire < 28; wire += 8) box(3, wire, width - 6, 1.5, '#55736f90', 0)
+  poly(
+    [
+      [2, 24],
+      [10, 31],
+      [width - 10, 31],
+      [width - 2, 24],
+      [width - 2, 33],
+      [width - 8, 39],
+      [8, 39],
+      [2, 33],
+    ],
+    color,
+    '#1a1712',
+    2,
+  )
+}
+function fanHousing({ left, top, width }, hub) {
   const middle = left + width / 2
   box(
     left,
@@ -398,7 +428,16 @@ function fanHousing({ left, top, width }) {
   )
   box(left + 3, top - 5, width - 6, 3, '#d2e6da', 1)
   box(left + 8, top, width - 16, 8, '#0b1a1c', 3, '#94794a', 1.5)
-  box(middle - 11, top - 7, 22, 22, fade(top - 7, 22, '#ffe0a0', '#b6813b', '#6b4522'), 11, '#1a1712', 3)
+  box(
+    middle - 11,
+    top - 7 + hub,
+    22,
+    22,
+    fade(top - 7 + hub, 22, '#ffe0a0', '#b6813b', '#6b4522'),
+    11,
+    '#1a1712',
+    3,
+  )
 }
 function base(level) {
   brush = backdrop.getContext('2d')
@@ -429,7 +468,12 @@ function base(level) {
   for (const ramp of level.ramps || []) rampStone(level, ramp)
   for (const face of rampFaces(level)) rampFace(face)
   for (const shaft of level.platforms || []) if (shaft.sideways) platformGroove(shaft)
-  for (const fan of level.fans || []) fanHousing(fan)
+  for (const fan of level.fans || [])
+    atFan(fan, (shape) => {
+      if (fan.facing) casing(shape, fan.channel)
+      fanHousing(shape, fan.facing ? 31 : 0)
+      if (fan.channel !== undefined) box(8, -5, shape.width - 16, 3, metal[fan.channel], 1)
+    })
   for (const lift of level.lifts) {
     for (const offset of [15, lift.width - 15]) {
       const position = lift.left + offset
@@ -1160,22 +1204,32 @@ function platform(shaft, offset, active) {
 }
 
 // The blades flicker in the grille while streaks climb the jet and slow down with it.
-function breeze(level, { left, top, width, reach }, time) {
+function breeze(level, fan, { left, top, width }, time, { power, turn }) {
+  const { reach } = fan
   const middle = left + width / 2
   for (let blade = 0; blade < 5; blade++) {
-    const turn = Math.sin(time * 21 + (blade * Math.PI) / 2.5)
-    box(middle + turn * (width / 2 - 14) - 5, top + 2, 10, 4, turn > 0 ? '#8fb3ad' : '#55736f', 2)
+    const angle = fan.channel === undefined ? time * 21 : turn
+    const side = Math.sin(angle + (blade * Math.PI) / 2.5)
+    box(middle + side * (width / 2 - 14) - 5, top + 2, 10, 4, side > 0 ? '#8fb3ad' : '#55736f', 2)
   }
+  if (power < 0.02) return
   // Stone shelters only what is right above it, as in the physics.
+  const blocks = level.floors.map((floor) => {
+    const right = floor.left + floor.width
+    const bottom = floor.top + floor.depth
+    if (!fan.facing) return [floor.left - fan.left, right - fan.left, fan.top - bottom]
+    return fan.facing > 0
+      ? [floor.top - fan.top, bottom - fan.top, floor.left - fan.left]
+      : [fan.top + width - bottom, fan.top + width - floor.top, fan.left - right]
+  })
   const heightAt = (column) =>
     Math.min(
       reach * 1.12,
-      ...level.floors
+      ...blocks
         .filter(
-          (floor) =>
-            floor.left <= column && floor.left + floor.width >= column && floor.top + floor.depth < top,
+          ([from, to, distance]) => from <= column && to >= column && distance > (fan.facing ? -0.01 : 0),
         )
-        .map((floor) => top - floor.top - floor.depth),
+        .map(([, , distance]) => Math.max(0, distance)),
     )
   brush.save()
   // Thin slices that fade towards both edges, so the jet has no visible border.
@@ -1184,8 +1238,8 @@ function breeze(level, { left, top, width, reach }, time) {
     const strength = Math.sin((Math.PI * (slice + 0.5)) / slices)
     const height = heightAt(left + ((slice + 0.5) * width) / slices)
     const haze = brush.createLinearGradient(0, top, 0, top - height)
-    haze.addColorStop(0, 'rgba(201,255,240,' + 0.2 * strength + ')')
-    haze.addColorStop(0.7, 'rgba(201,255,240,' + 0.07 * strength + ')')
+    haze.addColorStop(0, 'rgba(201,255,240,' + 0.2 * strength * power + ')')
+    haze.addColorStop(0.7, 'rgba(201,255,240,' + 0.07 * strength * power + ')')
     haze.addColorStop(1, 'transparent')
     brush.fillStyle = haze
     brush.fillRect(left + (slice * width) / slices, top - height, width / slices, height)
@@ -1200,7 +1254,7 @@ function breeze(level, { left, top, width, reach }, time) {
     const lower = top - 8 - climb * (height - 12)
     const long = 10 + 22 * (1 - phase)
     const sway = 3 * Math.sin(time * 5 + streak * 2 + phase * 7)
-    brush.globalAlpha = 0.5 * Math.sin(Math.PI * Math.min(1, phase * 1.05))
+    brush.globalAlpha = 0.5 * power * Math.sin(Math.PI * Math.min(1, phase * 1.05))
     brush.strokeStyle = streak % 3 ? '#d8fff4' : '#ffffff'
     brush.lineWidth = 1.4 + (streak % 3) * 0.5
     brush.beginPath()
@@ -1310,7 +1364,9 @@ export function render(level, state, me, time, effects) {
   }
   level.pools.forEach((spot) => pool(spot, time))
   level.exits.forEach((spot, role) => door(spot, role, state.players[role].door, time))
-  for (const fan of level.fans || []) breeze(level, fan, time)
+  level.fans?.forEach((fan, index) =>
+    atFan(fan, (shape) => breeze(level, fan, shape, time, state.fans?.[index] || { power: 1, turn: 0 })),
+  )
   mechanisms(level, state)
   for (const [index, pad] of level.pads.entries()) {
     if (pad.lever)

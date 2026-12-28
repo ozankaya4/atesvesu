@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { begin, advance, speed } from '../public/physics.js'
 import { along, basketTop, swingBar } from '../public/machines.js'
+import { normalize, validate } from '../admin/model.js'
 
 const scene = (parts = {}) => ({
   id: 1,
@@ -421,4 +422,139 @@ test('landing on a bar at a run does not kick it back', () => {
   assert.ok(state.players[0].grounded)
   advance(level, state, [2, 0])
   assert.ok(state.swings[0].velocity > -0.0015, 'bar moved at ' + state.swings[0].velocity)
+})
+
+// A fan in the face of a wall that blows to the right along the floor.
+const wall = { left: 100, top: 400, width: 100, depth: 240 }
+const wallFan = { left: 200, top: 540, width: 100, reach: 300, facing: 1 }
+const windy = (parts = {}, fan = {}) =>
+  scene({
+    floors: [{ left: 0, top: 640, width: 1200, depth: 40 }, wall],
+    fans: [{ ...wallFan, ...fan }],
+    ...parts,
+  })
+const stand = (state, left, top = 640) => Object.assign(state.players[0], { left, top, grounded: true })
+
+test('nobody walks or jumps against a side fan within its reach', () => {
+  for (const left of [260, 380, 480])
+    for (const keys of [1, 5]) {
+      // Tall enough that a jump does not lead over the wind.
+      const level = windy({}, { top: 460, width: 180 })
+      const state = begin(level)
+      const walker = stand(state, left)
+      run(level, state, 400, [keys, 0], () => assert.ok(walker.left > left - 14, 'got to ' + walker.left))
+      assert.ok(walker.left > 480, 'held at ' + walker.left)
+      assert.ok(Math.abs(walker.horizontal) < 4)
+    }
+})
+test('a side fan pushes whoever stands in front of it, and hurries on whoever walks along', () => {
+  const level = windy()
+  const travelled = [0, 2].map((keys) => {
+    const state = begin(level)
+    const walker = stand(state, 240)
+    run(level, state, 90, [keys, 0])
+    return walker.left - 240
+  })
+  assert.ok(travelled[0] > 60, 'pushed ' + travelled[0])
+  assert.ok(travelled[1] > 220 && travelled[1] < 340, 'walked ' + travelled[1])
+})
+test('the wind of a side fan stays in front of its opening and behind no stone', () => {
+  const still = (level, left, top = 640) => {
+    const state = begin(level)
+    const actor = stand(state, left, top)
+    run(level, state, 120)
+    return Math.abs(actor.left - left) < 0.01
+  }
+  const post = { left: 330, top: 560, width: 20, depth: 80 }
+  const ledge = { left: 300, top: 530, width: 200, depth: 10 }
+  assert.ok(still(windy(), 60), 'behind the fan')
+  assert.ok(still(windy({ floors: [...windy().floors, post] }), 400), 'behind a post')
+  assert.ok(still(windy({ floors: [...windy().floors, ledge] }), 400, 530), 'above the opening')
+  assert.ok(!still(windy(), 400))
+  const far = windy()
+  const state = begin(far)
+  const walker = stand(state, 900)
+  run(far, state, 200, [1, 0])
+  assert.ok(walker.left < 660, 'the wind reaches too far')
+})
+test('a fan that blows to the left is the mirror image', () => {
+  const path = (level, left, keys) => {
+    const state = begin(level)
+    const actor = stand(state, left)
+    run(level, state, 200, [keys, 0])
+    return actor.left
+  }
+  const mirrored = windy(
+    {
+      floors: [
+        { left: 0, top: 640, width: 1200, depth: 40 },
+        { ...wall, left: 1000 },
+      ],
+    },
+    { left: 1000, facing: -1 },
+  )
+  assert.ok(Math.abs(path(windy(), 300, 5) - (1200 - path(mirrored, 900, 6))) < 0.001)
+})
+test('a switch stops one fan and starts another, and the wind takes a moment to follow', () => {
+  const pads = [{ left: 700, top: 640, lever: true, channel: 0, rest: -1 }]
+  for (const running of [true, false]) {
+    const level = windy({ pads }, { channel: 0, running })
+    const state = begin(level)
+    assert.equal(state.fans[0].power, Number(running))
+    state.latches = 1
+    state.levers[0] = 1
+    run(level, state, 10)
+    assert.ok(state.fans[0].power > 0.1 && state.fans[0].power < 0.9)
+    run(level, state, 60)
+    assert.equal(state.fans[0].power, Number(!running))
+    const walker = stand(state, 400)
+    run(level, state, 200, [1, 0])
+    assert.equal(walker.left < 230, running)
+  }
+  const lifted = scene({
+    pads,
+    fans: [{ left: 540, top: 640, width: 120, reach: 200, channel: 0, running: false }],
+  })
+  const state = begin(lifted)
+  const rider = stand(state, 600)
+  run(lifted, state, 60)
+  assert.equal(rider.top, 640)
+  state.latches = 1
+  state.levers[0] = 1
+  run(lifted, state, 300)
+  assert.ok(rider.top < 500, 'floats at ' + rider.top)
+})
+test('a side fan rolls a ball away and slides a crate that stands close to it', () => {
+  const level = windy({ balls: [{ left: 320, top: 640 }] })
+  const state = begin(level)
+  run(level, state, 200)
+  assert.ok(state.balls[0].left > 500, 'ball at ' + state.balls[0].left)
+  const crates = [240, 460].map((left) => {
+    const boxed = windy({ crates: [{ left, top: 640 }] })
+    const slid = begin(boxed)
+    run(boxed, slid, 200)
+    return slid.crates[0].left - left
+  })
+  assert.ok(crates[0] > 20, 'crate moved ' + crates[0])
+  assert.ok(crates[1] < 8, 'crate moved ' + crates[1])
+})
+test('the editor keeps the fields of side fans and of switched fans, and checks their place', () => {
+  const level = {
+    ...windy({ pads: [{ left: 700, top: 640, lever: true, channel: 5, rest: -1 }] }),
+    name: 'Fan',
+    hint: '',
+  }
+  level.spawns = [30, 70].map((left) => ({ left, top: 640, face: 1 }))
+  const messages = (fan) =>
+    validate(normalize({ ...level, fans: [fan] }, level)).map((issue) => issue.message)
+  const fan = { ...wallFan, channel: 5, running: true }
+  assert.deepEqual(normalize({ ...level, fans: [fan] }, level).fans, [fan])
+  assert.deepEqual(messages(fan), [])
+  assert.deepEqual(messages({ ...fan, left: 230 }), ['Yan fanı bir duvarın yüzüne oturt.'])
+  assert.deepEqual(messages({ ...fan, facing: -1 }), ['Yan fanı bir duvarın yüzüne oturt.'])
+  assert.ok(messages({ ...fan, channel: 2 }).includes('Fana aynı renkte bir kol veya düğme bağla.'))
+  assert.throws(() => normalize({ ...level, fans: [{ ...fan, facing: 2 }] }, level))
+  assert.throws(() => normalize({ ...level, fans: [{ ...fan, channel: 6 }] }, level))
+  const plain = { left: 540, top: 640, width: 120, reach: 200 }
+  assert.deepEqual(normalize({ ...level, fans: [plain] }, level).fans, [plain])
 })

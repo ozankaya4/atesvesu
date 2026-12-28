@@ -21,6 +21,7 @@ export const palette = [
   ['swings', 'Salıncak', { width: 115, drop: 110, start: 0 }],
   ['fans', 'Fan', { width: 104, reach: 240 }],
   ['balls', 'Top', {}],
+  ['fans', 'Yan fan', { width: 100, reach: 300, facing: 1 }],
 ]
 export const sloped = (k) => k === 'slopes' || k === 'ramps'
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
@@ -42,6 +43,7 @@ export function type({ k, o, i }) {
       (n === undefined || n === i) &&
       base.role === o.role &&
       base.lever === o.lever &&
+      (k !== 'fans' || !base.facing === !o.facing) &&
       base.ceiling === o.ceiling,
   )
 }
@@ -80,6 +82,7 @@ export function bounds({ k, o }) {
       ]
     }
     case 'fans':
+      if (o.facing) return [o.facing > 0 ? x - 34 : x - 6, y, 40, w]
       return [x, y - 12, w, 28]
     case 'pulleys':
       return [
@@ -162,6 +165,12 @@ export function handles({ k, o }) {
       [o.center + w / 2, y, 'r'],
     ]
   if (k === 'gates') return [[x, y - (o.length ?? gateLength), 'length']]
+  if (k === 'fans' && o.facing)
+    return [
+      [x, y, 'upper'],
+      [x, y + w, 'lower'],
+      [x + o.facing * o.reach, y + w / 2, 'air'],
+    ]
   if (!w) return []
   const mid = y + (o.depth || 16) / 2
   const h = [
@@ -203,6 +212,11 @@ export function resize(entry, src, key, x, y) {
     const across = x > o.left + o.width / 2 ? Math.max(5, right) : Math.min(-5, x - o.left)
     o.travel = fitTravel(o, Math.round(o.sideways ? across : y - platformDepth / 2 - o.top))
   } else if (key === 'length') o.length = clamp(Math.round(o.top - y), 40, gateLength)
+  else if (key === 'upper') {
+    o.top = clamp(y, 0, src.top + src.width - 20)
+    o.width = src.top + src.width - o.top
+  } else if (key === 'lower') o.width = clamp(y - o.top, 20, 680 - o.top)
+  else if (key === 'air' && o.facing) o.reach = clamp(Math.round((x - o.left) * o.facing), 40, 640)
   else if (key === 'air') o.reach = clamp(Math.round(o.top - y), 40, Math.max(40, Math.min(640, o.top)))
   else if (k === 'swings') {
     const sine = Math.sin(o.start)
@@ -254,6 +268,8 @@ export function create(index, x, y) {
   } else if (k === 'seesaws') {
     delete o.left
     o.center = clamp(x, 155, 1045)
+  } else if (o.facing && o.width) {
+    o.top = clamp(y - o.width / 2, 0, 680 - o.width)
   } else if (o.width) {
     o.left = clamp(x - o.width / 2, 0, 1200 - o.width)
     if (sloped(k)) {
@@ -333,6 +349,11 @@ export function magnet(level, group, range) {
         fitX(a - x)
         fitX(a - x - w)
       }
+    // The mouth of a fan in a wall lies in the face of the stone.
+    if (k === 'fans' && o.facing) {
+      if (o.top < f.top + f.depth && o.top + o.width > f.top) fitX((o.facing > 0 ? r : l) - o.left)
+      continue
+    }
     if (x + w >= l - range && x <= r + range) {
       if (k === 'gems') {
         const bottom = o.top + 16

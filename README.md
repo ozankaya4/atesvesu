@@ -22,6 +22,8 @@
 - **Platform** aynı renkteki kol veya düğme çalışınca hareket değeri kadar gider, bırakılınca döner. Altındaki veya tavana sıkışacak biri varsa bekler. **Hareket yönü** ayarı “Sağa ve sola” olan platform yana kayar, taşın içinden geçer, üstündekini taşır ve önünde duran biri varsa bekler. Duvara gelen yolcu duvarın önünde kalır.
 - **Salıncak** zincirin ucundaki halkanın çevresinde serbestçe dönen bir tahtadır. Ortadan uzakta duran onu gittikçe eğer ve sonunda kayar. Boş kalan tahta dönmeyi sürdürür, bir süre sonra yeniden düzelir. Koşmaya başlaman zinciri geriye iter, zıplarken salıncağın hızı sana geçer.
 - **Fan** üstündekini rüzgârla kaldırır. Süzülme yüksekliğinde itme ağırlığa eşitlenir. Araya giren zemin veya kutu rüzgârı keser, kutular daha alçakta süzülür.
+- **Yan fan** bir duvarın yüzüne oturur ve yana eser. Menzili içinde kimse ona karşı yürüyemez. Araya giren zemin, kutu veya kapalı geçit rüzgârı keser.
+- **Çalışma** ayarıyla bir fan hep çalışır ya da aynı renkteki kol veya düğmeyle durur veya başlar.
 - **Top** ağır bir taş küredir. Rampadan kendiliğinden yuvarlanır, düz zeminde yandan itince giderek hızlanır ve bırakınca uzun süre yuvarlanır. Çukurdaki düğmenin üstünde durup onu basılı tutar. Tam tepesinde durabilir ve oradan zıplayabilirsin, kenarına basarsan kayarsın. Zehirde yavaşlayan top gittiği yöne sürüklenerek karşıya geçer, duran top yakın kıyıya çıkar.
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir.
 - **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu, top ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir.
