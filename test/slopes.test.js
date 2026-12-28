@@ -2,7 +2,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { begin, advance, predict, actorHeight, actorRadius, jumpSpeed, speed } from '../public/physics.js'
-import { climbable, handleRise, handles, leverDuration, leverStrike } from '../public/machines.js'
+import {
+  climbable,
+  handleRise,
+  handles,
+  leverDuration,
+  leverStrike,
+  rampUnderside,
+} from '../public/machines.js'
 
 const ground = { left: 0, top: 640, width: 1200, depth: 40 }
 const scene = (parts = {}) => ({
@@ -431,4 +438,39 @@ test('the page predicts slopes, crates and levers exactly as the server moves th
     }
   }
   assert.ok(throws > 10 && climbs > 200, `${throws} throws, ${climbs} ticks on a handle`)
+})
+
+test('a head that glides down a sloped ceiling stays below it where the next piece begins', () => {
+  const ramps = [
+    { left: 520, top: 440, width: 40, end: 470, ceiling: true },
+    { left: 560, top: 470, width: 60, end: 520, ceiling: true },
+  ]
+  const mirrored = ({ left: start, top, width, end }) => ({
+    left: 1200 - start - width,
+    top: end,
+    width,
+    end: top,
+    ceiling: true,
+  })
+  for (const side of [1, -1]) {
+    const pieces = side > 0 ? ramps : ramps.map(mirrored)
+    const level = scene({ ramps: pieces })
+    for (let start = 521; start < 548; start++)
+      for (let gap = 0; gap < 4; gap += 0.5) {
+        const state = begin(level)
+        const [actor] = state.players
+        const position = side > 0 ? start : 1200 - start
+        const roof = rampUnderside(pieces[0], position, actorRadius)
+        Object.assign(actor, { left: position, top: roof + actorHeight + gap, grounded: false, grace: 0 })
+        actor.horizontal = side * speed
+        run(level, state, 40, [towards(side), 0], () => {
+          for (const ramp of pieces) {
+            const beside =
+              actor.left + actorRadius <= ramp.left || actor.left - actorRadius >= ramp.left + ramp.width
+            const depth = rampUnderside(ramp, actor.left, actorRadius) - actor.top + actorHeight
+            assert.ok(beside || depth < 0.02, 'head ' + depth + ' inside the ceiling from ' + start)
+          }
+        })
+      }
+  }
 })
