@@ -10,7 +10,13 @@ test('design 7 can be finished with every gem', () => {
   assert.deepEqual(validate(level), [])
   const { state, go, wait, leap, until, finish } = player(level)
   const [firstBall, secondBall, thirdBall] = state.balls
-  // Water drops past the tip of the slab, jumps to the ledge and rolls the first ball into the shaft.
+  // Fire sends the middle ball onto the red button. The red gate turns and covers the pit.
+  // Whoever keeps steering lands on the slope across the gap, so they let go on the way down.
+  until(0, 1, (actor) => actor.left < 742 && !actor.grounded)
+  until(0, 0, (actor) => actor.grounded)
+  until(0, 1, () => secondBall.top > 190)
+  until(0, 0, () => state.gates[0] === 1)
+  // Water drops past the tip of the slab, jumps to the ledge and rolls the first ball into the green pit.
   until(1, 1, (actor) => actor.top > 100.5 && actor.grounded)
   go(1, 88)
   until(1, 2, (actor) => actor.left > 108)
@@ -18,17 +24,14 @@ test('design 7 can be finished with every gem', () => {
   go(1, 121)
   leap(1, 1, [170, 230, 154])
   until(1, 2, () => firstBall.top > 170)
-  // Fire sends the second ball into the channel. It waits beside the plug.
-  // Whoever keeps steering lands on the slope across the gap, so they let go on the way down.
-  until(0, 1, (actor) => actor.left < 742 && !actor.grounded)
-  until(0, 0, (actor) => actor.grounded)
-  until(0, 1, () => secondBall.top > 190)
+  until(1, 0, () => state.gates[1] === 1)
+  // The right ball rolls across both covered pits onto the purple button.
   go(0, 740)
   leap(0, 1, [757, 850, 90, 12], true)
   go(0, 800)
   leap(0, 1, [944, 975, 85, 14], true)
   until(0, 2, () => thirdBall.top > 90)
-  // Down past the arm, over the poison and up to the button that lifts the plug.
+  // Down past the arm, over the poison and up to the button that opens the gem room.
   until(0, 1, (actor) => actor.top > 100 && actor.left < 910 && actor.grounded)
   until(0, 2, (actor) => actor.top > 300 && actor.grounded)
   go(0, 1020)
@@ -37,8 +40,7 @@ test('design 7 can be finished with every gem', () => {
   leap(0, -1, [738, 770, 276])
   leap(0, 1, [790, 890, 218, 9])
   go(0, 857)
-  until(0, 0, () => secondBall.top > 510)
-  wait(30)
+  until(0, 0, () => state.gates[2] === 1 && state.gates[4] === 1)
   // Water goes down the slalom on the left and climbs into the lever room.
   until(1, 1, (actor) => actor.left < 170 && actor.top > 200 && actor.grounded)
   until(1, 2, (actor) => actor.top > 280 && actor.grounded)
@@ -50,9 +52,9 @@ test('design 7 can be finished with every gem', () => {
   // The lever stands in a dead end. Whoever turns round behind it pulls it on the way out.
   go(1, 440)
   until(1, 2, (actor) => actor.top === 666)
-  assert.equal(state.latches, 16)
+  assert.equal(state.latches, 32)
   go(1, 620)
-  // Under the hanging stone, through the lower door and up to the gem.
+  // Under the hanging stone, below the white gate and up to the gem while Fire holds the blue gate.
   go(1, 1150)
   leap(1, -1, [1066, 1126, 580, 28])
   go(1, 960)
@@ -84,46 +86,60 @@ test('design 7 can be finished with every gem', () => {
   finish()
 })
 
-test('the balls of design 7 fill every pit in whatever order they are pushed', () => {
-  const level = design(7)
-  // Water has the first ball, Fire the other two and the inner button.
-  const tasks = [
-    { role: 1, left: 215, top: 154, keys: 2 },
-    { role: 0, left: 640, top: 178, keys: 1 },
-    { role: 0, left: 1005, top: 74, keys: 2 },
-    { role: 0, left: 857, top: 226, keys: 0 },
-  ]
-  const orders = tasks.flatMap((task, first) =>
-    tasks.flatMap((next, second) =>
-      tasks.flatMap((other, third) =>
-        new Set([first, second, third]).size === 3
-          ? [[first, second, third, 6 - first - second - third]]
-          : [],
-      ),
-    ),
-  )
-  assert.equal(orders.length, 24)
-  for (const order of orders) {
-    const state = begin(level)
-    // Whoever pressed the inner button too early goes back to it.
-    for (const index of [...order, 3]) {
-      const { role, left, top, keys } = tasks[index]
-      Object.assign(state.players[role], { left, top, horizontal: 0, velocity: 0, grounded: true })
-      const ball = state.balls[index]
-      for (let time = 0; time < 500; time++) {
-        const pressed = ball && Math.abs(ball.top - top) < 12 ? keys : 0
-        advance(level, state, role ? [0, pressed] : [pressed, 0])
-      }
+// Rolls the balls in this order. Each spot is a share of the room there is to push from.
+const tasks = [
+  { role: 1, left: 209, span: 25, top: 154, keys: 2 },
+  { role: 0, left: 625, span: 40, top: 178, keys: 1 },
+  { role: 0, left: 995, span: 25, top: 74, keys: 2 },
+]
+function rolled(level, order, share, pause) {
+  const state = begin(level)
+  for (const index of order) {
+    const { role, left, span, top, keys } = tasks[index]
+    Object.assign(state.players[role], { left: left + share * span, top, horizontal: 0, velocity: 0 })
+    const ball = state.balls[index]
+    for (let time = 0; time < pause; time++) {
+      const pressed = Math.abs(ball.top - top) < 12 ? keys : 0
+      advance(level, state, role ? [0, pressed] : [pressed, 0])
     }
-    for (let time = 0; time < 1500; time++) advance(level, state, [0, 0])
-    const [first, second, third] = state.balls
-    const name = 'order ' + order.map((index) => index + 1).join(' ')
-    // Buttons 1, 2 and 3 are the two pits and the slot.
-    assert.equal(state.active & 14, 14, name)
-    assert.ok(second.left > 610 && second.left < 670 && second.top > 510, name)
-    const pits = [first.left, third.left].sort((one, other) => one - other)
-    assert.ok(pits[0] < 268 && pits[1] > 300 && pits[1] < 340, name)
   }
+  for (let time = 0; time < 700; time++) advance(level, state, [0, 0])
+  return state
+}
+
+test('the balls of design 7 fill every pit once the middle one lies on the red button', () => {
+  const level = design(7)
+  for (const order of [
+    [0, 1, 2],
+    [1, 0, 2],
+    [1, 2, 0],
+  ])
+    for (const share of [0.1, 0.5, 0.9])
+      for (const pause of [330, 520]) {
+        const { gates, balls } = rolled(level, order, share, pause)
+        const name = 'order ' + order + ' from ' + share + ' after ' + pause
+        assert.deepEqual(gates.slice(0, 3), [1, 1, 1], name)
+        assert.ok(balls[1].left > 640 && balls[1].top > 510, name)
+        const pits = [balls[0].left, balls[2].left].sort((one, other) => one - other)
+        assert.ok(pits[0] < 268 && pits[1] > 300 && pits[1] < 340, name)
+      }
+})
+
+test('the right ball of design 7 falls onto the red button when it comes first', () => {
+  const level = design(7)
+  for (const order of [
+    [2, 0, 1],
+    [2, 1, 0],
+    [0, 2, 1],
+  ])
+    for (const share of [0.1, 0.9]) {
+      const { gates, balls } = rolled(level, order, share, 520)
+      const name = 'order ' + order + ' from ' + share
+      assert.ok(balls[2].left > 640 && balls[2].top > 510, name)
+      // The middle ball stays on the red gate, so the purple one keeps the lever room shut.
+      assert.ok(Math.abs(balls[1].top - 425) < 0.5 && balls[1].left > 616 && balls[1].left < 700, name)
+      assert.deepEqual(gates.slice(0, 3), [1, 1, 0], name)
+    }
 })
 
 test('the lever of design 7 stays pulled however far the player walks in', () => {
@@ -136,7 +152,7 @@ test('the lever of design 7 stays pulled however far the player walks in', () =>
     Object.assign(water, { left: 535, top: 592, horizontal: 0, velocity: 0, grounded: true })
     for (let time = 0; time < 300 && water.left > turn; time++) advance(level, state, [0, 1])
     for (let time = 0; time < 300 && water.top < 660; time++) advance(level, state, [0, 2])
-    assert.equal(state.latches, 16, 'turned at ' + turn)
+    assert.equal(state.latches, 32, 'turned at ' + turn)
   }
 })
 
@@ -146,9 +162,9 @@ test('the handle in design 7 is climbed both ways and never shuts anyone in', ()
   // The pits have opened the door for good. The last two turn round before the tip of the handle.
   const opened = 1 << level.gates[2].channel
   for (const [turn, thrown] of [
-    [412, 16],
-    [440, 16],
-    [478, 16],
+    [412, 32],
+    [440, 32],
+    [478, 32],
     [486, 0],
     [500, 0],
   ]) {
@@ -225,13 +241,16 @@ test('the outer balls of design 7 never jam when they reach the pits together', 
   const level = design(7)
   for (let delay = 65; delay <= 115; delay++) {
     const state = begin(level)
-    Object.assign(state.players[1], { left: 209 + (delay % 13), top: 154 })
-    Object.assign(state.players[0], { left: 999 + (delay % 7), top: 74 })
-    for (let time = 0; time < 1300 && (state.active & 6) !== 6; time++) {
+    Object.assign(state.players[0], { left: 640, top: 178 })
+    for (let time = 0; time < 400; time++) advance(level, state, [state.balls[1].top < 190 ? 1 : 0, 0])
+    Object.assign(state.players[1], { left: 209 + (delay % 13), top: 154, horizontal: 0 })
+    Object.assign(state.players[0], { left: 999 + (delay % 7), top: 74, horizontal: 0 })
+    const full = () => state.gates[1] === 1 && state.gates[2] === 1
+    for (let time = 0; time < 1500 && !full(); time++) {
       const first = time >= delay && state.balls[0].top < 156 ? 2 : 0
       const third = state.balls[2].top < 76 ? 2 : 0
       advance(level, state, [third, first])
     }
-    assert.equal(state.active & 6, 6, 'left ball ' + delay + ' ticks later')
+    assert.ok(full(), 'left ball ' + delay + ' ticks later')
   }
 })
