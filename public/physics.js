@@ -1050,21 +1050,27 @@ function motion(level, state, role, keys, tracks) {
       player.bump = 11
     }
   }
-  if (!player.grounded)
-    for (const ramp of ceilings(level)) {
+  if (!player.grounded) {
+    const roofs = ceilings(level)
+    const below = (ramp) => player.top - actorHeight >= rampUnderside(ramp, start, actorRadius) - 0.01
+    // Below one piece of a sloped ceiling the head is also below the next one that goes on downwards from it.
+    const leadsInto = (piece, ramp) =>
+      (piece.left + piece.width === ramp.left && piece.end === ramp.top && ramp.end > ramp.top) ||
+      (ramp.left + ramp.width === piece.left && ramp.end === piece.top && ramp.top > ramp.end)
+    const comesFrom = (ramp) =>
+      !covers(ramp, start, actorRadius) &&
+      roofs.some((piece) => leadsInto(piece, ramp) && covers(piece, start, actorRadius) && below(piece))
+    for (const ramp of roofs) {
       if (target + actorRadius <= ramp.left || target - actorRadius >= ramp.left + ramp.width) continue
       const bottom = rampUnderside(ramp, target, actorRadius)
-      if (
-        player.top - actorHeight < rampUnderside(ramp, start, actorRadius) - 0.01 ||
-        next - actorHeight >= bottom
-      )
-        continue
+      if (next - actorHeight >= bottom || !(below(ramp) || comesFrom(ramp))) continue
       next = bottom + actorHeight
       if (player.velocity < 0) {
         player.velocity = 0
         player.bump = 11
       }
     }
+  }
   function catchOn(left, span, top, previous = top) {
     if (
       target <= left - actorRadius ||
