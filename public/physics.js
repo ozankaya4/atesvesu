@@ -11,6 +11,7 @@ import {
   climbable,
   leverDuration,
   leverStrike,
+  leverCatch,
   crown,
   ballRadius,
   rampUnderside,
@@ -27,13 +28,12 @@ export const leftKey = 1,
 // Distances are in canvas pixels. Both modes advance at 60 Hz.
 export const speed = 2.25
 export const jumpSpeed = 3.93
-export { actorHeight, actorRadius, leverDuration, leverStrike }
+export { actorHeight, actorRadius, leverDuration, leverStrike, leverCatch }
 export const closeAfter = 37
 export const finishDuration = closeAfter + 17
 export const gateLength = 138
 // A gate in a low doorway has its own length.
 export const gateSpan = (gate) => gate.length ?? gateLength
-export const leverCatch = 21
 export const plateEdge = 38
 export const plateFace = 16
 export const plateHeight = 16
@@ -232,8 +232,11 @@ const handleReach = (tick) => 32 * Math.sin(0.85 * leverAngle(tick))
 function holdBehind(level, state, pad, index, body) {
   const lean = state.levers[index]
   if (state.leverTicks[index] >= leverStrike || Math.abs(body.top - pad.top) >= 3) return
-  const room = (pad.left - body.left) * lean
-  if (room >= 0 && body.horizontal * lean > room && climbable(level, pad, lean)) body.horizontal = room * lean
+  const room = Math.abs(pad.left - body.left)
+  const ahead = Math.sign(pad.left - body.left) || Math.sign(body.horizontal)
+  // From the other side the way leads over the old handle until the catch lets go.
+  if (ahead !== lean && state.leverTicks[index] < leverCatch) return
+  if (body.horizontal * ahead > room && climbable(level, pad, lean)) body.horizontal = room * ahead
 }
 function resistance(level, state, role, direction) {
   const body = state.players[role]
@@ -699,6 +702,9 @@ function motion(level, state, role, keys, tracks) {
     player.horizontal = clamp(player.horizontal + downhill + thrust, -speed * 1.3, speed * 1.3)
     if (player.horizontal * ascent > climb)
       player.horizontal = approach(player.horizontal, ascent * climb, 0.1)
+    // Too little to hold anyone, but enough to end the swinging between two slopes.
+    if (!direction)
+      player.horizontal = approach(player.horizontal, 0, Math.min(0.004, Math.abs(downhill) / 2))
   } else {
     const turning = direction * player.horizontal < 0
     let acceleration = ground ? 0.047 + (0.035 * Math.abs(player.horizontal)) / speed : 0.058
@@ -750,6 +756,11 @@ function motion(level, state, role, keys, tracks) {
     for (const track of tracks) {
       const underside = track.top + platformDepth
       if (track.solid && covers(track, target, foot) && player.top > track.top)
+        if (player.top - actorHeight >= underside - 0.01 && head < underside - 0.01) target = start
+    }
+    for (const [index, gate] of level.gates.entries()) {
+      const underside = gate.top - state.gates[index] * gateSpan(gate)
+      if (state.gates[index] < 1 && Math.abs(target - gate.left) < 16 + foot && player.top > underside)
         if (player.top - actorHeight >= underside - 0.01 && head < underside - 0.01) target = start
     }
   }
@@ -1217,7 +1228,13 @@ export function advance(level, state, inputs) {
     moveBalls(level, state, surroundings(level, state, tracks, before), gravity, width, height)
   const walkable = [...tracks, ...handles(level, state)]
   for (const [role, player] of state.players.entries()) {
-    motion(level, state, role, inputs[role], walkable)
+    motion(
+      level,
+      state,
+      role,
+      inputs[role],
+      walkable.filter((track) => track.pusher !== role),
+    )
     if (player.top > height + 45 || (player.pool >= 0 && level.pools[player.pool].role !== role)) {
       state.dead = role
       return

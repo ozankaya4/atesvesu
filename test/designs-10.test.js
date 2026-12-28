@@ -318,7 +318,7 @@ test('the ball of design 10 stays on the fifth floor when it is headed back over
   // One pushes the ball off, the other jumps below the shelf and heads it back up.
   for (const role of [0, 1])
     for (let first = 66 + 2 * role; first < 100; first += 4)
-      for (const rhythm of [42, 45, 52])
+      for (const rhythm of [43, 49, 55])
         for (const stop of [25, 30]) {
           const below = [1184, 162.2]
           const state = stage(level, role ? [1080, 74] : below, role ? below : [1080, 74])

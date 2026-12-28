@@ -330,6 +330,54 @@ test('under a low ceiling a lever can still be thrown from both sides', () => {
       throwsBothWays(level, `rest ${rest}, room ${room}`)
     }
 })
+test('nobody slips past a lever while the partner is pushing it', () => {
+  for (let wait = 0; wait < 60; wait += 4)
+    for (const hold of [6, 14, 18, 26, 60]) {
+      const level = withLever(1)
+      const state = begin(level)
+      const [driver, walker] = state.players
+      Object.assign(driver, { left: pivot + 55 })
+      Object.assign(walker, { left: pivot - 60 })
+      let highest = 640
+      for (let tick = 0; tick < 240 && walker.left < pivot + 26; tick++) {
+        advance(level, state, [tick >= wait && tick < wait + hold ? left : 0, right])
+        if (walker.left > pivot) highest = Math.min(highest, walker.top)
+      }
+      // Whoever got to the other side either climbed the handle or pushed it over.
+      const thrown = state.latches !== begin(level).latches
+      if (walker.left >= pivot + 26)
+        assert.ok(highest < 625 || thrown, `${wait} ${hold}: passed at ${highest}`)
+    }
+})
+test('a hanging gate stops the head of whoever climbs a handle beneath it', () => {
+  const gate = { left: pivot, top: 580, channel: 1, length: 60 }
+  const level = withLever(1, { gates: [gate] })
+  const state = begin(level)
+  const [walker] = state.players
+  Object.assign(walker, { left: pivot - 100 })
+  run(level, state, 300, [right, 0], () => {
+    if (Math.abs(walker.left - pivot) < 16 + actorRadius)
+      assert.ok(walker.top - actorHeight >= 579.9, 'head at ' + (walker.top - actorHeight))
+  })
+})
+test('someone idle between two slopes comes to rest at the bottom', () => {
+  const ramps = [
+    { left: 400, top: 540, width: 100, end: 610 },
+    { left: 500, top: 610, width: 100, end: 540 },
+  ]
+  const level = scene({ ramps })
+  const state = begin(level)
+  const [walker] = state.players
+  Object.assign(walker, { left: 480, top: 596, grounded: true })
+  run(level, state, 900)
+  let from = walker.left
+  let to = walker.left
+  run(level, state, 120, [0, 0], () => {
+    from = Math.min(from, walker.left)
+    to = Math.max(to, walker.left)
+  })
+  assert.ok(to - from < 6, 'still swings over ' + (to - from))
+})
 test('beside a wall a lever can still be thrown from both sides', () => {
   for (const rest of [1, -1])
     for (const side of [1, -1])

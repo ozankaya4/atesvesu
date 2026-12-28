@@ -7,6 +7,7 @@ export const platformDepth = 22
 export const ballRadius = 16
 export const leverDuration = 36
 export const leverStrike = 28
+export const leverCatch = 21
 const platformSpeed = 1.7
 const platformPull = 0.055
 export const along = (track, x, past = false) =>
@@ -477,14 +478,28 @@ export function climbable(level, { left, top }, lean) {
 }
 export function handles(level, state) {
   return level.pads.flatMap((pad, index) => {
-    const lean = state.levers[index]
-    if (!pad.lever || state.leverTicks[index] < leverStrike || !climbable(level, pad, lean)) return []
+    // Until the catch lets go it still lies on its old side, for everyone but the one who pushes it.
+    const held = state.leverTicks[index] < leverCatch
+    const lean = held ? -state.levers[index] : state.levers[index]
+    if (!pad.lever || (!held && state.leverTicks[index] < leverStrike) || !climbable(level, pad, lean))
+      return []
     const left = pad.left - (lean > 0 ? handleFoot : handleTip)
     const width = handleFoot + handleTip
     const top = lean > 0 ? pad.top : pad.top - handleRise
     const grade = (-lean * handleRise) / width
     return [
-      { left, top, width, grade, previous: top, oldGrade: grade, fixed: true, slick: true, foot: pad.top },
+      {
+        left,
+        top,
+        width,
+        grade,
+        previous: top,
+        oldGrade: grade,
+        fixed: true,
+        slick: true,
+        foot: pad.top,
+        pusher: held ? state.drivers[index] : -1,
+      },
     ]
   })
 }
