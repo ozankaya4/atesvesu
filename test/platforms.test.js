@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { begin, advance, actorHeight, actorRadius, speed } from '../public/physics.js'
-import { platformDepth, rampUnderside } from '../public/machines.js'
+import { platformDepth, poolsAt, rampUnderside } from '../public/machines.js'
 
 const scene = (parts = {}) => ({
   id: 1,
@@ -598,4 +598,123 @@ test('a platform that waits below a slab never slips past the load it holds ther
       }
     }
   }
+})
+
+// A gap in an upper floor, closed by a basin that slides to the left into the stone.
+const basin = { left: 500, top: 400, width: 150, travel: -150, channel: 1, sideways: true }
+const upper = [
+  { left: 0, top: 640, width: 1200, depth: 40 },
+  { left: 100, top: 400, width: 400, depth: platformDepth },
+  { left: 650, top: 400, width: 400, depth: platformDepth },
+]
+// Nobody stands on the button until a test puts someone there.
+const overBasin = (role, extra = {}) =>
+  scene({
+    floors: upper,
+    pads: [pad],
+    platforms: [{ ...basin, pool: role, ...extra }],
+    spawns: [
+      { left: 800, top: 640, face: 1 },
+      { left: 900, top: 640, face: 1 },
+    ],
+  })
+
+test('a closed basin is a pool of its element and lets whoever may wade walk through it', () => {
+  for (const pool of [0, 1, 2])
+    for (const role of [0, 1]) {
+      const level = overBasin(pool)
+      const state = begin(level)
+      const actor = state.players[role]
+      Object.assign(actor, { left: 460, top: 400 })
+      let waded = 0
+      for (let tick = 0; tick < 160 && state.dead < 0; tick++) {
+        advance(level, state, role ? [0, 2] : [2, 0])
+        if (state.dead < 0) assert.equal(actor.top, 400)
+        waded = Math.max(waded, actor.depth)
+      }
+      assert.equal(state.dead, pool === role ? -1 : role)
+      if (pool === role) {
+        assert.ok(actor.left > 700 && waded > 10)
+        assert.equal(actor.pool, -1)
+      } else assert.ok(actor.left > 500 && actor.left < 515)
+    }
+})
+test('an open basin is gone: the way through is free and the stone above it is dry', () => {
+  const level = overBasin(2)
+  const state = begin(level)
+  const [fire, water] = state.players
+  Object.assign(fire, { left: 120, top: 640 })
+  Object.assign(water, { left: 300, top: 400 })
+  run(level, state, 200)
+  assert.equal(state.platforms[0].offset, -150)
+  assert.equal(poolsAt(level, state)[0].width, 0)
+  // Water walks over the stone that hides the poison and drops through the opening.
+  run(level, state, 200, [0, 2])
+  assert.equal(state.dead, -1)
+  assert.equal(water.top, 640)
+})
+test('a basin carries whoever wades in it and shows only what the stone does not cover', () => {
+  const level = overBasin(0)
+  const state = begin(level)
+  const [fire, water] = state.players
+  Object.assign(fire, { left: 600, top: 400 })
+  Object.assign(water, { left: 120, top: 640 })
+  run(level, state, 200, [0, 0], () => {
+    const [{ left, width, role }] = poolsAt(level, state)
+    assert.equal(role, 0)
+    assert.equal(left, 500)
+    assert.ok(Math.abs(width - 150 - state.platforms[0].offset) < 0.01)
+    assert.equal(fire.top, 400)
+  })
+  assert.ok(fire.left < 500 && fire.pool === -1)
+})
+test('a closing basin kills a bystander who steps in, but draws back from a jumper', () => {
+  const level = overBasin(1)
+  const wait = (spot) => {
+    const state = begin(level)
+    Object.assign(state.players[0], spot)
+    state.platforms[0].offset = -60
+    return state
+  }
+  const walker = wait({ left: 470, top: 400 })
+  run(level, walker, 60, [2, 0])
+  assert.equal(walker.dead, 0)
+  const jumper = wait({ left: 615, top: 440, grounded: false, velocity: -2 })
+  run(level, jumper, 260, [2, 0])
+  assert.equal(jumper.dead, -1)
+  assert.equal(jumper.platforms[0].offset, 0)
+  // Water does not mind this one, so it closes at once.
+  const swimmer = begin(level)
+  swimmer.platforms[0].offset = -100
+  Object.assign(swimmer.players[1], { left: 580, top: 330, grounded: false })
+  run(level, swimmer, 5)
+  assert.ok(swimmer.platforms[0].offset > -100)
+})
+test('a platform that has to be held open ignores the lever of its colour', () => {
+  const lever = { left: 300, top: 640, channel: 1, lever: true, rest: 1 }
+  const level = overBasin(2, { held: true })
+  level.pads.push(lever)
+  const state = begin(level)
+  state.latches = 2
+  Object.assign(state.players[1], { left: 700, top: 640 })
+  run(level, state, 100)
+  assert.equal(state.active, 2)
+  assert.equal(state.platforms[0].offset, 0)
+  state.players[1].left = 120
+  run(level, state, 200)
+  assert.equal(state.platforms[0].offset, -150)
+})
+test('crates and balls ride on a basin as on any sliding platform, and poison carries a slow ball ashore', () => {
+  const level = overBasin(2)
+  level.crates = [{ left: 575, top: 400 }]
+  level.balls = [{ left: 625, top: 400 }]
+  const state = begin(level)
+  state.players[1].left = 700
+  run(level, state, 1200)
+  assert.equal(state.crates[0].left, 575)
+  assert.ok(state.balls[0].left > 640, 'ball at ' + state.balls[0].left)
+  state.players[1].left = 120
+  run(level, state, 200)
+  assert.equal(state.platforms[0].offset, -150)
+  assert.ok(state.crates[0].left < 500 && state.crates[0].top === 400)
 })

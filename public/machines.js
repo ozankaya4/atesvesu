@@ -106,14 +106,41 @@ export const ceilings = (level) => (level.ramps || []).filter((ramp) => ramp.cei
 export const deckAt = ({ left, top, sideways }, offset) =>
   sideways ? { left: left + offset, top } : { left, top: top + offset }
 
+// A platform that has to be held open listens to the buttons of its colour only, not to a lever.
+// A server that is still running the previous release sends no buttons.
+export const deckRuns = ({ channel, held }, state) =>
+  !!((held ? (state.pressed ?? state.active) : state.active) & (1 << channel))
+
+// The basin of a sliding platform as a pool, as far as no stone at its height covers it.
+function basinAt(level, shaft, offset) {
+  const { left, top } = deckAt(shaft, offset)
+  let from = left
+  let to = left + shaft.width
+  for (const floor of level.floors) {
+    if (floor.top > top + 0.01 || floor.top + floor.depth <= top) continue
+    const right = floor.left + floor.width
+    if (floor.left <= from) from = Math.max(from, right)
+    if (right >= to) to = Math.min(to, floor.left)
+  }
+  return { left: from, top, width: Math.max(0, to - from), role: shaft.pool }
+}
+// Every pool where it is right now. The basins follow the fixed pools, so each keeps its place in the list.
+export function poolsAt(level, state) {
+  const basins = (level.platforms || []).flatMap((shaft, index) =>
+    shaft.pool === undefined ? [] : [basinAt(level, shaft, state.platforms[index].offset)],
+  )
+  return basins.length ? [...level.pools, ...basins] : level.pools
+}
+
 function bodiesOf(state) {
   return [
-    ...state.players.map((actor) => ({
+    ...state.players.map((actor, role) => ({
       left: actor.left,
       feet: actor.top,
       height: actorHeight,
       reach: actorRadius,
       grounded: actor.grounded,
+      role,
     })),
     ...state.crates.map((box) => ({
       left: box.left,
@@ -215,8 +242,23 @@ function obstructed(level, state, shaft, from, to) {
   })
 }
 
+// As high as a jump from the shore of a basin carries the feet.
+const basinWatch = 110
+// A basin that is closing draws back while somebody it would kill is on the way through its opening.
+function drawsBack(state, { left, top, width, pool }, offset) {
+  if (pool === undefined || !offset) return false
+  return bodiesOf(state).some(
+    (body) =>
+      body.role !== undefined &&
+      body.role !== pool &&
+      body.left > left &&
+      body.left < left + width &&
+      body.feet > (body.grounded ? top + 0.01 : top - basinWatch) &&
+      body.feet - body.height < top + platformDepth - 0.01,
+  )
+}
 function movePlatform(level, state, shaft, drive) {
-  const goal = state.active & (1 << shaft.channel) ? shaft.travel : 0
+  const goal = deckRuns(shaft, state) || drawsBack(state, shaft, drive.offset) ? shaft.travel : 0
   const gap = goal - drive.offset
   const from = drive.offset
   const before = deckAt(shaft, from)

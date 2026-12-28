@@ -1,5 +1,15 @@
 import { dragon } from './dragon.js'
-import { barriers, platformDepth, ballRadius, basketTop, deckAt, swingPin, boardHalf } from './machines.js'
+import {
+  barriers,
+  platformDepth,
+  ballRadius,
+  basketTop,
+  deckAt,
+  deckRuns,
+  poolsAt,
+  swingPin,
+  boardHalf,
+} from './machines.js'
 import {
   liftTop,
   speed,
@@ -245,6 +255,11 @@ function platformGroove({ left, top, width, travel, channel }) {
   const goal = travel > 0 ? left + width + travel - 5 : left + travel
   box(goal, middle - 9, 5, 18, metal[channel], 2, '#14201c', 1.5)
 }
+// The stone on both sides of a basin wears the colour of its switch, so the opening shows it as well.
+function basinPosts({ left, top, width, channel }) {
+  for (const side of [left - 7, left + width + 1])
+    box(side, top + 4, 6, platformDepth - 6, metal[channel], 2, '#14201c', 1.5)
+}
 function brick(left, top, width, base, buried = () => false, hanging = () => true) {
   if (base > 80) {
     courses(left, top + 38, width, base - 38)
@@ -469,7 +484,8 @@ function base(level) {
   }
   for (const ramp of level.ramps || []) rampStone(level, ramp)
   for (const face of rampFaces(level)) rampFace(face)
-  for (const shaft of level.platforms || []) if (shaft.sideways) platformGroove(shaft)
+  for (const shaft of level.platforms || [])
+    if (shaft.sideways) shaft.pool === undefined ? platformGroove(shaft) : basinPosts(shaft)
   for (const fan of level.fans || [])
     atFan(fan, (shape) => {
       if (fan.facing) casing(shape, fan.channel)
@@ -1125,7 +1141,7 @@ function mechanisms(level, state) {
     brush.restore()
   }
   for (const [index, shaft] of (level.platforms || []).entries())
-    platform(shaft, state.platforms[index].offset, state.active & (1 << shaft.channel))
+    if (shaft.pool === undefined) platform(shaft, state.platforms[index].offset, deckRuns(shaft, state))
   for (const lift of level.lifts) {
     const top = liftTop(lift.top, state.ticks)
     box(lift.left, top, lift.width, 18, '#74471d', 3, '#161d16', 3)
@@ -1239,6 +1255,32 @@ function platform(shaft, offset, active) {
   box(left + 12, upper + 10, width - 24, 4, active ? '#fffbe0' : color, 2, color, 1.5)
   for (const edge of [left + 2, left + width - 8])
     box(edge, upper + 5, 6, platformDepth - 8, '#8d7a50', 1, '#211d15', 1)
+}
+
+// A trough with a pool in it. Whatever has slid into the stone is out of sight.
+function basin(shaft, offset, { left: from, width: shown }, time) {
+  if (shown < 1) return
+  const { width, channel, pool: role } = shaft
+  const { left, top } = deckAt(shaft, offset)
+  brush.save()
+  brush.beginPath()
+  brush.rect(from - 2, top - 34, shown + 4, platformDepth + 35)
+  brush.clip()
+  box(
+    left,
+    top - 1,
+    width,
+    platformDepth + 1,
+    fade(top, platformDepth, '#8d7a50', '#38352c'),
+    3,
+    '#101b18',
+    3,
+  )
+  pool({ left: left + 6, top, width: width - 12, role }, time)
+  box(left + 6, top + platformDepth - 5, width - 12, 4, metal[channel], 2, '#14201c', 1)
+  for (const edge of [left, left + width - 7])
+    box(edge, top - 2, 7, platformDepth + 2, metal[channel], 2, '#14201c', 1.5)
+  brush.restore()
 }
 
 // The blades flicker in the grille while streaks climb the jet and slow down with it.
@@ -1405,7 +1447,11 @@ export function render(level, state, me, time, effects) {
     const top = 680 - ((time * 12 + count * 193) % 680)
     box(left, top, 2, 2, '#ffea8b99', 1)
   }
+  const pools = poolsAt(level, state)
   level.pools.forEach((spot) => pool(spot, time))
+  let next = level.pools.length
+  for (const [index, shaft] of (level.platforms || []).entries())
+    if (shaft.pool !== undefined) basin(shaft, state.platforms[index].offset, pools[next++], time)
   level.exits.forEach((spot, role) => door(spot, role, state.players[role].door, time))
   level.fans?.forEach((fan, index) =>
     atFan(fan, (shape) =>
@@ -1473,7 +1519,7 @@ export function render(level, state, me, time, effects) {
   for (const ball of state.balls || []) stoneBall(ball)
   if (state.dead >= 0) defeat(state.players[state.dead], state.dead, time - effects.deathAt, time)
   for (const actor of state.players) {
-    if (actor.pool >= 0 && actor.depth > 0) surface(level.pools[actor.pool], actor, time)
+    if (actor.pool >= 0 && actor.depth > 0) surface(pools[actor.pool], actor, time)
   }
   for (const spray of effects.splashes) splash(spray, time)
   for (const puff of effects.dust || []) dustPuff(puff, time)
