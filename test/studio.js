@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { createGame } from '../server.js'
 import { encode } from '../editor-server.js'
+import { levels } from '../public/levels.js'
 const temp = randomUUID(),
   password = randomUUID()
 const app = createGame({ bootstrap: await encode(temp) })
@@ -108,7 +109,7 @@ try {
   await page.waitForFunction(async () => (await (await fetch('/campaign.json')).json()).length === 0)
   await action('open')
   await action('slot12')
-  await page.locator('#chapter').filter({ hasText: 'Ağır Kapı' }).waitFor()
+  await page.locator('#chapter').filter({ hasText: levels[11].name }).waitFor()
   await action('account')
   await action('logout')
   await page.waitForSelector('[name=username]')

@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { createGame } from '../server.js'
 import { encode } from '../editor-server.js'
-import { levels } from '../public/levels.js'
+import { levels as campaign } from '../public/levels.js'
+import { levels } from './first-levels.js'
 import { normalize, validate } from '../admin/model.js'
 
 const temporary = randomUUID()
@@ -19,7 +20,9 @@ const browser = process.env.WEBKIT
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 const api = context.request
 const post = (path, data) => api.post(root + '/admin/' + path, { data, headers: { Origin: root } })
+// The simple old layout keeps these checks apart from the drawings that change.
 const original = levels[12]
+const published = campaign[12]
 let page, draft, saves, errors
 const control = (name) => page.locator('[data-do="' + name + '"]:visible').first()
 const action = (name) => control(name).click()
@@ -487,18 +490,17 @@ check(
   },
 )
 check(6, 'Yamaç altındaki havuz ve zemin görünür', async () => {
-  const samples = await page.evaluate(async () => {
+  const samples = await page.evaluate(async (scene) => {
     const { render } = await import('/render.js')
     const { begin } = await import('/physics.js')
-    const { levels } = await import('/levels.js')
     const canvas = document.querySelector('#game')
     const capture = (slopes) => {
-      const level = { ...levels[12], slopes }
+      const level = { ...scene, slopes }
       render(level, begin(level), null, 0, { splashes: [] })
       return [...canvas.getContext('2d').getImageData(810, 390, 60, 37).data]
     }
     return [capture([]), capture([{ left: 650, top: 185, end: 320, width: 360 }])]
-  })
+  }, original)
   assert.ok(samples[0].every((value, index) => value === samples[1][index]))
 })
 check(7, 'Duraklat ve kayıt ikonları sabit, sürümlü ve önbelleğe uygun', async () => {
@@ -633,8 +635,8 @@ check(16, 'Kopyalama hedef adı ve süreyi, kaynağın ipucunu taşır', async (
   await saved()
   assert.equal(draft.name, original.name)
   assert.equal(draft.par, original.par)
-  assert.equal(draft.hint, levels[6].hint)
-  assert.deepEqual(draft.gems, normalize(levels[6], levels[6]).gems)
+  assert.equal(draft.hint, campaign[6].hint)
+  assert.deepEqual(draft.gems, normalize(campaign[6], campaign[6]).gems)
 })
 check(22, 'Bozuk nesne anlaşılır Türkçe hata verir', async () => {
   await action('file')
@@ -697,9 +699,9 @@ check(26, 'Arama sonuçsuz kalırsa bildirir, Enter ilk bölümü açar', async 
   const search = page.locator('dialog input')
   await search.fill('olmayan bölüm')
   assert.match(await page.locator('dialog').innerText(), /bulunamadı|sonuç yok/i)
-  await search.fill('Ağır Kapı')
+  await search.fill(campaign[11].name)
   await search.press('Enter')
-  await page.locator('#chapter').filter({ hasText: 'Ağır Kapı' }).waitFor()
+  await page.locator('#chapter').filter({ hasText: campaign[11].name }).waitFor()
 })
 check(
   27,
@@ -826,7 +828,7 @@ check(
       for await (const chunk of stream) chunks.push(chunk)
       assert.equal(JSON.parse(Buffer.concat(chunks)).name, 'Sekmedeki değişiklik')
       await action('accept')
-      await page.locator('#chapter').filter({ hasText: 'Ağır Kapı' }).waitFor()
+      await page.locator('#chapter').filter({ hasText: campaign[11].name }).waitFor()
       assert.equal((await getSlot(13)).draft.name, 'Sunucudaki kayıt')
       await set('name', 'Yeni kayıt')
       await saved()
@@ -876,8 +878,8 @@ check(
     await action('discard')
     await action('accept')
     await page.locator('#sync').filter({ hasText: 'Yayındaki sürüm' }).waitFor()
-    assert.equal(await field('name').inputValue(), original.name)
-    assert.equal(await field('par').inputValue(), String(original.par))
+    assert.equal(await field('name').inputValue(), published.name)
+    assert.equal(await field('par').inputValue(), String(published.par))
     assert.ok(await control('undo').isDisabled())
     await page.waitForTimeout(1050)
     assert.equal((await getSlot(13)).draft, null)
@@ -911,8 +913,8 @@ check(
   realSlots,
 )
 try {
-  for (const level of levels) assert.deepEqual(validate(normalize(level, level)), [])
-  assert.equal(levels.length, 32)
+  for (const level of campaign) assert.deepEqual(validate(normalize(level, level)), [])
+  assert.equal(campaign.length, 32)
   console.log('32/32 ilk tasarım geçerli')
   assert.equal((await post('login', { username: 'ozan', password: temporary })).status(), 200)
   assert.equal((await post('password', { password: randomUUID() })).status(), 200)
