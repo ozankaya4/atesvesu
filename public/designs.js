@@ -269,6 +269,7 @@ export const designs = [
     hint: 'Önce Ateş sepete binsin, sonra Su kutuyu öbür sepete itip üstüne çıksın. Düğme üst geçidi, kol kapıların önünü açar.',
     par: 120,
     floors: [
+      { left: 946, top: 419, width: 16, depth: 52 },
       { left: 0, top: 661, width: 1200, depth: 22 },
       { left: 0, top: 113, width: 22, depth: 548 },
       { left: 0, top: 90, width: 54, depth: 23 },
@@ -311,7 +312,7 @@ export const designs = [
       { left: 520, top: 448, width: 30, end: 430, ceiling: true },
       { left: 806, top: 474, width: 32, end: 497, ceiling: true },
       { left: 1064, top: 471, width: 30, end: 497, ceiling: false },
-      { left: 923, top: 471, width: 34, end: 449, ceiling: false },
+      { left: 962, top: 419, width: 52, end: 471, ceiling: false },
       { left: 934, top: 131, width: 32, end: 113, ceiling: false },
       { left: 1060, top: 356, width: 25, end: 341, ceiling: true },
       { left: 1081, top: 425, width: 32, end: 401, ceiling: false },

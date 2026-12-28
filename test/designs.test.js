@@ -241,6 +241,23 @@ test('design 4 keeps Fire on the upper way until the lever is thrown', () => {
   assert.equal(fire.top, 136)
 })
 
+test('Water cannot push the crate of design 4 off its basket and drop Fire', () => {
+  const level = design(4)
+  for (let left = 851; left <= 873; left += 2)
+    for (const keys of [2, 6]) {
+      const state = begin(level)
+      state.pulleys[0].travel = -160
+      const [fire, water] = state.players
+      const [crate] = state.crates
+      Object.assign(fire, { left: 70, top: 321, grounded: true })
+      Object.assign(crate, { left: Math.max(left + 36, 886), top: 451, grounded: true })
+      Object.assign(water, { left, top: 451, grounded: true })
+      for (let time = 0; time < 400; time++) advance(level, state, [0, time % 90 < 45 ? 2 : keys])
+      assert.equal(fire.top, 321, 'from ' + left + ' the crate went to ' + crate.left)
+      assert.ok(crate.left < 934)
+    }
+})
+
 test('design 4 can be finished with every gem', () => {
   const level = design(4)
   assert.deepEqual(validate(level), [])
@@ -262,6 +279,8 @@ test('design 4 can be finished with every gem', () => {
   go(0, 530)
   leap(0, 1, [550, 700, 136])
   // Water climbs to the button and opens the way to the lever.
+  // She hops over the stop that keeps the crate on the basket.
+  leap(1, 1, [975, 1060, 471], true)
   until(1, 2, (actor) => actor.left > 1040)
   go(1, 985)
   leap(1, 1, [1078, 1186, 412, 14], true)
