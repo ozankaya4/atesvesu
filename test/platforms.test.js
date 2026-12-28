@@ -690,6 +690,23 @@ test('a closing basin kills a bystander who steps in, but draws back from a jump
   run(level, swimmer, 5)
   assert.ok(swimmer.platforms[0].offset > -100)
 })
+test('a closing basin spares one climber each time, but nobody holds it open by hopping', () => {
+  const level = overBasin(1)
+  // The floor below is one storey down, so every hop reaches into the opening.
+  level.floors = [{ ...upper[0], top: 495 }, ...upper.slice(1)]
+  const state = begin(level)
+  const [fire, water] = state.players
+  Object.assign(fire, { left: 560, top: 495 })
+  Object.assign(water, { left: 1000, top: 495 })
+  state.platforms[0].offset = -150
+  let shut = 0
+  for (let tick = 0; tick < 700 && !shut; tick++) {
+    advance(level, state, [tick % 2 ? 4 : 0, 0])
+    assert.equal(state.dead, -1)
+    if (!state.platforms[0].offset) shut = tick
+  }
+  assert.ok(shut > 100 && shut < 600, 'shut after ' + shut)
+})
 test('a platform that has to be held open ignores the lever of its colour', () => {
   const lever = { left: 300, top: 640, channel: 1, lever: true, rest: 1 }
   const level = overBasin(2, { held: true })

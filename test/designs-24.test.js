@@ -250,8 +250,9 @@ test('a basin of design 24 that is let go never catches or traps the climber', (
         }
         const jump = !pressed && (actor.left - takeoff) * direction >= 0
         pressed ||= jump
-        // The climber lets go of the key on the upper floor.
-        tick(role, actor.grounded && actor.top === goal ? 0 : steer | (jump ? 4 : 0))
+        // The climber lets go of the key on the upper floor, or below when the way was shut already.
+        const done = actor.grounded && (actor.top === goal || (pressed && !jump && actor.top === from))
+        tick(role, done ? 0 : steer | (jump ? 4 : 0))
         assert.ok(state.dead < 0, name + ' caught the climber after ' + release)
       }
       assert.ok([goal, from].includes(actor.top), name + ' holds the climber at ' + actor.top)
@@ -259,6 +260,64 @@ test('a basin of design 24 that is let go never catches or traps the climber', (
       assert.ok(shut, name + ' stays open after ' + release)
     }
   }
+})
+
+// Both in the upper left room would reach no button any more, and both in the rooms on the right neither.
+test('whoever lets go of the red button of design 24 cannot slip through behind the climber', () => {
+  for (const role of [0, 1])
+    for (let leave = -60; leave <= 120; leave += 4)
+      for (const early of [-10, 0, 10]) {
+        const spots = { [role]: [30, fifth], [1 - role]: [519, fifth] }
+        const { level, state } = stage(spots, purple | green | white, red)
+        const climber = state.players[role]
+        const holder = state.players[1 - role]
+        let jumped = false
+        let followed = false
+        for (let time = 0; time < 640; time++) {
+          let climb = 0
+          if (time >= 70 && !(climber.grounded && climber.top === fourth)) {
+            const jump = !jumped && climber.left >= 107 + early
+            jumped ||= jump
+            climb = 2 | (jump ? 4 : 0)
+          }
+          const follow = !followed && holder.left <= 120
+          followed ||= follow
+          const walk = time >= 105 + leave ? 1 | (follow ? 4 : 0) : 0
+          advance(level, state, role ? [walk, climb] : [climb, walk])
+          assert.equal(state.dead, -1, ['lost', role, leave, early].join(' '))
+          assert.ok(Math.max(climber.top, holder.top) > fourth, ['both up', role, leave, early].join(' '))
+        }
+      }
+})
+
+test('a partner who keeps hopping below a basin of design 24 does not hold it open for both', () => {
+  // The lava with Fire and then Water on the button, and the poison with the holder dropping down.
+  for (const role of [0, 1])
+    for (const spot of [75, 90, 122, 150])
+      for (const period of [2, 9, 20]) {
+        const spots = { [role]: [spot, fifth], [1 - role]: [519, fifth] }
+        const { level, state } = stage(spots, purple | green | white, red)
+        const holder = state.players[1 - role]
+        for (let time = 0; time < 420 && state.dead < 0; time++) {
+          const hop = time % period < period / 2 ? 4 : 0
+          const walk = holder.left > 125 ? 1 : 1 | (time % 2 ? 4 : 0)
+          advance(level, state, role ? [walk, hop] : [hop, walk])
+          assert.ok(holder.top > fourth, ['slipped through', role, spot, period].join(' '))
+        }
+      }
+  for (const role of [0, 1])
+    for (const spot of [1050, 1082, 1115])
+      for (const period of [2, 9, 20]) {
+        const spots = { [role]: [spot, third], [1 - role]: [900, first] }
+        const { level, state } = stage(spots, yellow | purple | green | white, purple)
+        const holder = state.players[1 - role]
+        for (let time = 0; time < 520 && state.dead < 0; time++) {
+          const hop = time % period < period / 2 ? 4 : 0
+          const walk = holder.top < 150 ? 1 : 2
+          advance(level, state, role ? [walk, hop] : [hop, walk])
+          assert.ok(holder.top <= second + 45, ['slipped through', role, spot, period].join(' '))
+        }
+      }
 })
 
 test('nobody jumps over a closed basin of design 24, and nobody opens one alone', () => {
