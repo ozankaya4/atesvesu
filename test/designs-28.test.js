@@ -47,7 +47,7 @@ function downToGate(game, role) {
   until(role, 2, (actor) => actor.top > 340 && actor.grounded)
   go(role, 1060)
 }
-// Through the gate and the lowest hatch. Next to the wall the wind lets everybody down.
+// Through the gate and the lowest hatch. Whoever holds the key crosses the wind and comes down beside the wall.
 function downFromGate(game, role) {
   const { go, until } = game
   toPurple(game, 1 - role)
@@ -55,15 +55,14 @@ function downFromGate(game, role) {
   go(role, 1140)
   toWhite(game, 1 - role)
   opened(game, role, lowerHatch)
-  until(role, 2, (actor) => actor.left > 1100)
-  until(role, 1, (actor) => actor.top > 620)
+  until(role, 2, (actor) => actor.top > 620)
 }
 // With the wind through the lowest hatch, through the gate and up to the place below the two others.
 function upToHatches(game, role) {
   const { go, leap, until } = game
   until(role, 2, (actor) => actor.left > 1000)
   toWhite(game, 1 - role)
-  until(role, 2, (actor) => actor.left > 1150)
+  until(role, 2, (actor) => actor.left > 1130)
   until(role, 0, (actor) => actor.top < 506)
   until(role, 1, (actor) => actor.left < 1010 && actor.grounded)
   go(role, 915)
@@ -188,28 +187,56 @@ test('every jump that design 28 asks for forgives an early or a late take-off', 
         }
 })
 
-test('the wind of design 28 lets everybody down beside the wall who lets go or turns back in time', () => {
+test('whoever leaves the ledge of the lower door of design 28 gets down to the purple button by turning back', () => {
   const level = design(28)
-  // Start, the height of the edge, and the depth that counts as down.
-  for (const [start, edge, bottom, active] of [
-    [[1000, 480], 528, 610, white],
-    [[60, 504], 504, 655, 0],
-  ])
-    for (const role of [0, 1])
-      for (const [answer, latest] of [
-        [0, 3],
-        [1, 9],
-      ])
-        for (let delay = 0; delay <= latest; delay++) {
-          const state = stage(level, role, start, active)
-          const actor = state.players[role]
-          let since = 0
-          for (let time = 0; time < 700 && actor.top < bottom; time++) {
-            if (since || actor.top > edge) since++
-            press(level, state, role, since > delay ? answer : 2)
-          }
-          assert.ok(actor.top >= bottom, 'still at ' + actor.left + ',' + actor.top + ' after ' + delay)
-        }
+  for (const role of [0, 1])
+    for (let turn = 121; turn <= 154; turn += 3) {
+      const state = stage(level, role, [60, 504])
+      const actor = state.players[role]
+      let turned = false
+      for (let time = 0; time < 700 && !(actor.grounded && actor.top > 640); time++) {
+        turned ||= actor.left >= turn
+        press(level, state, role, turned ? 1 : 2)
+      }
+      assert.ok(
+        actor.grounded && actor.top > 640,
+        'still at ' + actor.left + ',' + actor.top + ' from ' + turn,
+      )
+    }
+})
+
+test('the lowest hatch of design 28 lets everybody down who holds the key, with or without a jump', () => {
+  const level = design(28)
+  for (const role of [0, 1])
+    for (const takeoff of [0, 1040, 1055, 1070, 1085]) {
+      const state = stage(level, role, [1000, 480], white)
+      const actor = state.players[role]
+      let since = 0
+      for (let time = 0; time < 300 && !(actor.grounded && actor.top > 640); time++) {
+        if (since || (takeoff && actor.left >= takeoff)) since++
+        press(level, state, role, 2 | (since && since < 12 ? 4 : 0))
+      }
+      assert.ok(actor.top > 640, 'still at ' + actor.left + ',' + actor.top + ' from ' + takeoff)
+      // And away from the wall again, against the wind.
+      for (let time = 0; time < 300 && actor.left > 950; time++) press(level, state, role, 1)
+      assert.ok(actor.left <= 950 && actor.top > 640, 'caught at ' + actor.left + ',' + actor.top)
+    }
+})
+
+test('the wind below the lowest hatch of design 28 lifts everybody up who lets go anywhere above the fan', () => {
+  const level = design(28)
+  for (const role of [0, 1])
+    for (let release = 1107; release <= 1158; release += 3) {
+      const state = stage(level, role, [948, 660], white)
+      const actor = state.players[role]
+      for (let time = 0; time < 300 && actor.left < release; time++) press(level, state, role, 2)
+      for (let time = 0; time < 90; time++) press(level, state, role, 0)
+      for (let time = 0; time < 200 && actor.left > 1000; time++) press(level, state, role, 1)
+      assert.ok(
+        actor.grounded && actor.top === 480,
+        'at ' + actor.left + ',' + actor.top + ' from ' + release,
+      )
+    }
 })
 
 test('whoever holds the right arrow key flies from the purple to the white button of design 28 and past it', () => {
@@ -248,7 +275,7 @@ test('a closing hatch or gate of design 28 shuts nobody in', () => {
     // On the way through each hatch, and under the gate.
     ...[305, 330, 355].flatMap((left) => [90, 110, 140].map((top) => [left, top, purple])),
     ...[1112, 1150, 1184].flatMap((left) => [60, 100, 140, 170].map((top) => [left, top, white])),
-    ...[1100, 1140, 1184].flatMap((left) => [520, 545, 570, 600].map((top) => [left, top, white])),
+    ...[1110, 1140, 1184].flatMap((left) => [520, 545, 570, 600].map((top) => [left, top, white])),
     ...[992, 1010, 1017, 1024, 1042].map((left) => [left, 380, purple]),
   ]
   for (const role of [0, 1])
@@ -260,7 +287,7 @@ test('a closing hatch or gate of design 28 shuts nobody in', () => {
         for (let time = 0; time < 700; time++) press(level, state, role, time < 40 ? keys : 0)
         const actor = state.players[role]
         const where = left + ',' + top + ' with ' + keys + ' to ' + actor.left + ',' + actor.top
-        // Idle in the wind just below the edge of the lowest hatch somebody may keep it from closing.
+        // Idle at the edge of the wind below the lowest hatch somebody may keep it from closing.
         if (top < 500) assert.ok(closed(state), 'open: ' + where)
         // Below the lowest hatch, on firm stone, or on top of a hatch. Never between.
         const flying = actor.left > 1100 && actor.top > 520
