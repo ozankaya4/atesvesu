@@ -1,0 +1,439 @@
+// The last drawn level, played from start to finish with ordinary key presses.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { validate } from '../admin/model.js'
+import { begin, advance } from '../public/physics.js'
+import { design, player } from './play.js'
+
+// The channels of the level, by what they are for.
+const [yellow, purple, green, red, blue, white, orange] = [0, 1, 2, 3, 4, 5, 6].map((channel) => 1 << channel)
+
+const [toLeft, toRight, jump] = [1, 2, 4]
+// Jumps once and keeps the arrow key held until the feet stand at this height.
+function hop({ until }, role, key, top) {
+  until(role, key | jump, (actor) => !actor.grounded)
+  until(role, key, (actor) => actor.grounded && Math.abs(actor.top - top) < 0.01)
+}
+// The ways along the outer walls, from tooth to tooth. The right side mirrors the left one.
+function descend(play, role, out, back) {
+  play.until(role, out, (actor) => actor.top > 160 && actor.grounded)
+  play.until(role, back, (actor) => actor.top > 235 && actor.grounded)
+  play.until(role, out, (actor) => actor.top > 300 && actor.grounded)
+  play.until(role, back, (actor) => actor.top === 386)
+}
+function climb(play, role, out, back) {
+  play.until(role, out, (actor) => actor.top === 360)
+  hop(play, role, out, 310)
+  hop(play, role, back, 240)
+  hop(play, role, out, 164)
+  hop(play, role, back, 90)
+}
+
+test('design 32 can be finished with every gem', () => {
+  const level = design(32)
+  assert.deepEqual(validate(level), [])
+  const play = player(level)
+  const { state, go, wait, leap, until, finish } = play
+  const [firstBall, secondBall, thirdBall] = state.balls
+  // Fire drops into the hall, Water runs down the right side and opens the shaft.
+  until(0, 1, (actor) => actor.top > 91)
+  until(0, 0, (actor) => actor.grounded)
+  until(0, 2, (actor) => actor.top === 288 && actor.left > 300)
+  go(0, 540)
+  descend(play, 1, toRight, toLeft)
+  go(1, 988)
+  wait(30)
+  assert.ok(state.active & yellow)
+  // Through the shaft to the purple button, which lets Water reach the orange lever.
+  until(0, 2, (actor) => actor.top === 358)
+  go(0, 640)
+  leap(0, 1, [663, 760, 288])
+  go(0, 908)
+  wait(30)
+  assert.ok(state.active & purple)
+  climb(play, 1, toRight, toLeft)
+  go(1, 400)
+  leap(1, -1, [80, 212, 90], true)
+  descend(play, 1, toLeft, toRight)
+  go(1, 440)
+  until(1, 2, () => state.latches & orange)
+  // Back to the yellow button. Now the wind carries Fire up to the gem.
+  climb(play, 1, toLeft, toRight)
+  go(1, 110)
+  leap(1, 1, [287, 420, 90], true)
+  descend(play, 1, toRight, toLeft)
+  go(1, 988)
+  until(0, toLeft, (actor) => actor.left < 652)
+  until(0, 0, () => state.found === 1)
+  // Over the left shelf into the hall and out over the two brackets below the roof.
+  until(0, toLeft, (actor) => actor.top === 288 && actor.left < 290)
+  hop(play, 0, toLeft, 221)
+  hop(play, 0, toRight, 158)
+  hop(play, 0, toLeft, 90)
+  go(0, 110)
+  leap(0, 1, [287, 420, 90], true)
+  descend(play, 0, toRight, toLeft)
+  go(0, 760)
+  // Water throws the white lever from its far side. Fire already stands on the hatch and drops through.
+  go(1, 845)
+  until(1, toRight, () => state.latches & white)
+  until(1, toLeft, (actor) => actor.top === 468)
+  go(1, 610)
+  until(1, toLeft | jump, (actor) => !actor.grounded)
+  until(1, toLeft, (actor) => actor.top === 534)
+  // The table: the second ball leaves it on the left, the third one on the right.
+  until(1, toLeft, () => secondBall.left < 314)
+  go(1, 400)
+  until(1, toRight, () => thirdBall.left > 477)
+  // The first ball goes down the shaft at the wall.
+  go(1, 380)
+  hop(play, 1, toLeft, 468)
+  until(1, toLeft, () => firstBall.left < 34)
+  until(1, 0, () => (state.active & (blue | red)) === (blue | red))
+  wait(90)
+  // Both pits are bridged. Fire follows down the shaft and pushes the last ball to the green button.
+  go(0, 610)
+  until(0, toLeft | jump, (actor) => !actor.grounded)
+  until(0, toLeft, (actor) => actor.top === 534)
+  hop(play, 0, toLeft, 468)
+  until(0, toLeft, (actor) => actor.top > 580 && actor.grounded)
+  until(0, toRight, () => state.active & green)
+  // Out of the pit, up beside the table and on to the doors.
+  until(0, toLeft, (actor) => actor.left < 380)
+  go(0, 294)
+  hop(play, 0, toRight, 534)
+  until(1, toRight, (actor) => actor.top === 534)
+  for (const role of [0, 1]) {
+    go(role, 400)
+    hop(play, role, toRight, 468)
+    until(role, toRight, (actor) => actor.left > 600 && actor.grounded)
+    until(role, toRight | jump, (actor) => !actor.grounded)
+    until(role, toRight, (actor) => actor.top > 600 && actor.grounded)
+    until(role, toLeft, (actor) => actor.top === 672)
+  }
+  // Up to the two doors.
+  go(0, 960)
+  until(0, toLeft | jump, (actor) => !actor.grounded)
+  until(0, toLeft, (actor) => actor.top === 588)
+  go(1, 924)
+  go(0, 763)
+  finish()
+})
+
+const both = [0, 1]
+// Puts players on their feet, with the levers of these channels already thrown and the gates and slabs where
+// that leaves them. The other player waits on the roof.
+function scene(level, places, latches = 0) {
+  const state = begin(level)
+  state.latches = state.active = latches
+  const on = ({ channel }) => !!(latches & (1 << channel))
+  level.gates.forEach((gate, index) => (state.gates[index] = Number(on(gate))))
+  level.platforms.forEach((slab, index) => (state.platforms[index].offset = on(slab) ? slab.travel : 0))
+  level.fans.forEach((fan, index) => (state.fans[index].power = Number(on(fan))))
+  level.pads.forEach((pad, index) => {
+    if (pad.lever && on(pad)) state.levers[index] = state.switches[index] = 1
+  })
+  for (const [role, actor] of state.players.entries()) {
+    const [left, top] = places[role] || [900, 90]
+    Object.assign(actor, { left, top, horizontal: 0, velocity: 0, grounded: true })
+  }
+  return state
+}
+const pressedBy = (role, keys) => (role ? [0, keys] : [keys, 0])
+// Jumps from a standstill with the arrow key held all the way. A landing on the slope before a ledge counts
+// once the held key has walked up to it.
+function standingJump(level, state, role, key, goal) {
+  const actor = state.players[role]
+  for (let time = 0; time < 120; time++) {
+    advance(level, state, pressedBy(role, key | (time < 8 ? jump : 0)))
+    if (time > 12 && actor.grounded && Math.abs(actor.top - goal) < 1) break
+  }
+  return actor
+}
+// Every jump of a climb has to work from take-off points spread over 24 px, always with the key held.
+function climbs(level, steps, latches, role = 0) {
+  for (const { from, top, key, to } of steps)
+    for (let left = from; left <= from + 24; left += 3) {
+      const places = []
+      places[role] = [left, top]
+      const state = scene(level, places, latches)
+      state.balls = []
+      const actor = standingJump(level, state, role, key, to)
+      assert.ok(
+        Math.abs(actor.top - to) < 1,
+        'from ' + left + ',' + top + ' to ' + actor.left + ',' + actor.top,
+      )
+    }
+}
+
+test('nobody stays locked in the hall of design 32, even when both players dropped into it', () => {
+  const level = design(32)
+  climbs(level, [
+    { from: 250, top: 288, key: toLeft, to: 221 },
+    { from: 212, top: 221, key: toRight, to: 158 },
+  ])
+  // The upper bracket is short. Its whole length will do.
+  for (let left = 271; left <= 287; left += 2) {
+    const actor = standingJump(level, scene(level, [[left, 158]]), 0, toLeft, 90)
+    assert.equal(actor.top, 90, 'from ' + left)
+  }
+})
+
+test('the teeth at both outer walls of design 32 lead back up to the roof', () => {
+  const level = design(32)
+  climbs(level, [
+    { from: 64, top: 360, key: toLeft, to: 310 },
+    { from: 24, top: 310, key: toRight, to: 240 },
+    { from: 118, top: 240, key: toLeft, to: 164 },
+    { from: 18, top: 164, key: toRight, to: 90 },
+    { from: 1112, top: 360, key: toRight, to: 310 },
+    { from: 1152, top: 310, key: toLeft, to: 240 },
+    { from: 1058, top: 240, key: toRight, to: 164 },
+    { from: 1158, top: 164, key: toLeft, to: 90 },
+  ])
+})
+
+test('whoever drops to the doors of design 32 without the gem can climb back up to the storey above', () => {
+  const level = design(32)
+  const open = green | white
+  climbs(
+    level,
+    [
+      { from: 1122, top: 672, key: toRight, to: 610 },
+      { from: 1158, top: 610, key: toLeft, to: 540 },
+      { from: 1114, top: 540, key: toLeft, to: 468 },
+      { from: 730, top: 468, key: toRight, to: 386 },
+    ],
+    open,
+  )
+})
+
+test('the gap in the roof of design 32 leaves time to press jump in both directions', () => {
+  const level = design(32)
+  for (const [start, key, beyond] of [
+    [110, toRight, (left) => left > 287],
+    [400, toLeft, (left) => left < 212],
+  ]) {
+    let moments = 0
+    for (let press = 0; press < 120; press++) {
+      const state = scene(level, [[start, 90]])
+      const [fire] = state.players
+      let airborne = false
+      for (let time = 0; time < 300; time++) {
+        advance(level, state, [key | (time >= press && time < press + 8 ? jump : 0), 0])
+        airborne ||= time >= press && !fire.grounded
+        if (airborne && fire.grounded) break
+      }
+      if (fire.top === 90 && beyond(fire.left)) moments++
+    }
+    assert.ok(moments >= 18, moments + ' moments from ' + start)
+  }
+})
+
+test('the wind of design 32 carries both players to the gem and out over either shelf', () => {
+  const level = design(32)
+  for (const role of both)
+    for (const [left, key] of [
+      [540, toRight],
+      [730, toLeft],
+    ])
+      for (const out of [toLeft, toRight]) {
+        const state = scene(
+          level,
+          both.map((index) => (index === role ? [left, 288] : [1050, 90])),
+          yellow | orange,
+        )
+        const actor = state.players[role]
+        const run = (keys, done, patience) => {
+          for (let time = 0; time < patience && !done(); time++) advance(level, state, pressedBy(role, keys))
+          assert.ok(done(), 'held at ' + actor.left + ',' + actor.top)
+        }
+        run(key, () => Math.abs(actor.left - 631) < 20, 200)
+        run(0, () => state.found === 1, 300)
+        // The gates may shut meanwhile, the way over the shelves stays open.
+        state.latches = orange
+        run(out, () => actor.grounded && actor.top === 288, 900)
+      }
+  // Without the wind the shelves are out of reach from the hall.
+  for (const [from, to, key] of [
+    [380, 555, toRight],
+    [710, 860, toLeft],
+  ])
+    for (let left = from; left <= to; left += 5) {
+      const state = scene(level, [[left, 288]])
+      let highest = 288
+      for (let time = 0; time < 120; time++) {
+        advance(level, state, [key | (time < 8 ? jump : 0), 0])
+        highest = Math.min(highest, state.players[0].top)
+      }
+      assert.ok(highest > 172, 'reached ' + highest + ' from ' + left)
+    }
+})
+
+test('the orange lever of design 32 starts the wind and leaves the hatch of the doors shut', () => {
+  const level = design(32)
+  const state = scene(level, [[440, 386]])
+  for (let time = 0; time < 200; time++) advance(level, state, [toRight, 0])
+  assert.equal(state.latches, orange)
+  assert.equal(state.fans[0].power, 1)
+  assert.ok(level.platforms.every((slab, index) => !state.platforms[index].offset))
+})
+
+test('a second player who drags the white lever of design 32 back can throw it again', () => {
+  const level = design(32)
+  const state = scene(
+    level,
+    [
+      [940, 386],
+      [900, 468],
+    ],
+    white,
+  )
+  const [fire] = state.players
+  const walk = (key, done) => {
+    for (let time = 0; time < 400 && !done(); time++) advance(level, state, [key, 0])
+    assert.ok(done(), 'held at ' + fire.left + ',' + fire.top)
+  }
+  walk(toLeft, () => fire.left < 830)
+  assert.equal(state.latches, 0)
+  walk(toRight, () => state.latches === white)
+  walk(toLeft, () => fire.top === 468)
+})
+
+// Pushes balls off their stones one after the other, each with a player who then steps aside.
+function pushes(level, plan) {
+  const state = scene(level, [])
+  const jobs = plan.map((job) => ({ ...job }))
+  for (let time = 0; time < 1500; time++) {
+    const keys = [0, 0]
+    for (const job of jobs) {
+      const ball = state.balls[job.ball]
+      const actor = state.players[job.role]
+      if (job.over || time < job.start) continue
+      const side = job.key === toLeft ? 1 : -1
+      if (time === job.start)
+        Object.assign(actor, {
+          left: ball.left + 29 * side,
+          top: ball.top,
+          horizontal: 0,
+          velocity: 0,
+          grounded: true,
+        })
+      if (ball.top > level.balls[job.ball].top + 3) {
+        job.over = true
+        Object.assign(actor, { left: 900, top: 90, horizontal: 0, velocity: 0, grounded: true })
+      } else keys[job.role] = job.key
+    }
+    advance(level, state, keys)
+  }
+  const inPit = (from, to) =>
+    state.balls.filter(({ left, top }) => top > 612 && left > from && left < to).length
+  return {
+    state,
+    pits: [inPit(130, 200), inPit(280, 346)],
+    loose: state.balls.filter(({ top }) => top <= 610.1),
+  }
+}
+const [shaft, leftward, rightward] = [
+  { ball: 0, key: toLeft },
+  { ball: 1, key: toLeft },
+  { ball: 2, key: toRight },
+]
+
+test('in whatever order the balls of design 32 go down, two bridge their pits and one stays free', () => {
+  const level = design(32)
+  const orders = [
+    [shaft, leftward, rightward],
+    [shaft, rightward, leftward],
+    [leftward, shaft, rightward],
+    [leftward, rightward, shaft],
+    [rightward, shaft, leftward],
+    [rightward, leftward, shaft],
+  ]
+  for (const order of orders)
+    for (const pause of [130, 300]) {
+      const plan = order.map((job, index) => ({ ...job, role: index % 2, start: index * pause }))
+      const { state, pits, loose } = pushes(level, plan)
+      assert.deepEqual(pits, [1, 1], order.map((job) => job.ball + 1) + ' every ' + pause)
+      assert.deepEqual(
+        state.platforms.slice(3).map((slab) => slab.offset),
+        [58, 58],
+      )
+      assert.equal(loose.length, 1)
+    }
+})
+
+test('two players who push the balls of the table in design 32 together never fill one pit twice', () => {
+  const level = design(32)
+  for (let delay = -200; delay <= 200; delay += 20) {
+    const plan = [
+      { ...leftward, role: 0, start: Math.max(0, -delay) },
+      { ...rightward, role: 1, start: Math.max(0, delay) },
+    ]
+    const { pits, loose } = pushes(level, plan)
+    assert.deepEqual([pits, loose.length], [[0, 1], 2], 'delay ' + delay)
+  }
+})
+
+test('whoever drops onto the table of design 32 from the right cannot sweep both balls off to the left', () => {
+  const level = design(32)
+  for (let left = 440; left <= 468; left += 2) {
+    const state = scene(level, [[left, 440]])
+    state.players[0].grounded = false
+    for (let time = 0; time < 700; time++) advance(level, state, [time < 400 ? toLeft : 0, 0])
+    assert.ok(state.balls[2].left > 420, 'from ' + left + ' the third ball went to ' + state.balls[2].left)
+  }
+})
+
+test('the lower floor of design 32 lets everyone out again, with open pits and with bridged ones', () => {
+  const level = design(32)
+  climbs(level, [
+    { from: 146, top: 672, key: toRight, to: 610 },
+    { from: 296, top: 672, key: toLeft, to: 610 },
+  ])
+  // Up beside the table: from the rim of the open pit, and anywhere on the closed one.
+  for (const [latches, from, to] of [
+    [0, 286, 294],
+    [red, 286, 300],
+  ])
+    for (let left = from; left <= to; left += 2) {
+      const state = scene(level, [[left, 610]], latches)
+      state.balls = []
+      assert.equal(standingJump(level, state, 0, toRight, 534).top, 534, 'from ' + left)
+    }
+  // Out of the green pit on foot, past the ball that lies on the button.
+  for (const ball of [false, true]) {
+    const state = scene(level, [[ball ? 716 : 768, 672]])
+    state.balls = ball ? [{ ...state.balls[0], left: 750, top: 668 }] : []
+    const [fire] = state.players
+    for (let time = 0; time < 400 && fire.left > 630; time++) advance(level, state, [toLeft, 0])
+    assert.ok(fire.left <= 630, 'held at ' + fire.left + ',' + fire.top)
+    for (let time = 0; time < 200; time++) advance(level, state, [0, 0])
+    if (ball) assert.ok(state.active & green)
+  }
+})
+
+test('a player shut in behind a ball in the green pit of design 32 gets out with the arrow key and jumps', () => {
+  const level = design(32)
+  for (const left of [755, 762, 770]) {
+    const state = scene(level, [[left, 672]])
+    state.balls = [{ ...state.balls[0], left: 660, top: 628, grounded: false }]
+    const [fire] = state.players
+    let time = 0
+    for (; time < 900 && fire.left > 630; time++)
+      advance(level, state, [time < 60 ? 0 : toLeft | (time % 60 < 8 ? jump : 0), 0])
+    assert.ok(time < 900, 'held at ' + fire.left + ',' + fire.top)
+  }
+})
+
+test('the last ball of design 32 can be pushed on from wherever it comes to rest', () => {
+  const level = design(32)
+  const closed = blue | red
+  for (const left of [60, 120, 164, 220, 313, 380, 430, 490, 540, 600, 630]) {
+    const state = scene(level, [[18, 560]], closed)
+    state.balls = [{ ...state.balls[0], left, top: 610 }]
+    state.players[0].grounded = false
+    for (let time = 0; time < 1500 && !(state.active & green); time++) advance(level, state, [toRight, 0])
+    assert.ok(state.active & green, 'from ' + left + ' it stopped at ' + state.balls[0].left)
+  }
+})
