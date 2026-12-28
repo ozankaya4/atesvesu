@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validate } from '../admin/model.js'
-import { advance, begin, finishDuration } from '../public/physics.js'
+import { advance, begin, finishDuration, jumpKey } from '../public/physics.js'
 import { design, player } from './play.js'
 
 test('design 1 can be finished with every gem', () => {
@@ -175,7 +175,13 @@ test('design 3 can be finished with every gem', () => {
     const side = role ? -1 : 1
     const mirror = (left) => (role ? 1200 - left : left)
     // Down onto the tower, across the last pool and through the door.
-    until(role, role ? 1 : 2, (actor) => actor.top > 100 && actor.grounded)
+    const [ahead, back] = role ? [1, 2] : [2, 1]
+    until(role, ahead, (actor) => actor.top > 100 && actor.grounded)
+    // Over the top for the own gem on the slope of the partner, and back up before the feet slide off.
+    until(role, ahead | jumpKey, (actor) => mirror(actor.left) > 600)
+    until(role, ahead, (actor) => mirror(actor.left) > 682)
+    until(role, back | jumpKey, (actor) => mirror(actor.left) < 590 && actor.grounded)
+    assert.ok(state.found & (1 << (role ? 18 : 19)))
     go(role, mirror(496))
     leap(role, -side, role ? [780, 907, 299] : [293, 420, 299])
     go(role, mirror(355))
@@ -184,6 +190,20 @@ test('design 3 can be finished with every gem', () => {
   }
   finish()
   assert.ok(state)
+})
+
+test('the gem on the slope of the partner in design 3 leaves room to turn round', () => {
+  const level = design(3)
+  for (const role of [0, 1])
+    for (let turn = 676; turn <= 700; turn += 4) {
+      const { state, until } = player(level)
+      const mirror = (left) => (role ? 1200 - left : left)
+      const [ahead, back] = role ? [1, 2] : [2, 1]
+      Object.assign(state.players[role], { left: 600, top: 178, grounded: true })
+      until(role, ahead, (actor) => mirror(actor.left) > turn)
+      until(role, back | jumpKey, (actor) => mirror(actor.left) < 590)
+      assert.ok(state.found & (1 << (role ? 18 : 19)), 'turned at ' + turn)
+    }
 })
 
 test('nobody lands or rides inside the walls beside the baskets of design 4', () => {
