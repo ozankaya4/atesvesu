@@ -12,6 +12,7 @@ import {
   leverDuration,
   leverStrike,
   leverCatch,
+  meetBoards,
   crown,
   ballRadius,
   rampUnderside,
@@ -1226,6 +1227,24 @@ export function advance(level, state, inputs) {
   moveCrates(level, state, tracks)
   if (state.balls.length)
     moveBalls(level, state, surroundings(level, state, tracks, before), gravity, width, height)
+  const inside = (left, top, half, tall) =>
+    level.floors.some(
+      (floor) =>
+        left + half > floor.left &&
+        left - half < floor.left + floor.width &&
+        top > floor.top + 0.01 &&
+        top - tall < floor.top + floor.depth,
+    )
+  for (const [bodies, radius] of [
+    [state.crates, 23],
+    [state.balls, ballRadius],
+  ])
+    for (const body of bodies)
+      meetBoards(level, state, body, {
+        radius,
+        tall: 2 * radius,
+        fits: (left, top) => !inside(left, top, radius, 2 * radius),
+      })
   const walkable = [...tracks, ...handles(level, state)]
   for (const [role, player] of state.players.entries()) {
     motion(
@@ -1235,6 +1254,11 @@ export function advance(level, state, inputs) {
       inputs[role],
       walkable.filter((track) => track.pusher !== role),
     )
+    meetBoards(level, state, player, {
+      radius: actorRadius,
+      tall: actorHeight,
+      fits: (left, top) => left >= 16 && left <= width - 16 && hasRoom(level, left, top),
+    })
     if (player.top > height + 45 || (player.pool >= 0 && level.pools[player.pool].role !== role)) {
       state.dead = role
       return

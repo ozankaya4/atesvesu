@@ -275,14 +275,20 @@ const patience = 90
 const levelPace = 0.008
 // The part of a landing beside the middle that sets the bar turning.
 const landingShare = 0.8
-export function swingBar({ center, top, width, drop }, angle, tilt = 0) {
-  const middle = center + drop * Math.sin(angle)
-  const span = width * Math.cos(tilt)
+// The pin sits in the middle of the board, so that turned over it is the same board.
+export const boardHalf = 10
+export const swingPin = ({ center, top, drop }, angle) => ({
+  left: center + (drop + boardHalf) * Math.sin(angle),
+  top: top + (drop + boardHalf) * Math.cos(angle),
+})
+export function swingBar(chain, angle, tilt = 0) {
+  const pin = swingPin(chain, angle)
+  const width = chain.width * Math.cos(tilt)
   const grade = Math.tan(tilt)
   return {
-    left: middle - span / 2,
-    top: top + drop * Math.cos(angle) - (span / 2) * grade,
-    width: span,
+    left: pin.left + boardHalf * Math.sin(tilt) - width / 2,
+    top: pin.top - boardHalf * Math.cos(tilt) - (width / 2) * grade,
+    width,
     grade,
   }
 }
@@ -290,20 +296,22 @@ const footing = (tilt) => Math.abs(tilt) < steepBar
 function moveSwing(level, state, index, gravity) {
   const chain = level.swings[index]
   const drive = state.swings[index]
-  const { center, width, drop } = chain
+  const { width } = chain
+  const drop = chain.drop + boardHalf
   // A server that is still running the previous release sends no tilt.
   drive.tilt ??= drive.spin = drive.idle = 0
   const before = swingBar(chain, drive.angle, drive.tilt)
-  const middleAt = (angle) => center + drop * Math.sin(angle)
+  const pin = swingPin(chain, drive.angle)
+  const middle = before.left + before.width / 2
   const loads = footing(drive.tilt) ? loadsOn(state, before) : []
   let mass = barMass
   let inertia = (barMass * width ** 2) / 12
   let torque = 0
   let turn = 0
   for (const load of loads) {
-    const across = load.x - middleAt(drive.angle)
+    const across = load.x - pin.left
     mass += load.mass
-    inertia += load.mass * (across / Math.cos(drive.tilt)) ** 2
+    inertia += load.mass * (((load.x - middle) / Math.cos(drive.tilt)) ** 2 + boardHalf ** 2)
     torque += load.mass * gravity * across
     turn += (load.impact || 0) * across * landingShare
   }
@@ -333,22 +341,103 @@ function moveSwing(level, state, index, gravity) {
     drive.spin * drive.tilt > 0 && Math.abs(drive.spin) > levelPace && Math.abs(drive.tilt) > Math.PI / 4
   if (drive.idle === patience && !turningOver)
     drive.spin += (clamp(-0.02 * drive.tilt, -levelPace, levelPace) - drive.spin) * 0.05
-  const { angle, tilt } = drive
+  const { tilt } = drive
   stopAtEnds(drive, 'angle', swingLimit)
   drive.tilt += drive.spin
   // Upside down it is the same bar.
   const flipped = Math.abs(drive.tilt) > Math.PI / 2
   if (flipped) drive.tilt -= Math.sign(drive.tilt) * Math.PI
   if (!footing(drive.tilt) || flipped) return null
+  const after = swingBar(chain, drive.angle, drive.tilt)
   return {
-    ...swingBar(chain, drive.angle, drive.tilt),
+    ...after,
     previous: before.top,
     oldGrade: before.grade,
     before,
     slick: Math.abs(tilt) > slipperyBar,
     // The spot under the feet turns with the bar.
-    shift: (x) => middleAt(drive.angle) + ((x - middleAt(angle)) * Math.cos(drive.tilt)) / Math.cos(tilt) - x,
+    shift: (x) => after.left + after.width / 2 + ((x - middle) * Math.cos(drive.tilt)) / Math.cos(tilt) - x,
     drive,
+  }
+}
+
+// The spot of a line that is nearest to a point, both given as [left, top].
+function nearest([left, top], [from, to]) {
+  const across = to[0] - from[0]
+  const down = to[1] - from[1]
+  const length = across ** 2 + down ** 2
+  const share = length ? clamp(((left - from[0]) * across + (top - from[1]) * down) / length, 0, 1) : 0
+  return [from[0] + share * across, from[1] + share * down]
+}
+// Where the middle lines of a body and a board come closest: one of the four ends is always involved.
+function closest(body, board) {
+  const pairs = [
+    ...body.map((point) => [point, nearest(point, board)]),
+    ...board.map((point) => [nearest(point, body), point]),
+  ]
+  const apart = ([first, second]) => Math.hypot(first[0] - second[0], first[1] - second[1])
+  return pairs.reduce((best, pair) => (apart(pair) < apart(best) ? pair : best))
+}
+// The board of a swing is solid all round. Whoever is not standing on it gets pushed out of it, slides
+// down its side and turns it in return. Bodies are rounded: a middle line with a radius around it.
+export function meetBoards(level, state, body, { radius, tall, fits }) {
+  for (const [index, chain] of (level.swings || []).entries()) {
+    const drive = state.swings[index]
+    const { angle, tilt } = drive
+    const pin = swingPin(chain, angle)
+    const reach = chain.width / 2 - boardHalf
+    if (Math.abs(body.left - pin.left) > chain.width / 2 + radius || Math.abs(body.top - pin.top) > 140)
+      continue
+    const bar = swingBar(chain, angle, tilt)
+    if (footing(tilt) && covers(bar, body.left) && body.top <= along(bar, body.left) + 0.01) continue
+    const spine = [
+      [body.left, body.top - radius],
+      [body.left, body.top - tall + radius],
+    ]
+    const board = [-reach, reach].map((spot) => [
+      pin.left + spot * Math.cos(tilt),
+      pin.top + spot * Math.sin(tilt),
+    ])
+    const [near, spot] = closest(spine, board)
+    const apart = Math.hypot(near[0] - spot[0], near[1] - spot[1])
+    const depth = radius + boardHalf - apart
+    if (depth <= 0 || !apart) continue
+    const normal = [(near[0] - spot[0]) / apart, (near[1] - spot[1]) / apart]
+    const arm = [spot[0] + boardHalf * normal[0] - pin.left, spot[1] + boardHalf * normal[1] - pin.top]
+    const length = chain.drop + boardHalf
+    const swing = [Math.cos(angle), -Math.sin(angle)]
+    const inertia = (barMass * chain.width ** 2) / 12
+    const lever = arm[0] * normal[1] - arm[1] * normal[0]
+    const pull = swing[0] * normal[0] + swing[1] * normal[1]
+    const closing =
+      body.horizontal * normal[0] +
+      body.velocity * normal[1] -
+      drive.spin * lever -
+      drive.velocity * length * pull
+    if (closing < 0) {
+      const impulse = -closing / (1 + lever ** 2 / inertia + pull ** 2 / barMass)
+      body.horizontal += impulse * normal[0]
+      body.velocity += impulse * normal[1]
+      drive.spin = clamp(drive.spin - (impulse * lever) / inertia, -spinLimit, spinLimit)
+      drive.velocity = clamp(drive.velocity - (impulse * pull) / (barMass * length), -0.03, 0.03)
+      drive.idle = 0
+    }
+    // Out of the board little by little, never into stone. There the board gives way instead.
+    const move = Math.min(depth, 3.5)
+    const free = [
+      [normal[0], normal[1]],
+      [normal[0], 0],
+      [0, normal[1]],
+    ].find(([across, down]) => fits(body.left + move * across, body.top + move * down))
+    if (free) {
+      body.left += move * free[0]
+      body.top += move * free[1]
+    } else {
+      drive.tilt -= Math.sign(lever) * 0.03
+      drive.spin = 0
+    }
+    // Firm enough under the feet for a jump.
+    if (normal[1] < -0.3 && body.grace !== undefined && body.velocity > -1) body.grace = 6
   }
 }
 

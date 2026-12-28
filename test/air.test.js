@@ -203,13 +203,95 @@ test('stone under a tipping bar catches its rider and its crate', () => {
       })
     }
 })
-test('nobody lands on a bar that stands on end', () => {
+// How deep a body has got into the drawn board: positive once its middle line is crossed.
+function inBoard(level, state, body, tall) {
+  const { center, top, width, drop: length } = level.swings[0]
+  const { angle, tilt } = state.swings[0]
+  const across = body.left - center - (length + 10) * Math.sin(angle)
+  const down = body.top - top - (length + 10) * Math.cos(angle)
+  return [0.25, 0.5, 0.75].some((share) => {
+    const along = across * Math.cos(tilt) + (down - share * tall) * Math.sin(tilt)
+    const beside = -across * Math.sin(tilt) + (down - share * tall) * Math.cos(tilt)
+    return Math.abs(along) < width / 2 - 6 && Math.abs(beside) < 6
+  })
+}
+test('nobody falls through a bar, however steep it stands and wherever they come down', () => {
+  const level = scene({ swings: [{ ...chain, top: 200, drop: 150 }] })
+  for (let tilt = -1.55; tilt < 1.56; tilt += 0.155)
+    for (const spin of [-0.02, 0, 0.02])
+      for (let across = -60; across <= 60; across += 12)
+        for (const key of [0, 1, 2]) {
+          const state = begin(level)
+          Object.assign(state.swings[0], { tilt, spin })
+          const faller = Object.assign(state.players[0], { left: 600 + across, top: 250, grounded: false })
+          Object.assign(faller, { grace: 0, velocity: 2 })
+          let from = faller.top
+          run(level, state, 420, [key, 0], () => {
+            const name = [tilt, spin, across, key, faller.left, faller.top].map((n) => n.toFixed(2)).join(' ')
+            assert.ok(!inBoard(level, state, faller, 45), 'inside the board: ' + name)
+            assert.ok(from - faller.top < 6, 'thrown up: ' + name)
+            from = faller.top
+          })
+          const balanced = faller.grounded && Math.abs(faller.left - 600) < 1 && faller.top < 360
+          assert.ok(faller.top === 640 || balanced, 'stuck at ' + faller.left + ' ' + faller.top)
+        }
+})
+test('a steep bar is pushed aside by whoever lands on it, and they can jump off again', () => {
+  const level = scene({ swings: [{ ...chain, top: 200, drop: 150 }] })
+  for (const side of [-1, 1]) {
+    const state = begin(level)
+    Object.assign(state.swings[0], { tilt: 1.25 * side })
+    const jumper = Object.assign(state.players[0], { left: 600 + 14 * side, top: 250, grounded: false })
+    Object.assign(jumper, { grace: 0, velocity: 2 })
+    let touched = 0
+    for (let tick = 0; tick < 200 && !touched; tick++) {
+      advance(level, state, [0, 0])
+      if (jumper.grace) touched = jumper.top
+    }
+    assert.ok(touched > 0 && touched < 420, 'touched at ' + touched)
+    assert.ok(Math.abs(state.swings[0].spin) > 0.001 || Math.abs(state.swings[0].velocity) > 0.0005)
+    run(level, state, 1, [4, 0])
+    assert.ok(jumper.velocity < -3, 'jumped with ' + jumper.velocity)
+  }
+})
+test('a bar that turns over does not jump to its other side', () => {
   const level = scene({ swings: [chain] })
   const state = begin(level)
-  Object.assign(state.swings[0], { tilt: 1.5 })
-  const faller = Object.assign(drop(level, state, 600), { top: 340 })
-  run(level, state, 200, [0, 0], () => assert.ok(!faller.grounded || faller.top === 640))
-  assert.equal(faller.top, 640)
+  Object.assign(state.swings[0], { tilt: 1.5, spin: 0.02 })
+  const pin = (bar) => [
+    bar.left + bar.width / 2 - 10 * Math.sin(Math.atan(bar.grade)),
+    along(bar, bar.left + bar.width / 2) + 10 * Math.cos(Math.atan(bar.grade)),
+  ]
+  run(level, state, 30, [0, 0], () => {
+    const { angle } = state.swings[0]
+    const [left, top] = pin(barOf(level, state))
+    assert.ok(
+      Math.abs(left - 600 - 120 * Math.sin(angle)) < 0.01 &&
+        Math.abs(top - 300 - 120 * Math.cos(angle)) < 0.01,
+    )
+  })
+  assert.ok(state.swings[0].tilt < 0, 'never turned over')
+})
+test('a ball and a crate do not fall through a steep bar either', () => {
+  for (const tilt of [-1.5, -1.3, 1.2, 1.4])
+    for (const across of [-20, 4, 25]) {
+      const swings = [{ ...chain, top: 200, drop: 150 }]
+      for (const load of [
+        { balls: [{ left: 600 + across, top: 260 }] },
+        { crates: [{ left: 600 + across, top: 260 }] },
+      ]) {
+        const level = scene({ swings, ...load })
+        const state = begin(level)
+        Object.assign(state.swings[0], { tilt })
+        const [body] = load.balls ? state.balls : state.crates
+        Object.assign(body, { left: 600 + across, top: 260, grounded: false })
+        const tall = load.balls ? 32 : 46
+        run(level, state, 300, [0, 0], () =>
+          assert.ok(!inBoard(level, state, body, tall), Object.keys(load) + ' ' + tilt + ' ' + across),
+        )
+        assert.equal(body.top, 640)
+      }
+    }
 })
 test('a crate beside the middle of a swing tips it and slides off', () => {
   const level = scene({ swings: [chain], crates: [{ left: 612, top: 410 }] })
