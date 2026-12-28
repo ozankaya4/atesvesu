@@ -56,8 +56,13 @@ function rise({ leap, until, go }) {
 }
 const dropCrate = ({ until }) => until(1, 2, (actor) => actor.top >= 270 && actor.grounded)
 // Down with the pan past two gems. The blue lever lies on the way to the door.
-function stopBlue({ state, leap, until }) {
-  until(1, 2, () => state.pulleys[0].travel === travel)
+// Whoever walks off the crate to the right has to come back over the pan, for its side holds them.
+function stopBlue({ state, leap, until }, stray = false) {
+  until(1, stray ? 2 : 0, () => state.pulleys[0].travel === travel)
+  if (stray) {
+    until(1, 2, (actor) => actor.top === 670)
+    leap(1, -1, [500, 610, 614, 60])
+  }
   until(1, 1, (actor) => actor.left < 520)
   leap(1, -1, [400, 480, 670], true)
   until(1, 1, () => state.latches & blue)
@@ -104,7 +109,7 @@ test('design 27 can still be finished when Water drops the crate before Fire is 
   assert.equal(crate.top, highest)
   // He steps in, and up they go. The gem beside the shaft is left behind.
   game.until(0, 1, () => state.pulleys[0].travel > -travel + 30)
-  stopBlue(game)
+  stopBlue(game, true)
   assert.equal(state.players[0].top, highest)
 })
 
@@ -225,7 +230,32 @@ test('once the chain of design 27 runs, Fire reaches the top whatever Water does
       const keys = (random() < 0.5 ? 1 : 2) | (random() < 0.4 ? 4 : 0)
       for (let left = 5 + Math.floor(random() * 50); left > 0; left--) advance(level, state, [0, keys])
     }
-    assert.equal(state.players[0].top, highest, 'seed ' + seed)
+    // Whoever is below the pan stops it. With equal loads it then hangs still until she hops on again.
+    const [fire, water] = state.players
+    const pan = () => middle + state.pulleys[0].travel
+    if (fire.top !== highest) {
+      assert.equal(Math.round(pan() + 22), 670 - 45, 'seed ' + seed)
+      const wait = (done, keys) => {
+        for (let time = 0; time < 400 && !done(); time++) advance(level, state, [0, keys(time)])
+        assert.ok(done(), 'seed ' + seed + ' at ' + water.left + ',' + water.top)
+      }
+      const side = water.left < 555 ? 1 : -1
+      const [inward, outward] = side > 0 ? [2, 1] : [1, 2]
+      const away = () => (555 - water.left) * side
+      wait(
+        () => away() > 70 && water.grounded,
+        () => outward,
+      )
+      wait(
+        () => state.pulleys[0].loads[0] === 2,
+        (time) =>
+          (away() > 70 ? inward : 0) |
+          (away() < 90 && time % 40 < 30 ? 4 : 0) |
+          (water.top < pan() ? inward : 0),
+      )
+      for (let time = 0; time < 300; time++) advance(level, state, [0, 0])
+    }
+    assert.equal(fire.top, highest, 'seed ' + seed)
   }
 })
 
@@ -301,7 +331,7 @@ test('Fire keeps his head below the stone on the nose of rock beside his door in
 test('the rising basket of design 27 carries Fire past the low shelf wherever he stands in it', () => {
   const level = design(27)
   const shelf = level.ramps.filter(
-    ({ ceiling, left, top }) => !ceiling && left > 820 && left < 860 && top > 500,
+    ({ ceiling, left, top }) => !ceiling && left > 840 && left < 880 && top > 500,
   )
   assert.equal(shelf.length, 1)
   for (let left = 752; left <= 840; left += 4) {

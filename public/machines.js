@@ -65,7 +65,12 @@ export function mechanisms(level) {
   }
 }
 
-function loadsOn(state, surface) {
+// On a basket the edge of the foot is enough for a player, unless stone beside it carries them.
+export const boards = (level, basket, x, margin) =>
+  covers(basket, x) ||
+  (covers(basket, x, margin) &&
+    !level.floors.some((floor) => Math.abs(floor.top - basket.previous) < 0.01 && covers(floor, x)))
+function loadsOn(state, surface, level) {
   const loads = []
   const resting = (body, y) =>
     body.grounded && covers(surface, body.left) && Math.abs(y - along(surface, body.left)) < 0.01
@@ -90,7 +95,14 @@ function loadsOn(state, surface) {
     return mass
   }
   for (const actor of state.players)
-    if (resting(actor, actor.top)) loads.push({ x: actor.left, mass: 1, impact: actor.impact })
+    if (
+      surface.basket
+        ? actor.grounded &&
+          Math.abs(actor.top - surface.previous) < 0.01 &&
+          boards(level, surface, actor.left, actorRadius - 0.01)
+        : resting(actor, actor.top)
+    )
+      loads.push({ x: actor.left, mass: 1, impact: actor.impact })
   for (const box of state.crates)
     if (resting(box, box.top - box.rise))
       loads.push({
@@ -612,6 +624,26 @@ function stopAtEnds(device, key, limit) {
   if (Math.abs(next) >= limit) device.velocity = 0
 }
 
+// A basket on its way down comes to rest on whoever is below it.
+function restOnHeads(state, decks, drive, before) {
+  const sinks = drive.travel - before
+  if (!sinks) return
+  const deck = decks[sinks > 0 ? 0 : 1]
+  const underside = deck.previous + platformDepth
+  const rooms = bodiesOf(state)
+    .filter(({ left, reach }) => covers(deck, left, reach - 0.01))
+    // It also waits for a player on the way up through it, who may still fall back.
+    .map(({ feet, height, role }) =>
+      role !== undefined && feet > deck.previous + 0.01
+        ? Math.max(0, feet - height - underside)
+        : feet - height - underside,
+    )
+    .filter((room) => room > -0.01 && room < Math.abs(sinks))
+  if (!rooms.length) return
+  drive.travel = before + Math.sign(sinks) * Math.max(0, Math.min(...rooms))
+  drive.velocity = 0
+}
+
 // The right basket may hang at another height than the left one.
 export const basketTop = ({ top, offset = 0 }, side, travel) => (side ? top + offset - travel : top + travel)
 
@@ -668,9 +700,10 @@ export function moveMachines(level, state, gravity) {
     const { centers, width, travel, ratchet } = level.pulleys[index]
     const decks = centers.map((x, side) => {
       const previous = basketTop(level.pulleys[index], side, drive.travel)
-      return { left: x - width / 2, width, previous, top: previous, grade: 0, oldGrade: 0 }
+      const shape = { left: x - width / 2, width, previous, top: previous, grade: 0, oldGrade: 0 }
+      return { ...shape, solid: true, basket: true }
     })
-    drive.loads = decks.map((deck) => loadsOn(state, deck).reduce((n, load) => n + load.mass, 0))
+    drive.loads = decks.map((deck) => loadsOn(state, deck, level).reduce((n, load) => n + load.mass, 0))
     const [a, b] = drive.loads
     // Two identical baskets each have half a unit of inertia. No drag on the chain.
     // A ratchet only lets the right basket up, and only while something is in it. Once the chain runs
@@ -678,7 +711,9 @@ export function moveMachines(level, state, gravity) {
     if (b || !ratchet) {
       const slowest = ratchet ? drive.velocity : -2.8
       drive.velocity = clamp(drive.velocity + (gravity * (a - b)) / (a + b + 1), slowest, 2.8)
+      const before = drive.travel
       stopAtEnds(drive, 'travel', travel)
+      restOnHeads(state, decks, drive, before)
     }
     decks.forEach((deck, side) => {
       deck.top = basketTop(level.pulleys[index], side, drive.travel)

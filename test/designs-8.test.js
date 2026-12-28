@@ -66,7 +66,7 @@ test('design 8 can be finished with every gem', () => {
   until(1, 1, () => water.left < 1085)
   assert.equal(state.latches, 2)
   // Fire leaves its crate behind and pushes the third one through the last gate as a step.
-  leap(0, -1, [600, 656, 488], true)
+  leap(0, -1, [600, 656, 502], true)
   go(0, 534)
   until(0, 1, () => step.left < 160)
   leap(0, -1, [130, 190, 619], true)
@@ -74,7 +74,7 @@ test('design 8 can be finished with every gem', () => {
   go(0, 50)
   leap(1, -1, [1030, 1069, 509])
   until(1, 1, () => water.left < 750)
-  leap(1, -1, [600, 656, 488], true)
+  leap(1, -1, [600, 656, 502], true)
   until(1, 1, () => water.top > 660 && water.left < 230 && water.grounded)
   leap(1, -1, [130, 192, 619], true)
   leap(1, -1, [60, 134, 540, 14], true)
@@ -234,8 +234,8 @@ test('the crate in its bed lets both players of design 8 cross', () => {
   for (const left of [667, 680, 693, 706, 719])
     for (const role of [0, 1])
       for (const [from, top, direction, goal] of [
-        [620, 488, 2, (actor) => actor.top === 509 && actor.left > 730],
-        [775, 509, 1, (actor) => actor.top === 488 && actor.left < 640],
+        [620, 502, 2, (actor) => actor.top === 509 && actor.left > 730],
+        [775, 509, 1, (actor) => actor.top >= 502 && actor.left < 640],
       ]) {
         const state = lowered(level)
         const name = [left, role, direction].join(' ')
@@ -364,7 +364,7 @@ test('Water lets Fire back into the shaft of design 8 when it stood on the green
       const state = begin(level)
       place(state.players[1], 572, 362)
       place(state.crates[1], left, 434)
-      place(state.players[0], from, from === 620 ? 488 : 509)
+      place(state.players[0], from, from === 620 ? 502 : 509)
       for (let time = 0; time < 60; time++) advance(level, state, [0, 0])
       for (let time = 0; time < 400 && state.players[0].top !== 534; time++)
         advance(level, state, [direction, 0])

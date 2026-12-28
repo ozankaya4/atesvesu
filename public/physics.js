@@ -22,6 +22,7 @@ import {
   gateLength,
   gateSpan,
   gateStands,
+  boards,
   staysWhole,
   crown,
   ballRadius,
@@ -422,7 +423,8 @@ function handover(track, next, position) {
   return track?.fixed && covers(next, position) && !covers(track, position) && meets(track, next)
 }
 // A basket can carry someone alongside a wall they already overlap. Ease them out of it.
-const easing = (track) => (track && !track.fixed && !track.pivot && !track.shift && !track.solid ? 1.5 : 0)
+const easing = (track) =>
+  track && !track.fixed && !track.pivot && !track.shift && (!track.solid || track.basket) ? 1.5 : 0
 // Where a basket leaves the middle of a rider that it carries down or up beside a ledge.
 function easedOut(level, tracks, actor) {
   const ease =
@@ -476,6 +478,7 @@ function uprightSide({ left, top, width, end }, head) {
 }
 // A sliding platform does not drag anyone who already stands on stone at the same height.
 function drags(level, track, x, margin) {
+  if (track.basket) return boards(level, track, x, margin)
   if (!track.shift || !track.solid) return covered(track, x)
   return (
     covers(track.before, x, margin) &&
@@ -969,12 +972,16 @@ function motion(level, state, role, keys, tracks) {
     for (const track of tracks)
       if (track.solid && track !== riding)
         wall(track.left, track.left + track.width, track.previous, track.previous + platformDepth)
+    for (const lift of level.lifts) {
+      const height = liftTop(lift.top, state.ticks - 1)
+      wall(lift.left, lift.left + lift.width, height, height + 18)
+    }
     // A slope can lift the head into a platform that has no side to run into.
     if (!player.grounded || !riding?.fixed) return
     const head = along(riding, target) - actorHeight
     for (const track of tracks) {
       const underside = track.top + platformDepth
-      if (track.solid && covers(track, target, foot) && player.top > track.top)
+      if (track.solid && !track.basket && covers(track, target, foot) && player.top > track.top)
         if (player.top - actorHeight >= underside - 0.01 && head < underside - 0.01) target = start
     }
     for (const [index, gate] of level.gates.entries()) {
@@ -1153,8 +1160,9 @@ function motion(level, state, role, keys, tracks) {
         liftTop(lift.top, state.ticks) + 18,
         liftTop(lift.top, state.ticks - 1) + 18,
       )
+    // A jump from below goes up through a basket, so nobody is ever shut in under one.
     for (const track of tracks)
-      if (track.solid)
+      if (track.solid && !track.basket)
         underside(track.left, track.width, track.top + platformDepth, track.previous + platformDepth)
     for (const ramp of level.ramps || [])
       if (!ramp.ceiling) underside(ramp.left, ramp.width, Math.max(ramp.top, ramp.end))
@@ -1283,7 +1291,7 @@ function motion(level, state, role, keys, tracks) {
       (target < floor.left || target > floor.left + floor.width) &&
       tracks.some(
         (t) =>
-          !t.solid &&
+          (!t.solid || t.basket) &&
           covers(t, target) &&
           (t.fixed || Math.abs(along(t, target) - floor.top) < 3) &&
           (t.left === floor.left + floor.width || t.left + t.width === floor.left),
@@ -1380,7 +1388,7 @@ function motion(level, state, role, keys, tracks) {
         .filter(beneath)
         .map((ramp) => (position) => rampUnderside(ramp, position, actorRadius)),
       ...tracks
-        .filter((track) => track.solid && beneath(track))
+        .filter((track) => track.solid && !track.basket && beneath(track))
         .map((track) => () => track.top + platformDepth),
     ]
     const slope = tracks.find(

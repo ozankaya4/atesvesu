@@ -94,14 +94,15 @@ function boardLeftPan({ go, leap, until }, role) {
   until(role, 0, (actor) => actor.grounded)
 }
 function boardRightPan({ go, leap }, role) {
-  go(role, 500)
-  leap(role, 1, [452, 544, 646])
+  leap(role, 1, [452, 544, 646], true)
   go(role, 498)
 }
 // Water weighs the left end down, Fire boards the right end from below and jumps to the ledge.
 function finale17({ state, go, until, leap, press }) {
   until(1, 1, (actor) => actor.left < 612)
   until(1, 0, () => state.seesaws[1].angle < -0.2)
+  // Over the pan as well.
+  leap(0, 1, [452, 544, 646], true)
   until(0, 2, (actor) => actor.left > 950)
   hop({ until, press }, 0)
   hop({ until, press }, 0)
@@ -206,6 +207,8 @@ test('design 17 can still be finished when Fire goes down first and Water has to
   assert.ok(Math.abs(box.left - button.left) <= 18)
   until(1, 1, (actor) => actor.left < 180)
   dropDown(game, 1)
+  // Nobody gets past the pan in her way but over it.
+  leap(1, 1, [452, 544, 646], true)
   until(1, 2, (actor) => actor.left > 650)
   hop(game, 1)
   finale17(game)
@@ -334,13 +337,29 @@ test('the gem beside the chain of design 17 needs the scales', () => {
 
 test('the scales of design 17 can be set again from every position', () => {
   for (let travel = -scales.travel; travel <= scales.travel; travel += 13) {
-    // Alone on the ground below the right pan, wherever it hangs.
-    const scene = stage({ players: [undefined, { left: 498, top: ground }], travel, gems: true })
-    const { state } = scene
-    run(scene, 6, [0, 4])
-    run(scene, 300)
-    assert.equal(state.players[1].top, 646)
-    assert.equal(state.pulleys[0].travel, -scales.travel)
+    const pan = scales.top + scales.offset - travel
+    if (pan > ground - 67 && pan < ground - 31) {
+      // Too low to pass below, too high for a hop beneath the stone beside it: the other pan sets it going.
+      const game = player(design(17))
+      Object.assign(game.state.players[0], still, { left: 210, top: ground })
+      Object.assign(game.state.players[1], still, { left: 20, top: ground })
+      game.state.pulleys[0].travel = travel
+      boardLeftPan(game, 0)
+      game.until(0, 0, () => game.state.pulleys[0].travel === scales.travel)
+    } else {
+      // Alone on the ground below the right pan, wherever it hangs, or beside it when it lies there.
+      const low = pan >= ground - 31
+      const scene = stage({
+        players: [undefined, { left: low ? 430 : 498, top: ground }],
+        travel,
+        gems: true,
+      })
+      const { state } = scene
+      run(scene, 120, (time) => [0, (time < 30 ? 4 : 0) | (low && state.players[1].left < 490 ? 2 : 0)])
+      run(scene, 300)
+      assert.equal(state.players[1].top, 646)
+      assert.equal(state.pulleys[0].travel, -scales.travel)
+    }
     // Whoever sinks on the left pan gets off it to the left and lands on the ground.
     const left = stage({ players: [{ left: 368, top: scales.top + travel }], travel })
     run(left, 300)

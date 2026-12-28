@@ -334,8 +334,7 @@ test('design 4 can be finished with every gem', () => {
   assert.deepEqual(validate(level), [])
   const { state, go, wait, leap, until, finish } = player(level)
   const [fire, water] = state.players
-  go(0, 124)
-  leap(0, -1, [30, 113, 641])
+  leap(0, -1, [30, 113, 641], true)
   go(0, 70)
   // The crate alone only balances Fire. Water's weight sets the chain moving.
   until(1, 1, (actor) => actor.left < 930 && actor.grounded)
