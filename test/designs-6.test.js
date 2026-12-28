@@ -96,11 +96,13 @@ test('a running player has time to jump the pools of design 6, and both have abo
     takeOffs(level, 0, -1, level.spawns[0], poolAt(0, 150, fromRight)),
     takeOffs(level, 1, 1, level.spawns[1], poolAt(1, 444, fromLeft)),
   ]
-  const lower = [
-    takeOffs(level, 0, 1, { left: 300, top: 220 }, poolAt(0, 286, fromLeft)),
-    takeOffs(level, 1, -1, { left: 878, top: 512 }, poolAt(1, 580, fromLeft)),
-  ]
-  for (const [fire, water] of [upper, lower]) {
+  // The ramp before the lower pools speeds a runner up. The lip at its foot has to give some time back,
+  // wherever on the hill the run begins.
+  const lower = [0, 9, 18, 27, 36].map((step) => [
+    takeOffs(level, 0, 1, { left: 297 + step, top: 220 }, poolAt(0, 286, fromLeft)),
+    takeOffs(level, 1, -1, { left: 906 - step, top: 512 }, poolAt(1, 580, fromLeft)),
+  ])
+  for (const [fire, water] of [upper, ...lower]) {
     assert.ok(Math.min(fire, water) >= 18, 'too little time ' + fire + ' ' + water)
     assert.ok(Math.abs(fire - water) <= 3, 'uneven race ' + fire + ' ' + water)
   }

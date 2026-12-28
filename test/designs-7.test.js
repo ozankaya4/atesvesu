@@ -137,6 +137,64 @@ test('the lever of design 7 stays pulled however far the player walks in', () =>
   }
 })
 
+test('the handle in design 7 is climbed both ways and never shuts anyone in', () => {
+  const level = design(7)
+  const pad = level.pads[4]
+  // The pits have opened the door for good. The last two turn round before the tip of the handle.
+  const opened = 1 << level.gates[2].channel
+  for (const [turn, thrown] of [
+    [412, 16],
+    [440, 16],
+    [478, 16],
+    [486, 0],
+    [500, 0],
+  ]) {
+    const state = begin(level)
+    state.balls = []
+    state.latches = opened
+    state.gates[2] = 1
+    const water = state.players[1]
+    Object.assign(water, { left: 535, top: 592, horizontal: 0, velocity: 0, grounded: true })
+    let highest = 0
+    const walk = (keys, done) => {
+      for (let time = 0; time < 400 && !done(); time++) {
+        advance(level, state, [0, keys])
+        highest = Math.max(highest, pad.top - water.top)
+      }
+      assert.ok(done(), 'held at ' + water.left + ',' + water.top + ' turned at ' + turn)
+    }
+    walk(1, () => water.left < turn)
+    assert.ok(highest > (thrown ? 30 : 8), 'in at ' + highest)
+    highest = 0
+    walk(2, () => water.top > 660)
+    if (thrown) assert.ok(highest > 30, 'out at ' + highest)
+    assert.equal(state.latches, opened | thrown, 'turned at ' + turn)
+  }
+})
+
+test('Fire climbs out of the chamber of design 7 by leaning against the wall on the steep slope', () => {
+  const level = design(7)
+  let starts = 0
+  for (let left = 1090; left <= 1118; left++) {
+    const state = begin(level)
+    const fire = state.players[0]
+    Object.assign(fire, { left, top: 325, horizontal: 0, velocity: 0, grounded: true })
+    const jump = () => {
+      for (let time = 0; time < 200 && !(time > 10 && fire.grounded); time++)
+        advance(level, state, [time < 6 ? 5 : 1, 0])
+    }
+    jump()
+    if (Math.abs(fire.top - 235) > 17) continue
+    // With the key held the player stays there, however long the next jump takes.
+    for (let time = 0; time < 150; time++) advance(level, state, [1, 0])
+    assert.ok(fire.top < 252, 'slid off to ' + fire.left + ',' + fire.top)
+    jump()
+    assert.ok(fire.top < 205, 'only reached ' + fire.left + ',' + fire.top)
+    starts++
+  }
+  assert.ok(starts >= 14, starts + ' starting points')
+})
+
 test('Fire has time to press jump on both sides of the poison of design 7', () => {
   const level = design(7)
   for (const [start, keys, beyond] of [

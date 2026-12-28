@@ -11,10 +11,10 @@ test('design 5 can be finished with every gem', () => {
   const [fire, water] = state.players
   const [chain] = state.pulleys
   const onLever = (index) => state.latches & (1 << level.pads[index].channel)
-  // The handles lean to the wall. In as far as the wall, then the way out throws them.
+  // The handles lean to the wall. Up over the handle, off its tip, then the way out throws it.
   const pull = (role, index) => {
     const pad = level.pads[index]
-    until(role, role ? 2 : 1, (actor) => (actor.left - pad.left) * (role ? 1 : -1) > 25)
+    until(role, role ? 2 : 1, (actor) => (actor.left - pad.left) * (role ? 1 : -1) > 27)
     assert.ok(!onLever(index))
     until(role, role ? 1 : 2, () => onLever(index))
     wait(90)
@@ -44,6 +44,7 @@ test('design 5 can be finished with every gem', () => {
   leap(0, -1, [360, 486, 239, 11], true)
   pull(0, 2)
   assert.equal(state.platforms[2].offset, 72)
+  go(0, 440)
   leap(0, 1, [500, 640, 153], true)
   leap(1, -1, [624, 696, 305], true)
   leap(1, 1, [704, 825, 239, 11], true)
@@ -123,15 +124,27 @@ test('walking out of a dead end in design 5 leaves its lever thrown', () => {
   ]) {
     const pad = level.pads[index]
     const inward = role ? 2 : 1
-    // Turning round anywhere from just behind the lever to long after reaching the wall.
-    for (const ticks of [45, 60, 90, 140]) {
-      const { state, press, wait, until } = player(level)
-      Object.assign(state.players[role], { left: role ? 730 : 455, top: pad.top })
-      for (let time = 0; time < ticks; time++) press(role, inward)
-      wait(12)
-      until(role, 3 - inward, (actor) => Math.abs(actor.left - pad.left) > 58)
-      assert.equal(state.latches, 1 << pad.channel, 'lever ' + index + ' after ' + ticks)
-    }
+    const beyond = (actor) => (actor.left - pad.left) * (role ? 1 : -1)
+    // Turning round anywhere from the foot of the handle to long after reaching the wall.
+    // Only someone who drops off its tip gets behind the lever, everyone else slides back down.
+    const outcomes = new Set()
+    for (let ticks = 30; ticks <= 170; ticks += 4)
+      for (const hop of [0, 4]) {
+        const { state, press, wait, until } = player(level)
+        const actor = state.players[role]
+        Object.assign(actor, { left: role ? 730 : 455, top: pad.top })
+        for (let time = 0; time < ticks; time++) press(role, inward | (time > 24 ? hop : 0))
+        // Long enough to land, or to slide off the handle.
+        wait(150)
+        assert.ok(actor.grounded && actor.top === pad.top)
+        const behind = beyond(actor) > 24
+        assert.ok(behind || beyond(actor) < -13, 'left standing at ' + actor.left)
+        until(role, 3 - inward, () => beyond(actor) < -58)
+        const label = 'lever ' + index + ' after ' + ticks + (hop ? ' with a hop' : '')
+        assert.equal(state.latches, behind ? 1 << pad.channel : 0, label)
+        outcomes.add(behind)
+      }
+    assert.equal(outcomes.size, 2)
   }
 })
 

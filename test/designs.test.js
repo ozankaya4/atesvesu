@@ -60,6 +60,26 @@ test('design 1 can be finished with every gem', () => {
   assert.equal(state.found, (1 << level.gems.length) - 1)
 })
 
+test('a crate that slid down either side of the hill in design 1 can be pushed over it again', () => {
+  const level = design(1)
+  for (const [from, side, foot] of [
+    [600, 1, [527, 550]],
+    [860, -1, [907, 1020]],
+  ]) {
+    const { state, wait, until } = player(level)
+    const [fire] = state.players
+    const [crate] = state.crates
+    const ramp = level.ramps.find(({ left, width }) => from > left && from < left + width)
+    const top = ramp.top + ((ramp.end - ramp.top) * (from - ramp.left)) / ramp.width
+    Object.assign(crate, { left: from, top })
+    wait(120)
+    // It comes to rest well before the edge, with room for someone behind it.
+    assert.ok(crate.top === 250 && crate.left > foot[0] && crate.left < foot[1], 'crate at ' + crate.left)
+    Object.assign(fire, { left: crate.left - side * 60, top: 250 })
+    until(0, side > 0 ? 2 : 1, () => crate.top === 204 && (crate.left - 728) * side >= 0, 1800)
+  }
+})
+
 test('design 2 can be finished with every gem', () => {
   const level = design(2)
   assert.deepEqual(validate(level), [])
@@ -239,7 +259,8 @@ test('design 4 can be finished with every gem', () => {
   go(0, 34)
   leap(0, 1, [78, 120, 92])
   // The lever is thrown on the way back, so passing it always leaves the doors open.
-  go(0, 380)
+  // Fire waits before the ramp, where nobody can stand.
+  go(0, 350)
   wait(60)
   assert.equal(state.gates[1], 1)
   assert.ok(water.top < 340)

@@ -10,6 +10,8 @@ import { design, player } from './play.js'
 function opened(level, latches) {
   const state = begin(level)
   state.latches = latches
+  for (const [index, pad] of level.pads.entries())
+    if (pad.lever && latches & (1 << pad.channel)) state.levers[index] = state.switches[index] = -pad.rest
   for (const [index, hatch] of level.platforms.entries())
     state.platforms[index].offset = latches & (1 << hatch.channel) ? hatch.travel : 0
   return state
@@ -51,13 +53,15 @@ test('design 9 can be finished with every gem', () => {
   go(0, 85)
   until(0, 2, (actor) => actor.left > 480 && actor.grounded)
   go(0, 505)
-  // Over both water pools, behind the lever and out again.
+  // Over both water pools, up along the handle, off its tip and out again.
   until(0, 1, (actor) => actor.top > 349)
   leap(0, -1, [282, 334, 350], true)
   leap(0, -1, [154, 195, 339, 12], true)
-  until(0, 1, (actor) => actor.left < 40)
+  until(0, 1, (actor) => actor.left < 30)
   assert.equal(state.latches, 0)
   until(0, 2, () => state.latches & 1)
+  // Over the handle that has come down in front, then up to the thorn.
+  until(0, 2, (actor) => actor.left > 100 && actor.grounded)
   go(0, 135)
   leap(0, 1, [154, 192, 339, 12], true)
   leap(0, 1, [282, 334, 350], true)
@@ -85,17 +89,13 @@ test('design 9 can be finished with every gem', () => {
   until(1, 2, (actor) => actor.top > 480 && actor.grounded)
   until(1, 1, (actor) => actor.left < 985)
   until(1, 0, (actor) => actor.top === 560 && actor.grounded)
-  go(1, 966)
-  until(1, 4, (actor) => !actor.grounded)
-  until(1, 0, (actor) => actor.grounded)
-  until(1, 1, (actor) => actor.left < 945)
+  until(1, 1, (actor) => actor.left < 928)
   until(1, 2, () => state.latches & 2)
-  wait(90)
-  assert.equal(lower.offset, 95)
-  // And up again the same way.
-  go(1, 985)
-  leap(1, 1, [1002, 1107, 494, 9])
+  // The jump back up starts from the handle on the way over it.
+  leap(1, 1, [1002, 1107, 494, 9], true)
   go(1, 1060)
+  wait(30)
+  assert.equal(lower.offset, 95)
   leap(1, -1, [968, 1031, 410])
   until(1, 1, (actor) => actor.left < 910)
   leap(1, -1, [742, 830, 456], true)
@@ -212,21 +212,31 @@ test('each lever of design 9 belongs to one player', () => {
       }
 })
 
-test('the levers of design 9 are thrown however far the player walks in', () => {
+test('whoever gets past the handle of a lever in design 9 throws it on the way out', () => {
   const level = design(9)
-  for (const [role, index, turns] of [
-    [0, 0, [66, 58, 50, 40, 30, 20]],
-    [1, 1, [972, 962, 952, 942, 932, 920]],
-  ])
-    for (const turn of turns) {
-      const { state, until, wait } = player(level)
-      const pad = level.pads[index]
+  for (const [role, index] of [
+    [0, 0],
+    [1, 1],
+  ]) {
+    const pad = level.pads[index]
+    const tip = pad.left - 26
+    // Turning round on the handle only leads back down to its foot. Beyond the tip the way out throws it.
+    for (const [turn, thrown] of [
+      [tip + 30, 0],
+      [tip + 16, 0],
+      [tip + 4, 0],
+      [tip - 1, 1],
+      [tip - 6, 1],
+      [tip - 12, 1],
+      [tip - 19, 1],
+    ]) {
+      const { state, until } = player(level)
       put(state.players[role], pad.left + 70, pad.top)
       until(role, 1, (actor) => actor.left < turn)
-      until(role, 2, (actor) => actor.left > pad.left + 75)
-      wait(40)
-      assert.equal(state.latches, 1 << pad.channel, 'turned at ' + turn)
+      until(role, 2, (actor) => actor.left > pad.left + 75, 300)
+      assert.equal(state.latches, thrown << pad.channel, 'turned at ' + turn)
     }
+  }
 })
 
 test('whoever falls into the shaft of design 9 too early climbs out again', () => {
@@ -351,16 +361,18 @@ test('the jumps on the way back up in design 9 leave room for the take-off', () 
   assert.ok(tip >= 24, 'tip ' + tip)
 })
 
-test('Fire walks over the thorn beside the lever of design 9 and has time for both pools', () => {
+test('Fire comes over the lever and the thorn of design 9 and has time for both pools', () => {
   const level = design(9)
   const { state, until } = player(level)
   const [fire] = state.players
-  put(fire, 75, 350)
+  put(fire, 44, 350)
+  state.latches = 1
+  state.levers[0] = 1
   until(0, 2, (actor) => actor.left > 166)
   assert.ok(fire.grounded && fire.top < 331)
   const [, wide, small] = level.pools
   const island = ({ left }) => left > wide.left + wide.width && left < small.left
-  const thorn = { role: 0, left: 75, top: 350, keys: 2, from: 164, to: 181, lands: island }
+  const thorn = { role: 0, left: 44, top: 350, keys: 2, from: 164, to: 181, lands: island }
   for (const hold of [60, 200]) assert.equal(takeoffs(level, { ...thorn, hold }), 18)
   const run = { role: 0, left: 505, top: 282, keys: 1, from: 393, to: 418, lands: island }
   for (const hold of [44, 48]) assert.ok(takeoffs(level, { ...run, hold }) >= 24)
