@@ -1480,7 +1480,7 @@ export const designs = [
       { left: 93, top: 304, role: 1, width: 93 },
       { left: 238, top: 304, role: 1, width: 108 },
       { left: 417, top: 304, role: 1, width: 138 },
-      { left: 1031, top: 428, role: 1, width: 155 },
+      { left: 1031, top: 428, role: 1, width: 158 },
       { left: 274, top: 526, role: 1, width: 106 },
       { left: 377, top: 646, role: 2, width: 305 },
     ],

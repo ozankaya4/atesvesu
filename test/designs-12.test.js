@@ -259,3 +259,23 @@ test('nobody crosses the poison of design 12 without the stones, or reaches the 
     for (const keys of [1, 2])
       assert.equal(moments(level, { role: 1, left, top: 548, keys, lands: ({ top }) => top === 428 }), 0)
 })
+
+test('Fire cannot end up beside Water in the wind of design 12, where nobody could reach the lever', () => {
+  const level = design(12)
+  let arrived = 0
+  // He keeps walking right from the hill, or from the funnel, and jumps once at any moment.
+  for (const [left, top] of [
+    [730, 110],
+    [960, 110],
+  ])
+    for (let press = 0; press < 60; press++) {
+      const state = begin(level)
+      put(state.players[1], 1184, 428)
+      const fire = put(state.players[0], left, top)
+      for (let time = 0; time < 900 && state.dead < 0; time++)
+        step(level, state, 0, 2 | (time >= press && time < press + 6 ? 4 : 0))
+      assert.ok(state.dead === 0 || fire.top < 400, 'dry at ' + fire.left + ' after ' + press)
+      if (state.dead === 0 && fire.top === 428) arrived++
+    }
+  assert.ok(arrived > 0, 'nobody came that far')
+})
