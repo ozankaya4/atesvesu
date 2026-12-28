@@ -500,3 +500,52 @@ test('the last ball of design 32 can be pushed on from wherever it comes to rest
     assert.ok(state.active & green, 'from ' + left + ' it stopped at ' + state.balls[0].left)
   }
 })
+
+test('nobody pushes a head through the arm or the hanging triangle above the pits of design 32', () => {
+  const level = design(32)
+  // In the chute at the arm, between the slope and the underside of the arm.
+  for (let left = 498; left <= 524; left += 2)
+    for (const every of [25, 40]) {
+      const state = scene(level, [[left, 531.9]])
+      state.balls = []
+      const [fire] = state.players
+      fire.grounded = false
+      for (let time = 0; time < 240; time++) {
+        advance(level, state, [toRight | (time % every < 8 ? jump : 0), 0])
+        const below = fire.left > 487 && fire.left < 543 && fire.top > 486
+        if (below) assert.ok(fire.top - 45 > 485.5, 'from ' + left + ' at ' + fire.left + ',' + fire.top)
+        assert.ok(fire.top > 486, 'from ' + left + ' through the arm at ' + fire.left)
+      }
+    }
+  // Out of the blue pit and over the lip below the triangle.
+  for (let left = 139; left <= 181; left += 3) {
+    const state = scene(level, [[left, 672]])
+    state.balls = []
+    const [fire] = state.players
+    for (let time = 0; time < 300; time++) {
+      advance(level, state, [toRight | (time % 45 < 8 ? jump : 0), 0])
+      const below = fire.left > 152 && fire.left < 216 && fire.top > 560
+      if (below) assert.ok(fire.top - 45 > 543, 'from ' + left + ' at ' + fire.left + ',' + fire.top)
+    }
+  }
+})
+
+test('two balls in the red pit of design 32 still leave the first one a way over the held blue slab', () => {
+  const level = design(32)
+  const state = scene(level, [
+    [80, 468],
+    [245, 386],
+  ])
+  Object.assign(state.balls[1], { left: 332, top: 668 })
+  Object.assign(state.balls[2], { left: 364, top: 668 })
+  const [firstBall] = state.balls
+  const [fire] = state.players
+  const hold = (key, done, patience) => {
+    for (let time = 0; time < patience && !done(); time++) advance(level, state, [key, 0])
+    assert.ok(done(), 'held at ' + fire.left + ',' + fire.top + ', ball at ' + firstBall.left)
+  }
+  // Water stands on the upper blue button all the while.
+  hold(0, () => state.platforms[3].offset === 66, 120)
+  hold(toLeft, () => fire.top > 580 && fire.grounded, 600)
+  hold(toRight, () => state.active & green, 1500)
+})
