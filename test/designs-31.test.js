@@ -80,12 +80,9 @@ test('design 31 can be finished with every gem', () => {
   leap(1, -1, [570, 690, 412], true)
   until(1, 1, (actor) => actor.left < 575)
   leap(1, -1, [330, 392, 402, 11], true)
-  until(1, 1, (actor) => actor.left < 278)
-  until(1, 5, (actor) => actor.grounded && actor.top === 540)
-  leap(1, 1, [226, 290, 492])
-  leap(1, -1, [90, 199, 412], true)
+  leap(1, -1, [110, 199, 412], true)
   // The red button lets the ball fall onto the green one, and the gate moves up into the passage.
-  until(1, 1, (actor) => actor.left < 136)
+  go(1, 133)
   until(1, 0, () => state.gates[0] === 1)
   assert.ok(state.active & green)
   until(1, 2, (actor) => actor.top > 500 && actor.grounded)
@@ -255,6 +252,30 @@ test('whoever drops into the hall of design 31 too early finds the way back up t
     leap(role, 1, [226, 304, 492, 30], true)
     leap(role, -1, [90, 199, 412], true)
   }
+})
+
+// Only Fire can reach the upper button, so the first thing a curious Fire does must not end the game.
+test('a Fire who drops into the right-hand room of design 31 first climbs back to the start', () => {
+  for (let edge = 1180; edge >= 1138; edge -= 6)
+    for (const pause of [2, 20, 80]) {
+      const state = begin(level)
+      const [fire] = state.players
+      for (let time = 0; time < 160; time++) press(state, 0, 2)
+      assert.ok(fire.grounded && fire.top === 222 && fire.left > 1180, 'not in the room')
+      // One jump onto the end of the slope, and another one from there whenever Fire likes.
+      let jumped = -1
+      let landed = -1
+      let back = false
+      for (let time = 0; time < 400 && !back; time++) {
+        if (jumped < 0 && fire.left <= edge) jumped = time
+        if (jumped >= 0 && landed < 0 && time > jumped + 20 && fire.grounded) landed = time
+        const first = jumped >= 0 && landed < 0 && time - jumped < 25
+        const second = landed >= 0 && time - landed > pause && time - landed < pause + 30
+        press(state, 0, 1 | (first || second ? 4 : 0))
+        back = fire.grounded && fire.top === 98 && fire.left < 1067
+      }
+      assert.ok(back, 'kept in the room from ' + edge + ' after ' + pause)
+    }
 })
 
 test('Fire cannot get past the lower pool of design 31 on foot, only over the ledge', () => {
