@@ -6,13 +6,13 @@ import { levels } from '../public/levels.js'
 import { nodes } from '../public/tree.js'
 import { normalize, validate } from '../admin/model.js'
 
-test('the campaign opens with the eighteen drawn levels', () => {
+test('the campaign opens with the twenty-three drawn levels', () => {
   assert.equal(levels.length, 32)
   assert.deepEqual(
     levels.map((level) => level.id),
     nodes.map((node) => node.id),
   )
-  assert.equal(designs.length, 18)
+  assert.equal(designs.length, 23)
   for (const [index, design] of designs.entries()) {
     assert.equal(levels[index], design)
     assert.equal(design.kind, nodes[index].kind)
