@@ -130,6 +130,54 @@ test('a seesaw can start with one end down and stays there until somebody tips i
   // Older drafts stay as they were.
   assert.deepEqual(saved({ ...plank, start: 0 }), [plank])
 })
+test('a heavy crate counts as often as its weight says', () => {
+  const [plank] = balance.seesaws
+  const tip = (weight, impact = 0) => {
+    const level = { ...balance, crates: [{ ...balance.crates[0], left: plank.center + 100, weight }] }
+    const state = begin(level)
+    Object.assign(state.players[0], { left: plank.center - 200, top: plank.top })
+    Object.assign(state.crates[0], { top: plank.top, impact })
+    step(level, state, 1)
+    return state.seesaws[0]
+  }
+  close(tip(2).torque, 0)
+  close(tip(3).torque, 100)
+  assert.ok(tip(undefined).torque < 0 && tip(2, 2).velocity > tip(1, 2).velocity)
+  const hanging = { ...chain, crates: [{ left: 0, top: 0, weight: 3 }] }
+  const state = begin(hanging)
+  const [scales] = chain.pulleys
+  Object.assign(state.crates[0], { left: scales.centers[0], top: scales.top + state.pulleys[0].travel })
+  step(hanging, state, 1)
+  assert.equal(state.pulleys[0].loads[0], 3)
+  const saved = (weight) =>
+    normalize({ ...levels[0], crates: [{ left: 60, top: 60, weight }] }, levels[0]).crates
+  assert.deepEqual(saved(3), [{ left: 60, top: 60, weight: 3 }])
+  // Older drafts stay as they were.
+  assert.deepEqual(
+    [...saved(1), ...saved(undefined)],
+    [
+      { left: 60, top: 60 },
+      { left: 60, top: 60 },
+    ],
+  )
+  assert.throws(() => saved(4))
+})
+test('a head from below throws a heavy crate less far than an ordinary one', () => {
+  const rise = (weight) => {
+    const level = { ...balance, seesaws: [], crates: [{ left: 0, top: 0, weight }] }
+    const state = begin(level)
+    const [box] = state.crates
+    Object.assign(state.players[0], { left: 600, top: 560, velocity: -3, grounded: false })
+    Object.assign(box, { left: 600, top: 512, velocity: 0, grounded: false })
+    let top = box.top
+    for (let time = 0; time < 60; time++) {
+      step(level, state, 1)
+      top = Math.min(top, box.top)
+    }
+    return 512 - top
+  }
+  assert.ok(rise(undefined) > 3 * rise(3) && rise(3) > 0, rise(undefined) + ' and ' + rise(3))
+})
 test('pulley counts stacks, keeps velocity under equal loads, reverses and stops at its limit', () => {
   const s = begin(chain),
     drive = s.pulleys[0],

@@ -92,6 +92,8 @@ function clean(key, o) {
   }
   const pos = { left: num(o.left), top }
   if (key === 'spawns') return { ...pos, face: o.face === -1 ? -1 : 1 }
+  // Only a heavy crate carries its weight, so older drafts stay as they were.
+  if (key === 'crates' && (o.weight ?? 1) !== 1) return { ...pos, weight: num(o.weight, 1, 3) }
   if (['exits', 'crates', 'balls'].includes(key)) return pos
   if (key === 'gates' || key === 'pads') {
     check(Number.isInteger(o.channel))

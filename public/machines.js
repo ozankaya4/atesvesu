@@ -65,12 +65,13 @@ function loadsOn(state, surface) {
         Math.abs(actor.top - crown(ball.top, actor.left - ball.left)) < 0.05,
     ).length
   // Pass the mass of a stack through its bottom contact, including riders.
-  function count(x, top) {
+  function count(x, top, weight = 1) {
     const touching = (body, feet) =>
       body.grounded && Math.abs(feet - top) < 0.01 && Math.abs(body.left - x) < 34
-    let mass = 1
+    let mass = weight
     for (const actor of state.players) if (touching(actor, actor.top)) mass++
-    for (const box of state.crates) if (touching(box, box.top - box.rise)) mass += count(box.left, top - 46)
+    for (const box of state.crates)
+      if (touching(box, box.top - box.rise)) mass += count(box.left, top - 46, box.weight)
     for (const ball of balls) if (touching(ball, ball.top)) mass += laden(ball)
     return mass
   }
@@ -78,7 +79,11 @@ function loadsOn(state, surface) {
     if (resting(actor, actor.top)) loads.push({ x: actor.left, mass: 1, impact: actor.impact })
   for (const box of state.crates)
     if (resting(box, box.top - box.rise))
-      loads.push({ x: box.left, impact: box.impact, mass: count(box.left, box.top - box.rise - 46) })
+      loads.push({
+        x: box.left,
+        impact: (box.impact ?? 0) * (box.weight ?? 1),
+        mass: count(box.left, box.top - box.rise - 46, box.weight),
+      })
   // A ball touches a tilted plank beside its lowest point.
   for (const ball of balls) {
     const { grade } = surface

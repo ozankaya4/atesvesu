@@ -28,7 +28,7 @@
 - **Çalışma** ayarıyla bir fan hep çalışır ya da aynı renkteki kol veya düğmeyle durur veya başlar. Hep çalışan fanın göbeğine ayrı bir renk verilebilir.
 - **Top** ağır bir taş küredir. Rampadan kendiliğinden yuvarlanır, düz zeminde yandan itince giderek hızlanır ve bırakınca uzun süre yuvarlanır. Çukurdaki düğmenin üstünde durup onu basılı tutar. Tam tepesinde durabilir ve oradan zıplayabilirsin, kenarına basarsan kayarsın. Zehirde yavaşlayan top gittiği yöne sürüklenerek karşıya geçer, duran top yakın kıyıya çıkar.
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir. **Başlangıç açısı** verilirse bir ucu aşağıda başlar.
-- **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu, top ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir.
+- **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu, top ve oyuncu birer birimdir. Demir köşeli ağır bir kutu iki veya üç birim sayılır. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir.
 
 ## Bölüm editörü
 

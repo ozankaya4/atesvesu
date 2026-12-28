@@ -451,6 +451,7 @@ function inspect() {
             Number(!!o.sideways),
           )
       }
+      if (k === 'crates') panel += field('weight', 'Ağırlık', o.weight ?? 1, 1, 3)
       if (k === 'seesaws')
         panel +=
           field('limit', 'Açı sınırı (°)', (o.limit * 180) / Math.PI, 1.44, 37.24, 0.5, true) +
