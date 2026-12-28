@@ -9,7 +9,7 @@ import { createGame } from '../server.js'
 import { DatabaseSync } from 'node:sqlite'
 import { encode, editorStore } from '../editor-server.js'
 import { ballRadius, collections, normalize, validate, platformDepth } from '../admin/model.js'
-import { magnet, hits, handles, resize } from '../admin/geometry.js'
+import { palette, create, magnet, move, placement, hits, handles, resize } from '../admin/geometry.js'
 import { ballRadius as gameRadius, platformDepth as gameDepth } from '../public/machines.js'
 import { levels } from '../public/levels.js'
 import { levels as simple } from './first-levels.js'
@@ -328,4 +328,26 @@ test('linked platforms and ramps are cleaned and checked', () => {
   assert.throws(() =>
     normalize({ ...level, platforms: [{ ...level.platforms[0], channel: 0.5 }] }, simple[0]),
   )
+})
+test('a side fan snaps its mouth to the face of any wall, however thin or close to the edge', () => {
+  const index = palette.findIndex(([, name]) => name === 'Yan fan')
+  for (const [left, width] of [
+    [160, 80],
+    [160, 31],
+    [0, 20],
+  ])
+    for (const facing of [1, -1]) {
+      const walls = [{ left: facing > 0 ? left : 1200 - left - width, top: 200, width, depth: 400 }]
+      const face = facing > 0 ? left + width : 1200 - left - width
+      const level = { floors: walls, lifts: [] }
+      for (const beside of [-8, -4, 0, 4, 8]) {
+        const pointer = face + beside
+        if (facing > 0) assert.equal(placement(level, index, pointer, 420, 10, 16).o.left, face)
+        const dragged = create(index, 600, 420)
+        dragged.o.facing = facing
+        move([dragged], pointer - 600, 0)
+        magnet(level, [dragged], 10)
+        assert.equal(dragged.o.left, face, [left, width, facing, beside].join(' '))
+      }
+    }
 })

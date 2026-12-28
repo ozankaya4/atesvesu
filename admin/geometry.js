@@ -279,10 +279,15 @@ export function create(index, x, y) {
   }
   return { k, o, i }
 }
+// The casing of a fan in a wall sits inside the stone, so only its mouth has to stay in the scene.
+const footprint = (entry) => {
+  const { k, o } = entry
+  return k === 'fans' && o.facing ? [o.left, o.top, 0, o.width] : bounds(entry)
+}
 export function move(items, dx, dy) {
   if (!items.length) return
   for (const e of items) {
-    const [x, y, w, h] = bounds(e)
+    const [x, y, w, h] = footprint(e)
     dx = clamp(dx, Math.min(0, -x), Math.max(0, 1200 - x - w))
     dy = clamp(dy, Math.min(0, -y), Math.max(0, 680 - y - h))
   }
@@ -297,7 +302,7 @@ export function move(items, dx, dy) {
   }
 }
 export function offsetCopies(items) {
-  const rectangles = items.map(bounds)
+  const rectangles = items.map(footprint)
   function offset(axis, limit) {
     const roomBefore = Math.min(...rectangles.map((rect) => rect[axis]))
     const roomAfter = Math.min(...rectangles.map((rect) => limit - rect[axis] - rect[axis + 2]))
@@ -310,7 +315,7 @@ export function offsetCopies(items) {
 export function placement(level, index, left, top, step, range) {
   const item = create(index, left, top)
   if (step) {
-    const [edge, upper, width, height] = bounds(item)
+    const [edge, upper, width, height] = footprint(item)
     const align = (position, maximum) =>
       clamp(Math.round(position / step), 0, Math.floor(maximum / step)) * step
     move([item], align(edge, 1200 - width) - edge, align(upper, 680 - height) - upper)
@@ -344,7 +349,7 @@ export function magnet(level, group, range) {
     if (group.some((t) => t.o === f)) continue
     const l = f.left,
       r = l + f.width
-    if (['floors', 'pools', 'slopes', 'ramps', 'lifts', 'platforms', 'fans'].includes(k))
+    if (['floors', 'pools', 'slopes', 'ramps', 'lifts', 'platforms', 'fans'].includes(k) && !o.facing)
       for (const a of [l, r]) {
         fitX(a - x)
         fitX(a - x - w)
