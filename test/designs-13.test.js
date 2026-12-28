@@ -125,13 +125,13 @@ const press = (level, state, role, keys) => advance(level, state, role ? [0, key
 test('every jump that design 13 asks for leaves room for the thumb', () => {
   const level = design(13)
   const on = (from, to, height, slack = 1) => [from, to, height, slack]
-  for (const [title, role, start, keys, [from, to, height, slack]] of [
+  for (const [title, role, start, keys, [from, to, height, slack], room = 24] of [
     ['hill to threshold', 0, [560, 118], 1, on(380, 429, 86)],
     ['tongue to hill', 1, [400, 166], 2, on(500, 607, 118)],
     ['step to tongue', 1, [112, 244], 2, on(210, 420, 166)],
     ['cave to step', 1, [240, 287], 1, on(98, 145, 244)],
     ['first lava', 1, [610, 129.8], 2, on(728, 780, 154)],
-    ['second lava', 1, [742, 154], 2, on(830, 1010, 181, 28)],
+    ['second lava', 1, [735, 154], 2, on(830, 1010, 181, 28), 36],
     ['floor to yellow lever', 0, [930, 208], 2, on(1050, 1190, 130, 8)],
     ['floor to lava slab', 0, [920, 208], 1, on(700, 877, 154)],
     ['first pool', 0, [104, 416], 2, on(226, 280, 416)],
@@ -174,8 +174,36 @@ test('every jump that design 13 asks for leaves room for the thumb', () => {
       }
     }
     if (process.env.TALK) console.log(title, widest)
-    assert.ok(widest >= 24, title + ' only over ' + widest)
+    assert.ok(widest >= room, title + ' only over ' + widest)
   }
+})
+
+test('Water crosses the second lava of design 13 from anywhere on the stone between the two', () => {
+  const level = design(13)
+  // Standing still first, which leaves the shortest jump below the stone that hangs there.
+  for (let left = 736; left <= 772; left += 0.25) {
+    const state = stage(level, 1, [left, 154])
+    const [, water] = state.players
+    for (let time = 0; time < 140 && (time < 8 || !water.grounded); time++)
+      press(level, state, 1, 2 | (time < 6 ? 4 : 0))
+    assert.ok(state.dead < 0 && water.left > 830, 'from ' + left + ' to ' + water.left)
+  }
+})
+
+test('Fire can jump back from the slab of design 13 to the ledge with the pools', () => {
+  const level = design(13)
+  let first = null
+  let widest = 0
+  for (let left = 700; left > 590; left -= 2) {
+    const state = stage(level, 0, [left, 536])
+    const [fire] = state.players
+    for (let time = 0; time < 160 && fire.top > 416; time++) press(level, state, 0, 1 | (time < 6 ? 4 : 0))
+    if (state.dead < 0 && fire.top <= 416 && fire.left > 496) {
+      first ??= left
+      widest = Math.max(widest, first - left)
+    } else first = null
+  }
+  assert.ok(widest >= 24, 'only over ' + widest)
 })
 
 test('whoever slides off the hill of design 13 comes to rest before the pool of the other', () => {
