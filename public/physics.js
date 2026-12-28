@@ -17,6 +17,11 @@ import {
   passesOver,
   barriers,
   poolsAt,
+  bodiesOf,
+  gateEdges,
+  gateLength,
+  gateSpan,
+  gateStands,
   crown,
   ballRadius,
   rampUnderside,
@@ -33,13 +38,10 @@ export const leftKey = 1,
 // Distances are in canvas pixels. Both modes advance at 60 Hz.
 export const speed = 2.25
 export const jumpSpeed = 3.93
-export { actorHeight, actorRadius, leverDuration, leverStrike, leverCatch }
+export { actorHeight, actorRadius, gateLength, gateSpan, leverDuration, leverStrike, leverCatch }
 export const closeAfter = 37
 export const finishDuration = closeAfter + 17
 const strollSpeed = 0.5
-export const gateLength = 138
-// A gate in a low doorway has its own length.
-export const gateSpan = (gate) => gate.length ?? gateLength
 export const plateEdge = 38
 export const plateFace = 16
 export const plateHeight = 16
@@ -183,6 +185,7 @@ function throwLever(level, state, pad, index) {
   if (tick === leverDuration) state.drivers[index] = -1
 }
 
+const carries = (gate, amount) => gate.rises || (gate.length && amount < 1)
 // Whether a player stands in the way of a closing gate.
 const gateReach = 16 + actorRadius
 const underGate = (gate, { left, top }) =>
@@ -211,13 +214,34 @@ function hasWayOut(level, state, gate, player, role, side) {
     )
   )
 }
-// The side to which a gate that comes down on a head pushes this player, or 0.
+// How far a gate can rise before it meets whoever or whatever is above it. It lifts nobody.
+function roomAbove(state, gate, amount) {
+  const [upper] = gateEdges(gate, amount)
+  const feet = bodiesOf(state)
+    .filter((body) => Math.abs(body.left - gate.left) < 16 + body.reach - 0.01)
+    .filter((body) => body.feet - body.height / 2 < upper)
+    .map((body) => (gateEdges(gate, 0)[0] - body.feet) / gateSpan(gate))
+  return Math.max(amount, Math.min(1, ...feet))
+}
+// Whether a gate on its way up has reached these feet and still has to go on.
+function liftsInto(gate, amount, { left, top }) {
+  const [upper] = gateEdges(gate, amount)
+  return (
+    Math.abs(left - gate.left) < gateReach - 0.01 &&
+    top - actorHeight / 2 < upper &&
+    top > upper - 1 &&
+    top > gateEdges(gate, 1)[0] + 0.01
+  )
+}
+// The side to which a gate that comes down on a head or up to the feet pushes this player, or 0.
 function gatePush(level, state, role) {
   const player = state.players[role]
   for (const [index, gate] of level.gates.entries()) {
     const amount = state.gates[index]
-    if (!amount || state.active & (1 << gate.channel) || !underGate(gate, player)) continue
-    if (gate.top - amount * gateSpan(gate) < player.top - actorHeight - 1) continue
+    if (state.active & (1 << gate.channel)) {
+      if (!gate.rises || !liftsInto(gate, amount, player)) continue
+    } else if (!amount || !underGate(gate, player)) continue
+    else if (gateEdges(gate, amount)[1] < player.top - actorHeight - 1) continue
     const offset = player.left - gate.left
     // Right in the middle chance decides. The page and the server draw the same lot from the clock.
     const nearer = Math.abs(offset) > 0.5 ? Math.sign(offset) : (state.ticks * 40503) & 64 ? 1 : -1
@@ -279,7 +303,8 @@ function switches(level, state) {
     const heads = state.players
       .filter((player) => state.gates[index] > 0 && underGate(gate, player))
       .map((player) => (gate.top - player.top + actorHeight) / gateSpan(gate))
-    const goal = open || blocked ? 1 : clamp(Math.max(0, ...heads), 0, 1)
+    const highest = gate.rises ? roomAbove(state, gate, state.gates[index]) : 1
+    const goal = open || blocked ? highest : clamp(Math.max(0, ...heads), 0, 1)
     state.gates[index] = approach(state.gates[index], goal, 1 / 26)
   }
 }
@@ -568,12 +593,7 @@ function moveCrates(level, state, tracks) {
       else block(-Infinity, ramp.left + ramp.width, end, top)
     }
     level.gates.forEach((gate, i) =>
-      block(
-        gate.left - 16,
-        gate.left + 16,
-        gate.top - gateSpan(gate),
-        gate.top - state.gates[i] * gateSpan(gate),
-      ),
+      block(gate.left - 16, gate.left + 16, ...gateEdges(gate, state.gates[i])),
     )
     for (const other of state.crates)
       if (other !== box)
@@ -667,8 +687,8 @@ function moveCrates(level, state, tracks) {
         land(other.top - other.rise - 46, other.oldY - 46)
     for (const actor of state.players) if (Math.abs(actor.left - target) < 34) land(actor.top - actorHeight)
     for (const [index, gate] of level.gates.entries())
-      if (gate.length && state.gates[index] < 1 && Math.abs(target - gate.left) < 39)
-        land(gate.top - gate.length)
+      if (carries(gate, state.gates[index]) && Math.abs(target - gate.left) < 39)
+        land(gateEdges(gate, state.gates[index])[0])
     for (const ball of state.balls)
       if (Math.abs(target - ball.left) < 23 + ballRadius) {
         const top = crown(ball.top, target - ball.left, 23)
@@ -735,8 +755,8 @@ const surroundings = (level, state, tracks, before) => ({
   tracks: [...tracks, ...liftDecks(level, state.ticks)],
   gates: level.gates.map((gate, index) => ({
     left: gate.left,
-    top: gate.top - gateSpan(gate),
-    bottom: gate.top - state.gates[index] * gateSpan(gate),
+    top: gateEdges(gate, state.gates[index])[0],
+    bottom: gateEdges(gate, state.gates[index])[1],
   })),
   plates: level.pads.flatMap(({ left, top, lever }, index) =>
     lever
@@ -926,8 +946,12 @@ function motion(level, state, role, keys, tracks) {
         if (player.top - actorHeight >= underside - 0.01 && head < underside - 0.01) target = start
     }
     for (const [index, gate] of level.gates.entries()) {
-      const underside = gate.top - state.gates[index] * gateSpan(gate)
-      if (state.gates[index] < 1 && Math.abs(target - gate.left) < 16 + foot && player.top > underside)
+      const [, underside] = gateEdges(gate, state.gates[index])
+      if (
+        gateStands(gate, state.gates[index]) &&
+        Math.abs(target - gate.left) < 16 + foot &&
+        player.top > underside
+      )
         if (player.top - actorHeight >= underside - 0.01 && head < underside - 0.01) target = start
     }
   }
@@ -1006,10 +1030,8 @@ function motion(level, state, role, keys, tracks) {
         target = Math.min(target, floor.left - margin)
     }
   }
-  for (const [index, gate] of level.gates.entries()) {
-    const bottom = gate.top - state.gates[index] * gateSpan(gate)
-    wall(gate.left - 16, gate.left + 16, gate.top - gateSpan(gate), bottom)
-  }
+  for (const [index, gate] of level.gates.entries())
+    wall(gate.left - 16, gate.left + 16, ...gateEdges(gate, state.gates[index]))
   for (const crate of state.crates) {
     if (
       carrier === crate ||
@@ -1105,8 +1127,8 @@ function motion(level, state, role, keys, tracks) {
     for (const ramp of level.ramps || [])
       if (!ramp.ceiling) underside(ramp.left, ramp.width, Math.max(ramp.top, ramp.end))
     for (const [index, gate] of level.gates.entries())
-      if (state.gates[index] < 1)
-        underside(gate.left - 16, 32, gate.top - state.gates[index] * gateSpan(gate))
+      if (gateStands(gate, state.gates[index]))
+        underside(gate.left - 16, 32, gateEdges(gate, state.gates[index])[1])
     for (const crate of state.crates) {
       if (Math.abs(target - crate.left) >= 34 || player.top - actorHeight < crate.oldY - 0.01) continue
       if (next - actorHeight < crate.top - crate.rise && crate.top - crate.rise >= ceiling) {
@@ -1249,8 +1271,8 @@ function motion(level, state, role, keys, tracks) {
       next = top
       // The plate does not press a head into the end of a hanging gate.
       for (const [index, gate] of level.gates.entries()) {
-        const roof = gate.top - state.gates[index] * gateSpan(gate) + actorHeight
-        if (gate.length && state.gates[index] < 1 && Math.abs(target - gate.left) < 16 + actorRadius)
+        const roof = gateEdges(gate, state.gates[index])[1] + actorHeight
+        if (carries(gate, state.gates[index]) && Math.abs(target - gate.left) < 16 + actorRadius)
           if (player.top >= roof - 0.01 && next < roof) next = Math.min(roof, pad.top)
       }
       landed = true
@@ -1289,9 +1311,9 @@ function motion(level, state, role, keys, tracks) {
       next = Math.min(next, Math.max(along(handle, target), player.top - 2.4))
       landed = true
     }
-  // The upper end of a short gate carries players, as it does balls.
+  // The upper end of a short or rising gate carries players, as it does balls.
   for (const [index, gate] of level.gates.entries())
-    if (gate.length && state.gates[index] < 1) catchOn(gate.left - 16, 32, gate.top - gate.length)
+    if (carries(gate, state.gates[index])) catchOn(gate.left - 16, 32, gateEdges(gate, state.gates[index])[0])
   for (const crate of state.crates) {
     catchOn(crate.left - 22, 44, crate.top - crate.rise - 46, crate.oldY - 46)
   }

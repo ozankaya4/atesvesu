@@ -110,10 +110,12 @@ function clean(key, o) {
   if (key === 'gates' || key === 'pads') {
     check(Number.isInteger(o.channel))
     const signal = { ...pos, channel: num(o.channel, 0, channels - 1) }
-    if (key === 'gates')
-      return (o.length ?? gateLength) === gateLength
-        ? signal
-        : { ...signal, length: num(o.length, 40, gateLength) }
+    if (key === 'gates') {
+      if ((o.length ?? gateLength) !== gateLength) signal.length = num(o.length, 40, gateLength)
+      // Only a gate that closes the space above its doorway carries the field, so older drafts stay as they were.
+      if (o.rises === true) signal.rises = true
+      return signal
+    }
     return { ...signal, lever: o.lever === true, rest: o.lever === true ? (o.rest === -1 ? -1 : 1) : 0 }
   }
   if (key === 'pools' || key === 'gems') {
@@ -291,6 +293,8 @@ export function validate(l) {
         add('Rampa çok dik. Genişlet veya yükseltiyi azalt.', obj)
       if (key === 'platforms') {
         const [across, down] = obj.sideways ? [obj.travel, 0] : [0, obj.travel]
+        // A hatch at the edge of the scene may slide out of it, there is no stone it could go into.
+        const [before, after] = [x < 0.01, x + w > 1199.99].map((flush) => (obj.sideways && flush ? w : 0))
         if (
           Math.abs(obj.travel) < 5 ||
           // Out of the way at the ceiling a platform needs no room above it, down where it carries someone it does.
@@ -298,8 +302,8 @@ export function validate(l) {
           Math.max(y, y + down) < 45 ||
           (down < 0 && y + down < 45) ||
           Math.max(y, y + down) + platformDepth > 680 ||
-          x + across < -0.001 ||
-          x + w + across > 1200.001
+          x + across < -before - 0.001 ||
+          x + w + across > 1200.001 + after
         )
           add('Platformun hareketi alanın içinde kalmalı.', obj)
         if (!l.pads.some((p) => p.channel === obj.channel))
@@ -327,6 +331,8 @@ export function validate(l) {
       if (key === 'lifts' && y < 151) add('Asansör için üstte 151 piksel bırak.', obj)
       if (key === 'gates' && !l.pads.some((p) => p.channel === obj.channel))
         add('Geçide aynı renkte bir kol veya düğme bağla.', obj)
+      if (key === 'gates' && obj.rises && y < 2 * (obj.length ?? gateLength))
+        add('Geçit yükselince alanın dışına çıkıyor.', obj)
       if (
         key === 'pads' &&
         ![...l.gates, ...(l.platforms || []), ...(l.fans || [])].some(

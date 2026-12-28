@@ -2,7 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { levels } from './first-levels.js'
-import { begin, advance, gateLength as gameLength } from '../public/physics.js'
+import { begin, advance, predict, gateLength as gameLength } from '../public/physics.js'
+import { gateEdges, sidewind } from '../public/machines.js'
 import { normalize, validate, gateLength, channels } from '../admin/model.js'
 import { bounds, handles, resize } from '../admin/geometry.js'
 import { design } from './play.js'
@@ -159,4 +160,167 @@ test('the button below the first gate of design 7 lifts nobody into it', () => {
     advance(level, state, [4, 0])
     assert.ok(fire.top - 45 >= lower() - 0.02, String(fire.top))
   }
+})
+
+// A corridor above a doorway: the gate stands in the doorway and, once open, in the corridor.
+const twoStoreys = (details = {}) =>
+  course({
+    floors: [floor(0, 600, 1200, 80), floor(300, 500, 600, 20), floor(300, 420, 600, 20)],
+    gates: [{ left: 600, top: 600, channel: 2, length: 80, rises: true }],
+    pads: [{ left: 1100, top: 600, channel: 2, lever: false }],
+    ...details,
+  })
+const apart = (level, state) => {
+  const [upper, lower] = gateEdges(level.gates[0], state.gates[0])
+  for (const { left, top } of state.players) {
+    const beside = Math.abs(left - level.gates[0].left) >= 28 - 0.01
+    assert.ok(
+      beside || top <= upper + 0.01 || top - 45 >= lower - 0.01,
+      'inside the gate at ' + left + ',' + top,
+    )
+  }
+}
+
+test('a gate that rises opens its doorway and closes the space above it', () => {
+  const level = twoStoreys()
+  assert.deepEqual(validate(level), [])
+  const walks = (top, open) => {
+    const state = begin(level)
+    const [walker, holder] = state.players
+    holder.left = open ? 1100 : 1000
+    play(level, state, [0, 0], 60)
+    assert.equal(state.gates[0], open ? 1 : 0)
+    Object.assign(walker, { left: 400, top })
+    play(level, state, [2, 0], 140)
+    apart(level, state)
+    return walker.left > 640
+  }
+  assert.deepEqual([walks(600, false), walks(500, false)], [false, true])
+  assert.deepEqual([walks(600, true), walks(500, true)], [true, false])
+  // Released, it comes back down and frees the corridor.
+  const state = begin(level)
+  state.players[1].left = 1100
+  play(level, state, [0, 0], 60)
+  state.players[1].left = 1000
+  play(level, state, [0, 0], 60)
+  assert.equal(state.gates[0], 0)
+  Object.assign(state.players[0], { left: 400, top: 500 })
+  play(level, state, [2, 0], 140)
+  assert.ok(state.players[0].left > 640)
+})
+
+test('a rising gate pushes whoever stands above it to the nearer side and lifts nobody', () => {
+  const push = (level, offset, keys = 0) => {
+    const state = begin(level)
+    const [walker, holder] = state.players
+    holder.left = 1100
+    Object.assign(walker, { left: 600 + offset, top: 500 })
+    for (let tick = 0; tick < 120; tick++) {
+      const { left } = walker
+      advance(level, state, [keys, 0])
+      apart(level, state)
+      assert.ok(Math.abs(walker.left - left) < 4, 'thrown aside at once')
+      if (!keys) assert.equal(walker.top, 500)
+    }
+    assert.equal(state.gates[0], 1, 'stopped at ' + offset)
+    return walker.left - 600
+  }
+  for (const offset of [-26, -12, -3, 3, 12, 26]) {
+    assert.ok(push(twoStoreys(), offset) * Math.sign(offset) >= 27.9, 'on the wrong side from ' + offset)
+    for (const keys of [1, 2, 4, 5, 6]) push(twoStoreys(), offset, keys)
+  }
+  const walled = twoStoreys()
+  walled.floors.push(floor(616, 440, 40, 60))
+  assert.ok(push(walled, 0) <= -27.9)
+})
+
+test('whoever lands on a risen gate stands on it and sinks with it', () => {
+  const level = twoStoreys({ floors: [floor(0, 600, 1200, 80), floor(300, 500, 600, 20)] })
+  const state = begin(level)
+  const [rider, holder] = state.players
+  holder.left = 1100
+  play(level, state, [0, 0], 60)
+  Object.assign(rider, { left: 604, top: 380, grounded: false })
+  play(level, state, [0, 0], 60)
+  assert.equal(rider.top, 440)
+  assert.equal(rider.left, 604)
+  holder.left = 1000
+  for (let tick = 0; tick < 90; tick++) {
+    advance(level, state, [0, 0])
+    apart(level, state)
+  }
+  assert.equal(rider.top, 500)
+})
+
+test('a crate or a ball above a rising gate holds it, one in the doorway keeps it open', () => {
+  for (const goods of [{ crates: [{ left: 590, top: 500 }] }, { balls: [{ left: 600, top: 500 }] }]) {
+    const level = twoStoreys(goods)
+    const state = begin(level)
+    state.players[1].left = 1100
+    play(level, state, [0, 0], 120)
+    assert.equal(gateEdges(level.gates[0], state.gates[0])[0], 500)
+    const [body] = [...state.crates, ...state.balls]
+    assert.equal(body.top, 500)
+    Object.assign(body, { left: 700 })
+    play(level, state, [0, 0], 60)
+    assert.equal(state.gates[0], 1)
+    // Now it is an upright wall for them.
+    Object.assign(state.players[0], { left: 760, top: 500 })
+    play(level, state, [1, 0], 200)
+    assert.ok(body.left >= 631.9, 'at ' + body.left)
+    Object.assign(body, { left: 600, top: 600 })
+    state.players[1].left = 1000
+    play(level, state, [0, 0], 120)
+    assert.ok(state.gates[0] > 0.5, 'shut on the goods')
+  }
+})
+
+test('a risen gate stops the wind above its doorway and lets it through below', () => {
+  const level = twoStoreys({
+    fans: [
+      { left: 300, top: 440, width: 60, reach: 600, facing: 1 },
+      { left: 300, top: 530, width: 70, reach: 600, facing: 1 },
+    ],
+  })
+  const state = begin(level)
+  const blows = (feet) => sidewind(level, state, { left: 700 }, feet, 45) > 0
+  assert.deepEqual([blows(500), blows(600)], [true, false])
+  state.players[1].left = 1100
+  play(level, state, [0, 0], 60)
+  assert.equal(state.gates[0], 1)
+  assert.deepEqual([blows(500), blows(600)], [false, true])
+})
+
+test('the page predicts a rising gate as the server moves it', () => {
+  const level = twoStoreys()
+  const server = begin(level)
+  Object.assign(server.players[0], { left: 590, top: 500 })
+  server.players[1].left = 1100
+  for (let tick = 0; tick < 200; tick++) {
+    const page = JSON.parse(JSON.stringify(server))
+    const keys = [tick % 50 < 25 ? 2 : 5, 0]
+    advance(level, server, keys)
+    predict(level, page, 0, keys[0])
+    assert.deepEqual(page, JSON.parse(JSON.stringify(server)))
+  }
+  assert.equal(server.gates[0], 1)
+})
+
+test('the editor keeps the choice that a gate rises and checks its room', () => {
+  const gate = { left: 500, top: 600, channel: 0 }
+  const pads = [{ left: 900, top: 600, channel: 0, lever: false }]
+  const cleaned = (details) => course({ gates: [{ ...gate, ...details }], pads }).gates[0]
+  assert.deepEqual(cleaned({ rises: true }), { ...gate, rises: true })
+  assert.deepEqual(cleaned({ rises: true, length: 60 }), { ...gate, length: 60, rises: true })
+  for (const rises of [false, 1, 'yes']) assert.deepEqual(cleaned({ rises }), gate)
+  const issues = (top) =>
+    validate(
+      course({
+        floors: [floor(0, 600, 1200, 80), floor(400, top, 200, 20)],
+        gates: [{ ...gate, top, rises: true }],
+        pads,
+      }),
+    ).map((issue) => issue.message)
+  assert.deepEqual(issues(276), [])
+  assert.deepEqual(issues(275), ['Geçit yükselince alanın dışına çıkıyor.'])
 })
