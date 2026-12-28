@@ -90,7 +90,7 @@ export const designs = [
     id: 2,
     kind: 'duo',
     name: 'Salıncaklar',
-    hint: 'Düğmeler ortadaki geçidi açar. Sırayla basılı tutup birbirinizi geçirin. Zehri salıncaklardan atlayarak aşın.',
+    hint: 'Sarı düğmeler ortadaki geçidi, mor düğmeler yukarıdaki köprüyü açar. Sırayla basılı tutup birbirinizi geçirin. Zehri salıncaklardan atlayarak aşın.',
     par: 110,
     floors: [
       { left: 0, top: 661, width: 1200, depth: 22 },
@@ -123,7 +123,7 @@ export const designs = [
       { left: 695, top: 345, role: 2, width: 270 },
     ],
     lifts: [],
-    platforms: [],
+    platforms: [{ left: 458, top: 99, width: 95, channel: 1, sideways: true, travel: 95 }],
     swings: [
       { top: 181, center: 350, width: 115, drop: 109, start: -0.22 },
       { top: 181, center: 831, width: 115, drop: 109, start: 0.22 },
@@ -135,8 +135,8 @@ export const designs = [
     pads: [
       { left: 164, top: 472, channel: 0, lever: false, rest: 0 },
       { left: 1006, top: 472, channel: 0, lever: false, rest: 0 },
-      { left: 303, top: 99, channel: 0, lever: false, rest: 0 },
-      { left: 887, top: 99, channel: 0, lever: false, rest: 0 },
+      { left: 303, top: 99, channel: 1, lever: false, rest: 0 },
+      { left: 887, top: 99, channel: 1, lever: false, rest: 0 },
     ],
     crates: [],
     balls: [],
