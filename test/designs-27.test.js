@@ -272,3 +272,46 @@ test('the jumps of design 27 work from any take-off point nearby, with the key t
         assert.ok(arrived, [role, left, top, held].join(' ') + ' ended at ' + actor.left + ',' + actor.top)
       }
 })
+
+test('Fire keeps his head below the stone on the nose of rock beside his door in design 27', () => {
+  const level = design(27)
+  const [ceiling] = level.floors.filter(({ top, width }) => top === 0 && width === 1200)
+  let reached = 0
+  for (let left = 740; left <= 806; left += 6) {
+    const state = stage(
+      level,
+      { 0: [left, 149], 1: [101, 670] },
+      { latches: yellow | red | blue, pans: travel },
+    )
+    const [fire] = state.players
+    fire.horizontal = 2.25
+    for (let time = 0; time < 400; time++) {
+      press(level, state, 0, 2 | (time < 10 ? 4 : 0))
+      if (!fire.grounded || fire.top > 77) continue
+      reached++
+      assert.ok(fire.top - 45 >= ceiling.depth, 'head at ' + (fire.top - 45))
+    }
+  }
+  assert.ok(reached > 0)
+})
+
+test('the rising basket of design 27 carries Fire past the low shelf wherever he stands in it', () => {
+  const level = design(27)
+  const shelf = level.ramps.filter(
+    ({ ceiling, left, top }) => !ceiling && left > 820 && left < 860 && top > 500,
+  )
+  assert.equal(shelf.length, 1)
+  for (let left = 752; left <= 840; left += 4) {
+    const state = stage(
+      level,
+      { 0: [left, lowest], 1: [549, highest] },
+      { latches: yellow | red, crate: 587 },
+    )
+    const [fire] = state.players
+    for (let time = 0; time < 400; time++) {
+      advance(level, state, [0, 0])
+      assert.ok(fire.left <= shelf[0].left || fire.top - 45 >= shelf[0].top, 'inside the tip from ' + left)
+    }
+    assert.equal(fire.top, highest)
+  }
+})
