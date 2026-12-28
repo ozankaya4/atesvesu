@@ -559,6 +559,11 @@ test('the editor keeps the fields of side fans and of switched fans, and checks 
   assert.throws(() => normalize({ ...level, fans: [{ ...fan, channel: 6 }] }, level))
   const plain = { left: 540, top: 640, width: 120, reach: 200 }
   assert.deepEqual(normalize({ ...level, fans: [plain] }, level).fans, [plain])
+  // A fan without a switch may still have a coloured hub. With one, its switch gives the colour.
+  const tinted = { ...plain, tint: 1 }
+  assert.deepEqual(normalize({ ...level, fans: [tinted] }, level).fans, [tinted])
+  assert.equal(normalize({ ...level, fans: [{ ...fan, tint: 1 }] }, level).fans[0].tint, undefined)
+  assert.throws(() => normalize({ ...level, fans: [{ ...plain, tint: 6 }] }, level))
 })
 
 // The bar held at one angle, to measure the feet alone.

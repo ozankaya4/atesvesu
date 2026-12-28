@@ -111,6 +111,10 @@ function clean(key, o) {
       check(Number.isInteger(o.channel))
       pos.channel = num(o.channel, 0, channels - 1)
       pos.running = o.running !== false
+    } else if (o.tint !== undefined) {
+      // The colour of a hub that no switch belongs to.
+      check(Number.isInteger(o.tint))
+      pos.tint = num(o.tint, 0, channels - 1)
     }
   }
   if (key === 'floors') pos.depth = num(o.depth, 8, 680)

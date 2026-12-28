@@ -414,7 +414,7 @@ function casing({ width }, channel) {
     2,
   )
 }
-function fanHousing({ left, top, width }, hub) {
+function fanHousing({ left, top, width }, hub, color) {
   const middle = left + width / 2
   box(
     left,
@@ -438,6 +438,8 @@ function fanHousing({ left, top, width }, hub) {
     '#1a1712',
     3,
   )
+  // The hub shows the colour of its switch, or one of its own.
+  if (color) box(middle - 7, top - 3 + hub, 14, 14, color, 7, '#1a1712', 1.5)
 }
 function base(level) {
   brush = backdrop.getContext('2d')
@@ -471,7 +473,7 @@ function base(level) {
   for (const fan of level.fans || [])
     atFan(fan, (shape) => {
       if (fan.facing) casing(shape, fan.channel)
-      fanHousing(shape, fan.facing ? 31 : 0)
+      fanHousing(shape, fan.facing ? 31 : 0, metal[fan.channel ?? fan.tint])
       if (fan.channel !== undefined) box(8, -5, shape.width - 16, 3, metal[fan.channel], 1)
     })
   for (const lift of level.lifts) {

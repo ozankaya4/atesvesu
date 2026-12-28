@@ -25,7 +25,7 @@
 - **Salıncak** zincirin ucundaki halkanın çevresinde serbestçe dönen bir tahtadır. Ortadan uzakta duran onu gittikçe eğer ve sonunda kayar. Boş kalan tahta dönmeyi sürdürür, sürtünmeyle yavaşlar ve hangi açıda durduysa öyle kalır. Koşmaya başlaman zinciri geriye iter, zıplarken salıncağın hızı sana geçer.
 - **Fan** üstündekini rüzgârla kaldırır. Süzülme yüksekliğinde itme ağırlığa eşitlenir. Araya giren zemin veya kutu rüzgârı keser, kutular daha alçakta süzülür.
 - **Yan fan** bir duvarın yüzüne oturur ve yana eser. Ağzı oyuncunun boyunu kaplıyorsa menzili içinde kimse ona karşı yürüyemez, daha azını kaplıyorsa itişi de azalır. Araya giren taş, rampa, platform, kutu veya kapalı geçit rüzgârı keser.
-- **Çalışma** ayarıyla bir fan hep çalışır ya da aynı renkteki kol veya düğmeyle durur veya başlar.
+- **Çalışma** ayarıyla bir fan hep çalışır ya da aynı renkteki kol veya düğmeyle durur veya başlar. Hep çalışan fanın göbeğine ayrı bir renk verilebilir.
 - **Top** ağır bir taş küredir. Rampadan kendiliğinden yuvarlanır, düz zeminde yandan itince giderek hızlanır ve bırakınca uzun süre yuvarlanır. Çukurdaki düğmenin üstünde durup onu basılı tutar. Tam tepesinde durabilir ve oradan zıplayabilirsin, kenarına basarsan kayarsın. Zehirde yavaşlayan top gittiği yöne sürüklenerek karşıya geçer, duran top yakın kıyıya çıkar.
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir.
 - **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu, top ve oyuncu birer birimdir. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir.

@@ -424,7 +424,18 @@ function inspect() {
               [2, 'Kol veya düğme çalıştırır'],
             ],
             o.channel === undefined ? 0 : o.running ? 1 : 2,
-          )
+          ) +
+          (o.channel === undefined
+            ? choice(
+                'tint',
+                'Göbek rengi',
+                ['Bronz', 'Sarı', 'Mor', 'Yeşil', 'Kırmızı', 'Mavi', 'Beyaz'].map((name, index) => [
+                  index - 1,
+                  name,
+                ]),
+                o.tint ?? -1,
+              )
+            : '')
       if (k === 'gates') panel += field('length', 'Yükseklik', o.length ?? gateLength, 40, gateLength)
       if (k === 'platforms') {
         const reach = travelLimit(o)
@@ -543,11 +554,16 @@ function bindFields(entry) {
         const value = Number(field.value)
         if (key === '0' || key === '1') owner.centers[Number(key)] = value
         else if (key === 'power') {
-          if (value) Object.assign(owner, { channel: owner.channel ?? 0, running: value === 1 })
-          else {
+          if (value) {
+            Object.assign(owner, { channel: owner.channel ?? owner.tint ?? 0, running: value === 1 })
+            delete owner.tint
+          } else {
             delete owner.channel
             delete owner.running
           }
+        } else if (key === 'tint') {
+          if (value < 0) delete owner.tint
+          else owner.tint = value
         } else if (key === 'sideways') {
           if (value) owner.sideways = true
           else delete owner.sideways
