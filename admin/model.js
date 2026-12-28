@@ -286,12 +286,14 @@ export function validate(l) {
         add('Rampa çok dik. Genişlet veya yükseltiyi azalt.', obj)
       if (key === 'platforms') {
         const [across, down] = obj.sideways ? [obj.travel, 0] : [0, obj.travel]
+        // A hatch at the edge of the scene may slide out of it, there is no stone it could go into.
+        const [before, after] = [x < 0.01, x + w > 1199.99].map((flush) => (obj.sideways && flush ? w : 0))
         if (
           Math.abs(obj.travel) < 5 ||
           Math.min(y, y + down) < 45 ||
           Math.max(y, y + down) + platformDepth > 680 ||
-          x + across < -0.001 ||
-          x + w + across > 1200.001
+          x + across < -before - 0.001 ||
+          x + w + across > 1200.001 + after
         )
           add('Platformun hareketi alanın içinde kalmalı.', obj)
         if (!l.pads.some((p) => p.channel === obj.channel))

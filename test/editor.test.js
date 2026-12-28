@@ -285,6 +285,16 @@ test('sliding platforms are checked at both ends and dragged by their front edge
   assert.deepEqual(check({ ...slide, travel: -600 })[1], [])
   for (const travel of [471, -601, 3])
     assert.deepEqual(check({ ...slide, travel })[1], ['Platformun hareketi alanın içinde kalmalı.'])
+  // Only a hatch that lies against the edge of the scene may slide out of it.
+  for (const [left, travel] of [
+    [0, -130],
+    [1070, 130],
+  ]) {
+    assert.deepEqual(check({ ...slide, top: 150, left, travel })[1], [])
+    assert.deepEqual(check({ ...slide, top: 150, left, travel: travel + Math.sign(travel) })[1], [
+      'Platformun hareketi alanın içinde kalmalı.',
+    ])
+  }
   // Drafts without the direction keep exactly the fields they had.
   const { sideways, ...upright } = { ...slide, travel: 78 }
   assert.deepEqual(check(upright), [upright, []])
