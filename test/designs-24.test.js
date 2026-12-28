@@ -1,0 +1,359 @@
+// The twenty-fourth drawn level, played from start to finish with ordinary key presses.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { validate } from '../admin/model.js'
+import { begin, advance } from '../public/physics.js'
+import { design, player } from './play.js'
+
+const [first, second, third, fourth, fifth, sixth, seventh] = [90, 185, 280, 375, 470, 565, 660]
+const [yellow, purple, green, red, , white] = [0, 1, 2, 3, 4, 5].map((channel) => 1 << channel)
+// The openings between the storeys: which way to run, where to jump and where it leads.
+const openings = {
+  start: [1, 657, sixth],
+  shaft: [-1, 547, sixth],
+  water: [-1, 1103, fifth],
+  lava: [1, 107, fourth],
+  hatch: [-1, 547, third],
+  rightGap: [1, 657, third],
+  leftGap: [1, 95, second],
+  poison: [-1, 1101, second],
+  lastGap: [-1, 549, first],
+  yellowHatch: [1, 657, first],
+}
+
+function moves(game) {
+  const { state, until, press, go } = game
+  // The key stays down from the run-up until the feet are on the next floor.
+  function climb(role, name) {
+    const [direction, takeoff, top] = openings[name]
+    const steer = direction > 0 ? 2 : 1
+    const actor = state.players[role]
+    if ((takeoff - actor.left) * direction < 20) go(role, takeoff - 25 * direction)
+    until(role, steer, () => (actor.left - takeoff) * direction >= 0)
+    press(role, steer | 4)
+    until(role, steer, () => actor.grounded && actor.top === top, 200)
+  }
+  // Over the edge and down to the floor below.
+  const drop = (role, steer, top) => {
+    until(role, steer, (actor) => actor.top > top - 60)
+    until(role, 0, (actor) => actor.grounded && actor.top === top)
+  }
+  return { ...game, climb, drop }
+}
+
+// The purple lever, the green one and the white one. Then both climb over the start room.
+function openTheBottom({ state, until, climb, drop, go }) {
+  drop(0, 1, seventh)
+  drop(1, 1, seventh)
+  until(0, 2, () => state.latches & purple)
+  until(1, 1, () => state.latches & green)
+  go(1, 540)
+  climb(1, 'shaft')
+  until(1, 1, () => state.latches & white)
+  climb(0, 'start')
+  climb(0, 'water')
+  go(0, 519)
+  until(1, 2, (actor) => actor.top === seventh && actor.left > 630)
+  climb(1, 'start')
+  climb(1, 'water')
+}
+// One holds the red button and then the blue one, the other gets through to the second red button.
+function sendAhead({ state, go, climb, wait }, ahead, behind) {
+  go(ahead, 560)
+  go(behind, 519)
+  wait(100)
+  climb(ahead, 'lava')
+  go(behind, 67)
+  go(ahead, 935)
+  wait(100)
+  assert.ok(state.active & red)
+}
+// Up the left side, past the yellow lever and over the top to the purple button.
+function climbLeft({ state, go, climb, until }, role) {
+  climb(role, 'lava')
+  climb(role, 'hatch')
+  until(role, 1, () => state.latches & yellow)
+  go(role, 60)
+  climb(role, 'leftGap')
+  climb(role, 'lastGap')
+}
+function climbRight({ climb }, role) {
+  climb(role, 'rightGap')
+  climb(role, 'poison')
+  climb(role, 'yellowHatch')
+}
+// Over the column, with the gap on one side and the open yellow hatch on the other.
+function overColumn({ state, go, until, press }, role, direction) {
+  const steer = direction > 0 ? 2 : 1
+  const actor = state.players[role]
+  const jumpAt = (spot) => {
+    until(role, steer, () => actor.grounded && (actor.left - spot) * direction >= 0)
+    press(role, steer | 4)
+    until(role, steer, () => actor.grounded, 200)
+    assert.ok(actor.top <= first + 22, 'fell at ' + actor.left)
+  }
+  go(role, direction > 0 ? 400 : 800)
+  jumpAt(direction > 0 ? 458 : 720)
+  jumpAt(612)
+  until(role, steer, () => actor.top === first && (actor.left - (direction > 0 ? 724 : 459)) * direction > 0)
+}
+
+// Back down on the right side, while the partner stands on the purple button.
+function descend({ go, drop }, role, spot) {
+  drop(role, 1, second)
+  drop(role, 2, third)
+  drop(role, 1, fourth)
+  go(role, spot)
+}
+function leaveTogether({ go, finish }, level) {
+  for (const role of [0, 1]) go(role, level.exits[role].left)
+  finish()
+}
+
+test('design 24 can be finished with every gem', () => {
+  const level = design(24)
+  assert.deepEqual(validate(level), [])
+  const game = moves(player(level))
+  const { go } = game
+  openTheBottom(game)
+  sendAhead(game, 1, 0)
+  climbLeft(game, 0)
+  overColumn(game, 0, 1)
+  go(0, 1039)
+  go(0, 900)
+  climbRight(game, 1)
+  // Water holds the button now, and Fire fetches the last gem from below.
+  go(1, 1122)
+  go(1, 900)
+  descend(game, 0, 1036)
+  climbRight(game, 0)
+  overColumn(game, 0, -1)
+  overColumn(game, 1, -1)
+  leaveTogether(game, level)
+})
+
+test('design 24 can also be finished with every gem when Water takes the left side', () => {
+  const level = design(24)
+  const game = moves(player(level))
+  const { go, drop, climb, wait } = game
+  openTheBottom(game)
+  sendAhead(game, 0, 1)
+  go(0, 1036)
+  go(0, 935)
+  wait(100)
+  climbLeft(game, 1)
+  overColumn(game, 1, 1)
+  go(1, 1122)
+  go(1, 900)
+  climbRight(game, 0)
+  go(0, 1039)
+  go(0, 900)
+  descend(game, 1, 839)
+  climbRight(game, 1)
+  overColumn(game, 1, -1)
+  // Fire goes down on the left for the two gems there and up again through the gaps.
+  overColumn(game, 0, -1)
+  drop(0, 2, second)
+  go(0, 329)
+  drop(0, 1, third)
+  go(0, 197)
+  climb(0, 'leftGap')
+  climb(0, 'lastGap')
+  leaveTogether(game, level)
+})
+
+const still = { horizontal: 0, velocity: 0, grounded: true }
+// Both players stand anywhere, with these levers thrown and the hatches of these colours open.
+function stage(spots, latches = 0, open = 0) {
+  const level = design(24)
+  const state = begin(level)
+  for (const [role, [left, top]] of Object.entries(spots))
+    Object.assign(state.players[role], still, { left, top })
+  state.latches = latches
+  for (const [index, { channel, travel }] of level.platforms.entries())
+    if ((latches | open) & (1 << channel)) state.platforms[index].offset = travel
+  for (const [index, { channel }] of level.gates.entries()) state.gates[index] = (latches >> channel) & 1
+  for (const [index, pad] of level.pads.entries()) {
+    if (pad.lever && latches & (1 << pad.channel)) state.levers[index] = state.switches[index] = -pad.rest
+    if (!pad.lever && open & (1 << pad.channel)) state.loads[index] = 18
+  }
+  const tick = (role, keys) => advance(level, state, role ? [0, keys] : [keys, 0])
+  return { level, state, tick }
+}
+const buttons = {
+  [red]: [
+    [519, fifth],
+    [935, fourth],
+  ],
+  [purple]: [[900, first]],
+}
+// The colour of each opening, and the floor from which it is climbed.
+const ways = {
+  start: [0, seventh],
+  shaft: [0, seventh],
+  water: [white, sixth],
+  lava: [red, fifth],
+  hatch: [red, fourth],
+  rightGap: [0, fourth],
+  leftGap: [0, third],
+  poison: [purple, third],
+  lastGap: [0, second],
+  yellowHatch: [yellow, second],
+}
+const holderFor = (color, top) =>
+  (
+    buttons[color] || [
+      [1185, seventh],
+      [300, first],
+    ]
+  ).find((spot) => spot[1] !== top)
+
+test('every opening of design 24 can be climbed with the key held down and an early or late jump', () => {
+  for (const [name, [direction, takeoff, goal]] of Object.entries(openings)) {
+    const [color, floor] = ways[name]
+    const steer = direction > 0 ? 2 : 1
+    for (const role of [0, 1])
+      for (let early = -14; early <= 14; early += 2)
+        for (const runUp of [20, 90]) {
+          // The run-up ends at the outer wall or at the column.
+          const [from, to] = takeoff < 584 ? [16, 572] : [628, 1184]
+          const start = Math.max(from, Math.min(to, takeoff - direction * runUp))
+          const spots = { [role]: [start, floor], [1 - role]: holderFor(color, floor) }
+          const { state, tick } = stage(spots, color & (white | yellow), color & (red | purple))
+          const actor = state.players[role]
+          let pressed = false
+          for (let time = 0; time < 260 && !(actor.grounded && actor.top === goal); time++) {
+            const jump = !pressed && (actor.left - takeoff - early) * direction >= 0
+            pressed ||= jump
+            tick(role, steer | (jump ? 4 : 0))
+          }
+          assert.equal(actor.top, goal, [name, role, early, runUp, state.dead].join(' '))
+        }
+  }
+})
+
+test('a basin of design 24 that is let go never catches or traps the climber', () => {
+  for (const name of ['lava', 'hatch', 'poison', 'water']) {
+    const [direction, takeoff, goal] = openings[name]
+    const [color, from] = ways[name]
+    const steer = direction > 0 ? 2 : 1
+    const role = name === 'water' ? 0 : 1
+    for (let release = 0; release < 170; release += 3) {
+      const spots = { [role]: [takeoff - direction * 40, from], [1 - role]: holderFor(color, from) }
+      const { state, tick } = stage(spots, color & white, color & (red | purple))
+      const actor = state.players[role]
+      let pressed = false
+      for (let time = 0; time < 500; time++) {
+        if (time === release) {
+          Object.assign(state.players[1 - role], still, { left: 1185, top: seventh })
+          state.latches = 0
+        }
+        const jump = !pressed && (actor.left - takeoff) * direction >= 0
+        pressed ||= jump
+        // The climber lets go of the key on the upper floor.
+        tick(role, actor.grounded && actor.top === goal ? 0 : steer | (jump ? 4 : 0))
+        assert.ok(state.dead < 0, name + ' caught the climber after ' + release)
+      }
+      assert.ok([goal, from].includes(actor.top), name + ' holds the climber at ' + actor.top)
+      const shut = state.platforms.every(({ offset }) => offset === 0)
+      assert.ok(shut, name + ' stays open after ' + release)
+    }
+  }
+})
+
+test('nobody jumps over a closed basin of design 24, and nobody opens one alone', () => {
+  const basins = [
+    [1, 0, fourth, 3],
+    [0, 1, fourth, 3],
+    [0, 1, fifth, 4],
+    [0, 1, second, 1],
+    [1, 1, second, 1],
+  ]
+  for (const [role, , top, index] of basins) {
+    const { left, width, pool } = design(24).platforms[index]
+    for (const direction of [1, -1])
+      for (let ahead = -4; ahead <= 40; ahead += 2) {
+        const edge = direction > 0 ? left : left + width
+        const { state, tick } = stage({ [role]: [edge - direction * 41, top], [1 - role]: [700, seventh] })
+        const actor = state.players[role]
+        let pressed = false
+        for (let time = 0; time < 200 && state.dead < 0; time++) {
+          const jump = !pressed && (edge - ahead * direction - actor.left) * direction <= 0
+          pressed ||= jump
+          tick(role, (direction > 0 ? 2 : 1) | (jump ? 4 : 0))
+        }
+        // The own element carries, everything else ends the attempt.
+        assert.equal(state.dead, pool === role ? -1 : role, [index, role, direction, ahead].join(' '))
+      }
+  }
+  // From the red button to the open lava, and from the purple one down to the poison.
+  for (const [from, turns, color, latches, limit] of [
+    [[519, fifth], [[1, 105, 4]], red, 0, fourth],
+    [
+      [900, first],
+      [
+        [1, 690, 0],
+        [2, 1190, 0],
+      ],
+      purple,
+      yellow,
+      second,
+    ],
+  ])
+    for (let early = -30; early <= 30; early += 6) {
+      const { state, tick } = stage({ 0: from, 1: [700, seventh] }, latches, color)
+      const [actor] = state.players
+      for (let time = 0; time < 30; time++) tick(0, 0)
+      for (const [steer, spot, jump] of turns) {
+        const way = steer === 2 ? 1 : -1
+        let pressed = false
+        for (let time = 0; time < 500 && state.dead < 0; time++) {
+          const there = (actor.left - spot - early) * way >= 0
+          if (there && !jump && actor.grounded && actor.top > from[1] + 60) break
+          tick(0, steer | (there && jump && !pressed ? 4 : 0))
+          pressed ||= there
+        }
+      }
+      if (color === red) assert.ok(actor.top > limit, 'alone up to ' + actor.top)
+      else assert.ok(state.dead === 0 || actor.top <= limit, 'alone down to ' + actor.top)
+    }
+})
+
+test('the purple lever of design 24 opens its gates, but the poison answers to the button alone', () => {
+  const { state, tick } = stage({ 0: [640, seventh], 1: [880, first] }, purple)
+  for (let time = 0; time < 200; time++) tick(1, 0)
+  assert.deepEqual([state.gates[2], state.gates[3], state.platforms[1].offset], [1, 1, 0])
+  for (let time = 0; time < 200; time++) tick(1, state.players[1].left < 900 ? 2 : 0)
+  assert.equal(state.platforms[1].offset, design(24).platforms[1].travel)
+})
+
+test('whoever falls through the yellow hatch of design 24 hops back over the column from below', () => {
+  for (const role of [0, 1])
+    for (let spot = 632; spot < 690; spot += 6) {
+      const { state, tick } = stage({ [role]: [spot, second], [1 - role]: [1100, first] }, yellow)
+      const actor = state.players[role]
+      for (let time = 0; time < 60; time++) tick(role, 1)
+      assert.equal(actor.top, second)
+      for (let time = 0; time < 200 && actor.left > 560; time++) tick(role, time ? 1 : 5)
+      assert.ok(actor.left < 584, 'held at ' + actor.left)
+    }
+})
+
+test('both ways over the column of design 24 leave time for the two jumps', () => {
+  for (const direction of [1, -1])
+    for (const early of [-10, 0, 10])
+      for (const late of [-8, 0, 8]) {
+        const start = direction > 0 ? 330 : 850
+        const { state, tick } = stage({ 0: [start, first], 1: [1100, first] }, yellow)
+        const [actor] = state.players
+        const spots = [(direction > 0 ? 458 : 726) + early, (direction > 0 ? 614 : 609) + late]
+        const steer = direction > 0 ? 2 : 1
+        for (let time = 0; time < 400 && actor.top <= first + 22; time++) {
+          const jump = spots.length && actor.grounded && (actor.left - spots[0]) * direction >= 0
+          if (jump) spots.shift()
+          tick(0, steer | (jump ? 4 : 0))
+          if (!spots.length && actor.grounded && Math.abs(actor.left - 600) > 145) break
+        }
+        assert.equal(actor.top, first, [direction, early, late].join(' '))
+      }
+})
