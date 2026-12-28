@@ -3588,7 +3588,7 @@ export const designs = [
     kind: 'duo',
     name: 'Nöbet Değişimi',
     hint: 'Kapılarınız yer değiştirmiş! Aşağıda kalan, düğmelere koşup yukarıdakine yol açsın; buluşunca nöbeti değişin. Rüzgârın içinden inmek için duvar dibine sokulun.',
-    par: 120,
+    par: 125,
     floors: [
       { left: 260, top: 504, width: 443, depth: 176 },
       { left: 0, top: 103, width: 107, depth: 301 },

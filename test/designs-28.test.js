@@ -252,19 +252,25 @@ test('whoever holds the right arrow key flies from the purple to the white butto
 
 test('nobody of design 28 slips through the lowest hatch alone after leaving the white button', () => {
   const level = design(28)
-  for (let hop = 0; hop <= 90; hop += 6)
-    for (const turn of [100, 130, 160, 400]) {
-      const state = begin(level)
-      Object.assign(state.players[0], still, { left: 948, top: 660 })
-      Object.assign(state.players[1], still, { left: 940, top: 480 })
-      state.active = white
-      state.platforms[lowerHatch].offset = level.platforms[lowerHatch].travel
-      for (let time = 0; time < 300; time++) {
-        const [actor] = state.players
-        advance(level, state, [(time < turn ? 2 : 1) | (time >= hop && time < hop + 30 ? 4 : 0), 0])
-        assert.ok(actor.left < 1000 || actor.top > 560, 'above at ' + actor.left + ',' + actor.top)
+  // The partner stands above the hatch, or still floats in its opening.
+  for (const partner of [
+    { left: 940, top: 480 },
+    { left: 1120, top: 560, grounded: false },
+    { left: 1150, top: 540, grounded: false },
+  ])
+    for (let hop = 0; hop <= 90; hop += 10)
+      for (const turn of [100, 130, 160, 400]) {
+        const state = begin(level)
+        Object.assign(state.players[0], still, { left: 948, top: 660 })
+        Object.assign(state.players[1], still, partner)
+        state.active = white
+        state.platforms[lowerHatch].offset = level.platforms[lowerHatch].travel
+        for (let time = 0; time < 300; time++) {
+          const [actor] = state.players
+          advance(level, state, [(time < turn ? 2 : 1) | (time >= hop && time < hop + 30 ? 4 : 0), 0])
+          assert.ok(actor.left < 1000 || actor.top > 560, 'above at ' + actor.left + ',' + actor.top)
+        }
       }
-    }
 })
 
 test('a closing hatch or gate of design 28 shuts nobody in', () => {
