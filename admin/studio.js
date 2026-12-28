@@ -452,7 +452,9 @@ function inspect() {
           )
       }
       if (k === 'seesaws')
-        panel += field('limit', 'Açı sınırı (°)', (o.limit * 180) / Math.PI, 1.44, 37.24, 0.5, true)
+        panel +=
+          field('limit', 'Açı sınırı (°)', (o.limit * 180) / Math.PI, 1.44, 37.24, 0.5, true) +
+          field('start', 'Başlangıç açısı (°)', ((o.start || 0) * 180) / Math.PI, -37.24, 37.24, 0.5, true)
       if (k === 'pools' || k === 'gems')
         panel += choice(
           'role',
@@ -574,7 +576,10 @@ function bindFields(entry) {
           travel.value = rounded(owner.travel)
           travel.oninput()
         } else
-          owner[key] = key === 'limit' || (key === 'start' && owner.drop) ? (value * Math.PI) / 180 : value
+          owner[key] =
+            key === 'limit' || (key === 'start' && (owner.drop || owner.limit))
+              ? (value * Math.PI) / 180
+              : value
         if (key === 'travel' && owner.centers) {
           owner.start = clamp(owner.start, -value, value)
           const start = $('#inspector [data-field=start]')

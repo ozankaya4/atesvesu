@@ -4,6 +4,7 @@ import { advance, begin, predict, speed } from '../public/physics.js'
 import { workshops } from '../public/levels.js'
 import { levels } from './first-levels.js'
 import { startLocal } from '../public/local.js'
+import { normalize } from '../admin/model.js'
 
 const [ice, balance, chain] = workshops
 const step = (level, state, frames, ...keys) => {
@@ -109,6 +110,25 @@ test('seesaw acceleration depends on lever arm and a crate balances one player',
   assert.ok(heavy.seesaws[0].angle < 0)
   assert.ok(heavy.players[0].top > 408 && heavy.crates[0].top < 408)
   assert.ok(run(560, 815).seesaws[0].velocity > 0)
+})
+test('a seesaw can start with one end down and stays there until somebody tips it', () => {
+  const [plank] = balance.seesaws
+  const start = -plank.limit
+  const level = { ...balance, crates: [], seesaws: [{ ...plank, start }] }
+  level.spawns = [
+    { left: 20, top: 40, face: 1 },
+    { left: 60, top: 40, face: 1 },
+  ]
+  const state = begin(level)
+  step(level, state, 60)
+  assert.equal(state.seesaws[0].angle, start)
+  Object.assign(state.players[0], { left: plank.center + 200, top: 100, velocity: 0, grounded: false })
+  step(level, state, 200)
+  assert.ok(state.seesaws[0].angle > 0.1)
+  const saved = (beam) => normalize({ ...levels[0], seesaws: [beam] }, levels[0]).seesaws
+  assert.deepEqual(saved({ ...plank, start }), [{ ...plank, start }])
+  // Older drafts stay as they were.
+  assert.deepEqual(saved({ ...plank, start: 0 }), [plank])
 })
 test('pulley counts stacks, keeps velocity under equal loads, reverses and stops at its limit', () => {
   const s = begin(chain),

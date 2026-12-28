@@ -42,7 +42,11 @@ export function mechanisms(level) {
       gait: [null, null],
     })),
     platforms: (level.platforms || []).map(() => ({ offset: 0, velocity: 0 })),
-    seesaws: (level.seesaws || []).map(() => ({ angle: 0, velocity: 0, torque: 0 })),
+    seesaws: (level.seesaws || []).map(({ limit, start = 0 }) => ({
+      angle: clamp(start, -limit, limit),
+      velocity: 0,
+      torque: 0,
+    })),
     fans: (level.fans || []).map((fan) => ({ power: Number(fanRuns(fan, 0)), turn: 0 })),
   }
 }
