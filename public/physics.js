@@ -760,21 +760,24 @@ function motion(level, state, role, keys, tracks) {
     else if (start >= right) target = Math.max(target, Math.min(start + ease, right + actorRadius))
   }
   // A head that glides along a sloped ceiling goes on below the slab whose underside meets its lower end.
-  function glidesUnder({ left, top, width: span, depth }) {
+  function guides() {
     const head = player.top - actorHeight
-    return ceilings(level).some((ramp) => {
+    return ceilings(level).filter(
+      (ramp) => covers(ramp, start, actorRadius) && head >= rampUnderside(ramp, start, actorRadius) - 0.01,
+    )
+  }
+  const glidesUnder = (ramps, { left, top, width: span, depth }) =>
+    ramps.some((ramp) => {
       const falling = ramp.end > ramp.top
       return (
         Math.abs(Math.max(ramp.top, ramp.end) - top - depth) < 0.01 &&
-        (falling ? ramp.left + ramp.width === left : ramp.left === left + span) &&
-        covers(ramp, start, actorRadius) &&
-        head >= rampUnderside(ramp, start, actorRadius) - 0.01
+        (falling ? ramp.left + ramp.width === left : ramp.left === left + span)
       )
     })
-  }
   function walls() {
+    const above = player.grounded ? [] : guides()
     for (const floor of level.floors)
-      if (player.grounded || !glidesUnder(floor))
+      if (!glidesUnder(above, floor))
         wall(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth)
     for (const track of tracks)
       if (track.solid && track !== riding)
