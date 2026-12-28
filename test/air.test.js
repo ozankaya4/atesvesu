@@ -115,7 +115,7 @@ test('the farther from the middle, the sooner the bar tips', () => {
   const stays = [3, 10, 25].map(stay)
   assert.ok(stays[0] > stays[1] && stays[1] > stays[2], stays.join(' '))
 })
-test('an abandoned bar keeps turning over, and later levels out for the next one', () => {
+test('an abandoned bar keeps turning over, and stays the way it comes to rest', () => {
   const level = scene({ swings: [chain] })
   const state = begin(level)
   const rider = drop(level, state, 620)
@@ -130,8 +130,18 @@ test('an abandoned bar keeps turning over, and later levels out for the next one
   })
   assert.ok(farthest > Math.PI / 2 && farthest > left + 0.5, 'turned to ' + farthest)
   assert.ok(Math.abs(state.swings[0].angle) > 0.001, 'the chain never moved')
-  run(level, state, 1500)
-  assert.ok(Math.abs(state.swings[0].tilt) < 0.1, 'still at ' + state.swings[0].tilt)
+  run(level, state, 2400)
+  assert.equal(state.swings[0].spin, 0)
+  const { tilt } = state.swings[0]
+  run(level, state, 1200)
+  assert.equal(state.swings[0].tilt, tilt)
+  // It does not find its way back to where it began by itself, whatever the angle.
+  for (const angle of [-1.5, -0.7, 0.1, 0.9, 1.57]) {
+    const leaning = begin(level)
+    leaning.swings[0].tilt = angle
+    run(level, leaning, 1200)
+    assert.equal(leaning.swings[0].tilt, angle)
+  }
 })
 test('setting off pushes the chain back and a jump keeps the speed of the swing', () => {
   const level = scene({ swings: [chain] })
@@ -147,25 +157,6 @@ test('setting off pushes the chain back and a jump keeps the speed of the swing'
   assert.ok(jumper.grounded)
   run(swinging, flying, 1, [4, 0])
   assert.ok(!jumper.grounded && jumper.horizontal > 0.6, 'left at ' + jumper.horizontal)
-})
-test('the bar offers a foothold again within a few seconds, whenever its rider left', () => {
-  const level = scene({ swings: [chain] })
-  let longest = 0
-  for (const across of [-50, -34, -20, -8, 2, 5, 12, 26, 44])
-    for (let stay = 3; stay < 130; stay += 9) {
-      const state = begin(level)
-      const rider = drop(level, state, 600 + across)
-      for (let tick = 0; tick < 60 && !rider.grounded; tick++) advance(level, state, [0, 0])
-      run(level, state, stay)
-      Object.assign(rider, { left: 60, top: 640, grounded: true, horizontal: 0, velocity: 0 })
-      let steep = 0
-      run(level, state, 600, [0, 0], (tick) => {
-        if (Math.abs(state.swings[0].tilt) > 1.13) steep = tick
-      })
-      longest = Math.max(longest, steep)
-      assert.ok(Math.abs(state.swings[0].tilt) < 0.12, `${across} ${stay} still at ${state.swings[0].tilt}`)
-    }
-  assert.ok(longest < 300, 'no foothold for ' + longest)
 })
 test('a jump from the rising half of a bar is no catapult', () => {
   const level = scene({ swings: [{ ...chain, top: 250, drop: 150 }] })
@@ -306,7 +297,7 @@ test('a swing plays the same from a snapshot that lacks its tilt', () => {
   const level = scene({ swings: [{ ...chain, start: 0.2 }] })
   const state = begin(level)
   const old = JSON.parse(JSON.stringify(state))
-  for (const key of ['tilt', 'spin', 'idle']) delete old.swings[0][key]
+  for (const key of ['tilt', 'spin']) delete old.swings[0][key]
   run(level, state, 100)
   run(level, old, 100)
   assert.equal(old.swings[0].angle, state.swings[0].angle)

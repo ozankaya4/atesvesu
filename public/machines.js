@@ -39,7 +39,6 @@ export function mechanisms(level) {
       velocity: 0,
       tilt: 0,
       spin: 0,
-      idle: 0,
       gait: [null, null],
     })),
     platforms: (level.platforms || []).map(() => ({ offset: 0, velocity: 0 })),
@@ -270,9 +269,8 @@ const spinLimit = 0.06
 // A bar steeper than this gives no foothold. Below it, feet begin to slip at the smaller angle.
 const steepBar = 1.13
 const slipperyBar = 0.4
-// How long an abandoned bar keeps turning before it slowly levels out for the next one.
-const patience = 90
-const levelPace = 0.008
+// The pin rubs a little: it brings a turning bar to rest wherever it happens to be.
+const pinDrag = 0.00002
 // The part of a landing beside the middle that sets the bar turning.
 const landingShare = 0.8
 // The pin sits in the middle of the board, so that turned over it is the same board.
@@ -299,7 +297,7 @@ function moveSwing(level, state, index, gravity) {
   const { width } = chain
   const drop = chain.drop + boardHalf
   // A server that is still running the previous release sends no tilt.
-  drive.tilt ??= drive.spin = drive.idle = 0
+  drive.tilt ??= drive.spin = 0
   const before = swingBar(chain, drive.angle, drive.tilt)
   const pin = swingPin(chain, drive.angle)
   const middle = before.left + before.width / 2
@@ -334,13 +332,8 @@ function moveSwing(level, state, index, gravity) {
     -0.03,
     0.03,
   )
-  drive.idle = loads.length ? 0 : Math.min(patience, drive.idle + 1)
   drive.spin = clamp((drive.spin + (torque + turn) / inertia) * 0.998, -spinLimit, spinLimit)
-  // One that still turns over briskly goes on past the vertical. Then it eases back to level.
-  const turningOver =
-    drive.spin * drive.tilt > 0 && Math.abs(drive.spin) > levelPace && Math.abs(drive.tilt) > Math.PI / 4
-  if (drive.idle === patience && !turningOver)
-    drive.spin += (clamp(-0.02 * drive.tilt, -levelPace, levelPace) - drive.spin) * 0.05
+  drive.spin -= clamp(drive.spin, -pinDrag, pinDrag)
   const { tilt } = drive
   stopAtEnds(drive, 'angle', swingLimit)
   drive.tilt += drive.spin
@@ -420,7 +413,6 @@ export function meetBoards(level, state, body, { radius, tall, fits }) {
       body.velocity += impulse * normal[1]
       drive.spin = clamp(drive.spin - (impulse * lever) / inertia, -spinLimit, spinLimit)
       drive.velocity = clamp(drive.velocity - (impulse * pull) / (barMass * length), -0.03, 0.03)
-      drive.idle = 0
     }
     // Out of the board little by little, never into stone. There the board gives way instead.
     const move = Math.min(depth, 3.5)
