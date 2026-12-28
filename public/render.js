@@ -680,11 +680,12 @@ function lever({ left, top, channel }, angle, ticks, active) {
   brush.translate(left, top - 7)
   brush.save()
   brush.rotate(angle * 0.85)
-  box(-4, -32, 8, 34, '#a58758', 3, '#101714', 3)
-  box(-2, -30, 3, 28, '#fbe5aa', 1)
+  // The upper edge is the line the feet walk on.
+  box(-4, -36, 8, 36, '#a58758', 2, '#101714', 3)
+  for (let rung = -33; rung < -4; rung += 7) box(-4, rung, 8, 3, '#fbe5aa', 1)
   if (moving || active) light(0, -32, 30, color + 'bd')
-  box(-10, -42, 20, 20, fade(-42, 20, '#fffbd2', color, '#70502f'), 10, '#0a1818', 3)
-  box(-5, -39, 8, 5, '#ffffe7', 3)
+  box(-6, -41, 12, 12, fade(-41, 12, '#fffbd2', color, '#70502f'), 6, '#0a1818', 3)
+  box(-3, -39, 5, 3, '#ffffe7', 2)
   if (ticks >= leverStrike && moving) {
     const t = (ticks - leverStrike) / (leverDuration - leverStrike)
     brush.globalAlpha = 1 - t
@@ -1289,6 +1290,17 @@ function defeat(actor, role, age, time) {
   burst(actor, role, age)
 }
 
+// The body turns onto a slope and off it again within a few frames instead of in one.
+const leans = [0, 1].map(() => ({ angle: 0, time: 0 }))
+function lean(actor, role, time) {
+  const last = leans[role]
+  const goal = Math.atan(actor.grade || 0) * 0.75
+  const passed = time - last.time
+  last.angle = passed < 0 || passed > 0.25 ? goal : goal + (last.angle - goal) * Math.exp(-passed * 18)
+  last.time = time
+  return last.angle
+}
+
 export function render(level, state, me, time, effects) {
   if (!state) return
   if (cached !== level) base(level)
@@ -1326,7 +1338,7 @@ export function render(level, state, me, time, effects) {
     brush.globalAlpha = 1 - entering * entering
     const scale = 1 - entering * 0.46
     brush.scale(scale, scale)
-    if (actor.grade) brush.rotate(Math.atan(actor.grade) * 0.75)
+    brush.rotate(lean(actor, role, time))
     light(0, -21, 44, tone[role] + '60')
     if (role === me && !state.finishedAt && !bump)
       poly(
