@@ -164,13 +164,31 @@ const scenarios = {
     await page.reload()
     assert.deepEqual((await stored('scores'))[1], { ticks: 5000, rank: 'B' })
   },
-  'the hint stays readable until the first key': async () => {
-    const page = await open()
+  'no text covers the start of a level': async () => {
+    // Notes everything that is ever written over the scene.
+    const script = () =>
+      addEventListener('DOMContentLoaded', () => {
+        window.written = []
+        const notice = document.querySelector('#notice')
+        new MutationObserver(() => notice.innerText && window.written.push(notice.innerText)).observe(
+          notice,
+          {
+            childList: true,
+            subtree: true,
+          },
+        )
+      })
+    const started = (page) =>
+      page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:02')
+    const page = await open({ script })
     await click(page, 'local')
-    await page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:02')
-    assert.equal(await page.locator('#notice .banner').count(), 1)
-    await page.keyboard.press('KeyD')
-    await page.locator('#notice .banner').waitFor({ state: 'detached' })
+    await started(page)
+    assert.deepEqual(await page.evaluate(() => window.written), [])
+    const [host, guest] = await pair({ script })
+    for (const player of [host, guest]) {
+      await started(player)
+      assert.deepEqual(await player.evaluate(() => window.written), [])
+    }
   },
   'the shared keyboard game goes on in another window or tab': async () => {
     const page = await open()
@@ -199,7 +217,6 @@ const scenarios = {
     await click(page, 'local')
     await page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:01')
     const { hint } = levels[0]
-    assert.ok((await page.locator('#notice .banner').innerText()).includes(hint))
     await page.keyboard.press('Escape')
     const menu = page.locator('#dialog').filter({ hasText: 'Oyun duraklatıldı' })
     await menu.waitFor()

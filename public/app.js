@@ -84,7 +84,6 @@ let frame,
   frameAt,
   localAt,
   readyAt = 0,
-  hintUntil = 0,
   lastCue = '',
   sent = [],
   lastHud = '',
@@ -378,10 +377,7 @@ function showRoom(message) {
   settled = 0
   effects = frame = previous = null
   drift = { left: 0, top: 0 }
-  readyAt = performance.now() + (room.game.ticks === 0 ? 1550 : wasPlaying ? 720 : 1000)
-  // The game starts meanwhile, but the hint stays long enough to read or until the first key.
-  hintUntil =
-    room.game.ticks || held.size || pointers.size ? 0 : readyAt + 40 * course(room.level).hint.length
+  readyAt = performance.now() + (room.game.ticks === 0 ? 650 : wasPlaying ? 720 : 1000)
   if (room.local) {
     frame = room.game
     if (!frame.ticks) room.clock = readyAt
@@ -544,19 +540,13 @@ function loop(stamp) {
   const cue =
     game.dead >= 0
       ? 'lost'
-      : (game.ticks === 0 && stamp < readyAt) || stamp < hintUntil
-        ? 'start'
-        : !game.finishedAt && game.players.every((player) => player.ready) && missingCrystal(level, game)
-          ? 'gem'
-          : ''
+      : !game.finishedAt && game.players.every((player) => player.ready) && missingCrystal(level, game)
+        ? 'gem'
+        : ''
   if (lastCue === cue) return
   lastCue = cue
   const text =
-    cue === 'start'
-      ? (room.local ? view.keyboardPair(fireWasd) : '<h2>' + roleName(role) + ' sensin</h2>') + level.hint
-      : cue === 'lost'
-        ? roleName(game.dead) + ' düştü. Yeniden başlıyorsunuz…'
-        : 'Eksik beyaz elmas var!'
+    cue === 'lost' ? roleName(game.dead) + ' düştü. Yeniden başlıyorsunuz…' : 'Eksik beyaz elmas var!'
   notice.style.alignItems = cue === 'lost' ? (game.players[game.dead].top > 340 ? 'start' : 'end') : ''
   notice.innerHTML = cue
     ? '<div class="banner' + (cue === 'lost' ? ' defeat' : '') + '">' + text + '</div>'
@@ -698,7 +688,6 @@ document.addEventListener('click', (event) => {
 })
 
 function controls() {
-  if (held.size || pointers.size) hintUntil = 0
   if (room?.local) {
     keyboard.update(held, fireWasd)
     return

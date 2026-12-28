@@ -156,7 +156,7 @@ export function createGame({
     room.mode = 'game'
     room.game = begin(room.layout)
     room.paused = false
-    room.until = Date.now() + 1700
+    room.until = Date.now() + 800
     for (const seat of room.players) seat.input = seat.tap = 0
     snapshot(room)
   }
@@ -211,7 +211,7 @@ export function createGame({
         if (!room.players.some((other) => other && !other.client)) {
           room.deadline = 0
           if (room.mode === 'game' && room.game.dead < 0)
-            room.until = Date.now() + (room.game.ticks ? 1200 : 1700)
+            room.until = Date.now() + (room.game.ticks ? 1200 : 800)
         }
         snapshot(room)
       } else if (type === 'join') {
