@@ -22,9 +22,8 @@ test('design 11 can be finished with every gem', () => {
   leap(0, 1, [761, 801, 138], true)
   // Water sends the lower ball down its shaft, Fire is at the upper one meanwhile.
   until(1, 2, () => lower.top > 300)
-  leap(0, 1, [890, 935, 124], true)
+  leap(0, 1, [894, 1000, 142], true)
   until(0, 2, () => upper.top > 160)
-  assert.equal(state.gates[3], 1)
   // The gem above the shaft, then back over the roof and down on the left.
   leap(0, 1, [1118, 1166, 80])
   until(0, 1, (actor) => actor.left < 1000 && actor.grounded)
@@ -32,9 +31,8 @@ test('design 11 can be finished with every gem', () => {
   leap(0, -1, [579, 623, 138], true)
   until(0, 1, (actor) => actor.left < 490)
   leap(0, -1, [257, 299, 138], true)
-  until(1, 1, (actor) => actor.left < 940)
-  leap(1, -1, [866, 896, 252])
-  leap(1, -1, [801, 866, 204])
+  until(1, 1, (actor) => actor.left < 912)
+  leap(1, -1, [801, 878, 204], true)
   leap(1, -1, [740, 801, 138])
   until(1, 1, (actor) => actor.left < 630)
   leap(1, -1, [380, 480, 138], true)
@@ -105,58 +103,57 @@ function stage(level, role, spot, mask = 0) {
 const press = (level, state, role, keys) => advance(level, state, role ? [0, keys] : [keys, 0])
 const [green, red, white] = [4, 8, 32]
 
-test('each ball of design 11 finds its own button however it is pushed', () => {
+// Someone pushes a ball over the edge of its ledge, breaks off after `stop` ticks and pushes once more.
+function send(level, state, role, index, start, stop) {
+  const ball = state.balls[index]
+  const top = index ? 270 : 142
+  Object.assign(state.players[role], still, { left: start, top })
+  for (let time = 0; time < 900 && (ball.top < top + 4 || time < 700); time++)
+    press(level, state, role, ball.top < top + 4 && (time < stop || time > stop + 60) ? 2 : 0)
+}
+const [purple, both] = [2, 2 | 32]
+
+test('the lower ball of design 11 lays the bridge that takes the upper one to the white button', () => {
   const level = design(11)
   for (const role of [0, 1])
-    for (let start = 872; start <= 908; start += 6)
-      for (let stop = 0; stop < 90; stop += 9) {
-        // First a push that breaks off somewhere, then another one.
-        const state = stage(level, role, [start, start < 884 ? 252 : 270])
-        const [upper, lower] = state.balls
-        for (let time = 0; time < 900 && !state.active; time++)
-          press(level, state, role, lower.top < 274 && (time < stop || time > stop + 60) ? 2 : 0)
-        assert.equal(state.active, 2, 'lower ball at ' + lower.left + ',' + lower.top)
-        // The upper one has waited in front of its gate or is still where it was.
-        if (stop % 2) upper.left = 1110
-        Object.assign(state.players[role], still, { left: 1000 + stop / 2, top: 142 })
-        for (let time = 0; time < 1200 && !(state.active & white); time++)
-          press(level, state, role, upper.left < 1140 && (time < stop || time > stop + 60) ? 2 : 0)
-        assert.equal(state.active, 2 | white, 'upper ball at ' + upper.left + ',' + upper.top)
+    for (let start = 880; start <= 908; start += 7)
+      for (let stop = 9; stop < 90; stop += 9) {
+        const state = stage(level, role, [start, 270])
+        send(level, state, role, 1, start, stop)
+        assert.equal(state.active, purple, 'lower ball at ' + state.balls[1].left)
+        send(level, state, role, 0, 1010 - stop, stop)
+        assert.equal(state.active, both, 'upper ball at ' + state.balls[0].left + ',' + state.balls[0].top)
+        assert.equal(state.gates[2], 1)
       }
 })
 
-test('the upper ball of design 11 waits for the lower one', () => {
+test('whoever pushes the upper ball of design 11 first has to start again', () => {
   const level = design(11)
-  for (const delay of [0, 20, 60, 100, 150, 200, 260, 400]) {
-    // Both players push at once or one after the other. The bridge is always there in time.
-    const state = stage(level, 0, [1015, 142])
-    Object.assign(state.players[1], still, { left: 882, top: 252 })
-    const [upper, lower] = state.balls
-    for (let time = 0; time < 1500; time++) {
-      if (!(state.active & 2)) assert.ok(upper.left <= 1110.01 && upper.top < 142.01)
-      advance(level, state, [upper.left < 1140 ? 2 : 0, time > delay && lower.top < 274 ? 2 : 0])
-    }
-    assert.equal(state.active, 2 | white, 'after ' + delay)
-    assert.equal(state.gates[2], 1)
-  }
+  for (const role of [0, 1])
+    for (let start = 880; start <= 908; start += 7)
+      for (let stop = 9; stop < 90; stop += 9) {
+        const state = stage(level, role, [start, 142])
+        send(level, state, role, 0, 1010 - stop, stop)
+        assert.equal(state.active, purple, 'upper ball at ' + state.balls[0].left)
+        // The bridge now holds the lower one back.
+        send(level, state, role, 1, start, stop)
+        assert.equal(state.active, purple, 'lower ball at ' + state.balls[1].left + ',' + state.balls[1].top)
+        assert.equal(state.gates[2], 0)
+      }
 })
 
-test('a ball of design 11 that was pushed to the left comes back', () => {
-  for (const role of [0, 1])
-    for (const [index, from, top, step, rest] of [
-      [0, 1090, 142, [905, 933, 124], 951],
-      [1, 985, 270, [868, 896, 252], 912],
-    ]) {
-      const { state, leap, until } = player(design(11))
-      const ball = state.balls[index]
-      Object.assign(state.players[1 - role], { left: aside[0], top: aside[1] })
-      Object.assign(state.players[role], still, { left: from, top })
-      for (let time = 0; time < 300; time++) press(design(11), state, role, 1)
-      assert.ok(Math.abs(ball.left - rest) < 0.5 && Math.abs(ball.top - top) < 0.1, 'at ' + ball.left)
-      // Over the ball onto the step behind it.
-      leap(role, -1, step, true)
-      until(role, 2, () => ball.left > (index ? 1000 : 1105))
-    }
+test('a ball of design 11 that is pushed the wrong way is lost', () => {
+  const level = design(11)
+  for (const role of [0, 1]) {
+    // The upper one drops off its ledge, the lower one ends up against the house of Water.
+    const upper = stage(level, role, [1090, 142])
+    for (let time = 0; time < 700; time++) press(level, upper, role, upper.balls[0].top < 143 ? 1 : 0)
+    assert.ok(upper.balls[0].top > 200)
+    const lower = stage(level, role, [985, 270])
+    for (let time = 0; time < 400; time++) press(level, lower, role, 1)
+    assert.ok(Math.abs(lower.balls[1].left - 882) < 0.5, 'at ' + lower.balls[1].left)
+    for (const state of [upper, lower]) assert.equal(state.active, 0)
+  }
 })
 
 test('only the balls of design 11 fit into the two shafts', () => {
@@ -222,10 +219,9 @@ test('every jump that design 11 asks for leaves room for the thumb', () => {
   for (const role of [0, 1])
     asked.push(
       [role, [120, 142], 1, [245, 299, 138]],
-      [role, [780, 138], 1, [890, 1100, 142, 18.1]],
+      [role, [780, 138], 1, [894, 1100, 142]],
       [role, [990, 142], -1, [761, 813, 138]],
-      [role, [970, 270], -1, [854, 908, 252]],
-      [role, [885, 252], -1, [789, 878, 204]],
+      [role, [960, 270], -1, [789, 878, 204]],
       [role, [855, 204], -1, [761, 813, 138]],
       [role, [25, 365], 1, [104, 228, 281, 11.5]],
       [role, [150, 270], 1, [216, 257, 204]],
@@ -302,7 +298,7 @@ test('a ball of design 11 that stops on the very edge of its ledge can still be 
   for (const role of [0, 1])
     for (const [index, edge, top, own] of [
       [1, 996, 270, 2],
-      [0, 1142, 142, white],
+      [0, 1130, 142, white],
     ])
       for (let past = -2; past <= 3; past += 0.25) {
         const state = stage(level, role, [edge - 60, top], index ? 0 : 2)
