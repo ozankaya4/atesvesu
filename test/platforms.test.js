@@ -178,6 +178,36 @@ test('a sloped ceiling stops heads along its whole length', () => {
       })
     }
 })
+test('a jump that glides along a sloped ceiling keeps its speed below the slab it leads to', () => {
+  // The same stone twice, seen from either side.
+  for (const [ramp, slab, way] of [
+    [
+      { left: 400, top: 530, width: 42, end: 558, ceiling: true },
+      { left: 442, top: 500, width: 200, depth: 58 },
+      1,
+    ],
+    [
+      { left: 442, top: 558, width: 42, end: 530, ceiling: true },
+      { left: 242, top: 500, width: 200, depth: 58 },
+      -1,
+    ],
+  ]) {
+    const level = scene({ floors: [...scene().floors, slab], ramps: [ramp] })
+    for (let away = 0; away < 60; away += 0.25) {
+      const state = begin(level)
+      const jumper = Object.assign(state.players[0], { left: 442 - way * away })
+      let before = 0
+      for (let tick = 0; tick < 110 && (tick < 8 || !jumper.grounded); tick++) {
+        advance(level, state, [(way > 0 ? 2 : 1) | (tick < 6 ? 4 : 0), 0])
+        const pace = jumper.horizontal * way
+        assert.ok(pace > before - 0.01, `${away} from the joint: ${before} to ${pace} at ${jumper.left}`)
+        before = pace
+        const beyond = (jumper.left - 442) * way
+        if (beyond > actorRadius && beyond < 200) assert.ok(jumper.top - actorHeight >= 558 - 0.01)
+      }
+    }
+  }
+})
 test('the thick side of a ramp is a wall and its slope cannot be entered from below', () => {
   const level = scene({ ramps: [{ left: 400, top: 580, width: 100, end: 640, ceiling: false }] })
   const state = begin(level)
