@@ -286,6 +286,14 @@ test('the hollow in the middle of design 30 lets both players out again while th
   }
 })
 
+test('whoever jumps onto the hook below the poison of design 30 stops under the slab and gets down again', () => {
+  const { state, tick, until } = player(design(30))
+  const fire = Object.assign(state.players[0], { left: 611, top: 147 })
+  for (let time = 0; time < 120; time++) tick([2, 0])
+  assert.ok(fire.grounded && fire.top - actorHeight > 94 - 0.01)
+  until(0, 1, ({ top }) => top === 309)
+})
+
 test('the lift of design 30 does not crush whoever stands below it', () => {
   const level = design(30)
   const { state, until, wait } = player(level)

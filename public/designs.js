@@ -3903,6 +3903,7 @@ export const designs = [
       { left: 763, top: 645, width: 35, end: 668, ceiling: false },
       { left: 890, top: 645, width: 24, end: 628, ceiling: false },
       { left: 955, top: 628, width: 29, end: 648, ceiling: false },
+      { left: 607, top: 94, width: 60, end: 94, ceiling: true },
     ],
     pools: [
       { left: 442, top: 73, role: 2, width: 250 },
