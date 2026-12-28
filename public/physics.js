@@ -1053,11 +1053,11 @@ function motion(level, state, role, keys, tracks) {
     for (const ramp of ceilings(level)) {
       if (target + actorRadius <= ramp.left || target - actorRadius >= ramp.left + ramp.width) continue
       const bottom = rampUnderside(ramp, target, actorRadius)
-      if (
-        player.top - actorHeight < rampUnderside(ramp, start, actorRadius) - 0.01 ||
-        next - actorHeight >= bottom
-      )
-        continue
+      // Just before a ramp its line goes on: a head gliding along the piece in front is still below it.
+      const lead = Math.max(0, ramp.left - start - actorRadius, start - actorRadius - ramp.left - ramp.width)
+      const before =
+        rampUnderside(ramp, start, actorRadius) - (lead * Math.abs(ramp.end - ramp.top)) / ramp.width
+      if (player.top - actorHeight < before - 0.01 || next - actorHeight >= bottom) continue
       next = bottom + actorHeight
       if (player.velocity < 0) {
         player.velocity = 0

@@ -208,6 +208,30 @@ test('a jump that glides along a sloped ceiling keeps its speed below the slab i
     }
   }
 })
+test('a jump glides along a sloped ceiling of several pieces without rising into the next one', () => {
+  // A strip that comes down in both directions, each half cut into two ramps.
+  for (const way of [1, -1]) {
+    const pieces = [0, 40].map((from) => {
+      const [high, low] = [500 + from * 0.8, 532 + from * 0.8]
+      return way > 0
+        ? { left: 500 + from, top: high, width: 40, end: low, ceiling: true }
+        : { left: 460 - from, top: low, width: 40, end: high, ceiling: true }
+    })
+    const level = scene({ ramps: pieces })
+    for (let away = -20; away < 12; away += 0.5)
+      for (const feet of [600, 610, 620]) {
+        const state = begin(level)
+        const jumper = Object.assign(state.players[0], { left: 500 - way * away, top: feet, grounded: false })
+        Object.assign(jumper, { velocity: -3.5, horizontal: way * speed })
+        run(level, state, 60, [way > 0 ? 2 : 1, 0], () => {
+          const along = (jumper.left - 500) * way + actorRadius
+          if (along <= 0 || along >= 80) return
+          const head = jumper.top - actorHeight
+          assert.ok(head >= 500 + along * 0.8 - 0.02, `${way} ${away} ${feet}: ${head} at ${along}`)
+        })
+      }
+  }
+})
 test('the thick side of a ramp is a wall and its slope cannot be entered from below', () => {
   const level = scene({ ramps: [{ left: 400, top: 580, width: 100, end: 640, ceiling: false }] })
   const state = begin(level)
