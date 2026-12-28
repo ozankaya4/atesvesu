@@ -530,6 +530,8 @@ function moveCrates(level, state, tracks) {
       next = below
       box.velocity = 0
     }
+    // Stone beneath a tipping bar takes the crate over.
+    if (settled && track?.drive && covers(track, target)) next = Math.max(next, along(track, target))
     let surface = Infinity
     let rise = 0
     const land = (top, previous = top) => {
@@ -710,7 +712,9 @@ function motion(level, state, role, keys, tracks) {
     player.horizontal = clamp(player.horizontal + riding.shift(player.left), -speed * 1.6, speed * 1.6)
   }
   if (ground && !player.grounded && riding) {
-    player.velocity += Math.min(0, along(riding, player.left) - player.top)
+    // The spot under the feet counts. At a fixed place a steep bar would seem to rise far faster.
+    const spot = player.left + (riding.shift?.(player.left) || 0)
+    player.velocity += Math.min(0, along(riding, spot) - player.top)
     if (riding.shift) leave()
   }
   if (direction && direction * player.horizontal >= 0) player.face = direction
@@ -1028,6 +1032,7 @@ function motion(level, state, role, keys, tracks) {
     next = top
     landed = true
   }
+  if (player.grounded && riding?.drive && covers(riding, target)) next = Math.max(next, along(riding, target))
   for (const floor of level.floors) {
     // At a join the centre of the foot transfers the weight, not the outer edge.
     if (

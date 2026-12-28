@@ -263,7 +263,7 @@ export function updraft(level, state, body, reach, feet, gravity) {
 // A chain with a bar that is pinned to its end by the middle. The chain swings to and fro, and the
 // bar turns freely round the pin: any weight beside the middle tips it over, farther and farther.
 // Positive angles swing the chain to the right. A positive tilt lowers the right end of the bar.
-const barMass = 1.5
+const barMass = 1.8
 const swingLimit = 0.62
 const spinLimit = 0.06
 // A bar steeper than this gives no foothold. Below it, feet begin to slip at the smaller angle.
@@ -271,8 +271,9 @@ const steepBar = 1.13
 const slipperyBar = 0.4
 // How long an abandoned bar keeps turning before it slowly levels out for the next one.
 const patience = 90
+const levelPace = 0.008
 // The part of a landing beside the middle that sets the bar turning.
-const landingShare = 0.5
+const landingShare = 0.8
 export function swingBar({ center, top, width, drop }, angle, tilt = 0) {
   const middle = center + drop * Math.sin(angle)
   const span = width * Math.cos(tilt)
@@ -325,8 +326,12 @@ function moveSwing(level, state, index, gravity) {
     0.03,
   )
   drive.idle = loads.length ? 0 : Math.min(patience, drive.idle + 1)
-  const levelling = drive.idle < patience ? 0 : -0.00012 * Math.sin(2 * drive.tilt) - 0.02 * drive.spin
-  drive.spin = clamp((drive.spin + (torque + turn) / inertia + levelling) * 0.995, -spinLimit, spinLimit)
+  drive.spin = clamp((drive.spin + (torque + turn) / inertia) * 0.998, -spinLimit, spinLimit)
+  // One that still turns over briskly goes on past the vertical. Then it eases back to level.
+  const turningOver =
+    drive.spin * drive.tilt > 0 && Math.abs(drive.spin) > levelPace && Math.abs(drive.tilt) > Math.PI / 4
+  if (drive.idle === patience && !turningOver)
+    drive.spin += (clamp(-0.02 * drive.tilt, -levelPace, levelPace) - drive.spin) * 0.05
   const { angle, tilt } = drive
   stopAtEnds(drive, 'angle', swingLimit)
   drive.tilt += drive.spin

@@ -148,6 +148,61 @@ test('setting off pushes the chain back and a jump keeps the speed of the swing'
   run(swinging, flying, 1, [4, 0])
   assert.ok(!jumper.grounded && jumper.horizontal > 0.6, 'left at ' + jumper.horizontal)
 })
+test('the bar offers a foothold again within a few seconds, whenever its rider left', () => {
+  const level = scene({ swings: [chain] })
+  let longest = 0
+  for (const across of [-50, -34, -20, -8, 2, 5, 12, 26, 44])
+    for (let stay = 3; stay < 130; stay += 9) {
+      const state = begin(level)
+      const rider = drop(level, state, 600 + across)
+      for (let tick = 0; tick < 60 && !rider.grounded; tick++) advance(level, state, [0, 0])
+      run(level, state, stay)
+      Object.assign(rider, { left: 60, top: 640, grounded: true, horizontal: 0, velocity: 0 })
+      let steep = 0
+      run(level, state, 600, [0, 0], (tick) => {
+        if (Math.abs(state.swings[0].tilt) > 1.13) steep = tick
+      })
+      longest = Math.max(longest, steep)
+      assert.ok(Math.abs(state.swings[0].tilt) < 0.12, `${across} ${stay} still at ${state.swings[0].tilt}`)
+    }
+  assert.ok(longest < 300, 'no foothold for ' + longest)
+})
+test('a jump from the rising half of a bar is no catapult', () => {
+  const level = scene({ swings: [{ ...chain, top: 250, drop: 150 }] })
+  let highest = 640
+  for (let tilt = -1.1; tilt < 1.11; tilt += 0.1)
+    for (const spin of [-0.04, -0.02, 0.02, 0.04])
+      for (const across of [-40, -20, 20, 40]) {
+        const state = begin(level)
+        Object.assign(state.swings[0], { tilt, spin })
+        const bar = barOf(level, state)
+        const left = 600 + across * Math.cos(tilt)
+        const jumper = Object.assign(state.players[0], { left, top: along(bar, left), grounded: true })
+        const from = jumper.top
+        run(level, state, 1, [4, 0])
+        run(level, state, 90, [0, 0], () => (highest = Math.min(highest, 640 + jumper.top - from)))
+      }
+  assert.ok(640 - highest < 230, 'rose ' + (640 - highest))
+})
+test('stone under a tipping bar catches its rider and its crate', () => {
+  const swings = [{ center: 600, top: 250, width: 115, drop: 150, start: 0 }]
+  for (const top of [402, 415, 430])
+    for (const across of [-55, -45, -30]) {
+      const slab = { left: 300, top, width: 250, depth: 20 }
+      const level = scene({ swings, floors: [...scene().floors, slab] })
+      const state = begin(level)
+      const rider = drop(level, state, 600 + across)
+      const cargo = { ...level, crates: [{ left: 600 + across, top: 340 }] }
+      const loaded = begin(cargo)
+      run(level, state, 200, [0, 0], () => {
+        assert.ok(rider.left > 562 || rider.top <= top + 0.01, 'feet ' + rider.top)
+      })
+      run(cargo, loaded, 200, [0, 0], () => {
+        const [crate] = loaded.crates
+        assert.ok(crate.left > 550 || crate.top <= top + 0.01, 'crate ' + crate.top)
+      })
+    }
+})
 test('nobody lands on a bar that stands on end', () => {
   const level = scene({ swings: [chain] })
   const state = begin(level)
