@@ -515,3 +515,38 @@ test('nobody falls or walks through the tip of a slope that ends in mid-air', ()
     }
   assert.ok(landings > 500)
 })
+
+test('a swinging plank that comes down on a head does not press anybody into the slope below', () => {
+  const ramp = { left: 458, top: 199, width: 29, end: 221 }
+  const level = scene({
+    floors: [
+      ground,
+      { left: 294, top: 199, width: 164, depth: 48 },
+      { left: 425, top: 221, width: 62, depth: 27 },
+    ],
+    ramps: [ramp],
+    swings: [{ top: 36, center: 376, width: 107, drop: 127, start: 0, limit: 0.35 }],
+  })
+  const surface = (spot) => ramp.top + ((ramp.end - ramp.top) * (spot - ramp.left)) / ramp.width
+  let touches = 0
+  for (const keys of [0, left, right])
+    for (let start = 460; start <= 486; start += 2)
+      for (let angle = 0.3; angle <= 0.7; angle += 0.04)
+        for (const tilt of [-0.35, 0, 0.35]) {
+          const state = begin(level)
+          const [player] = state.players
+          Object.assign(player, { left: start, top: surface(start), grounded: true })
+          Object.assign(state.swings[0], { angle, tilt, velocity: -0.005 })
+          for (let tick = 0; tick < 60; tick++) {
+            advance(level, state, [keys, 0])
+            if (player.left <= ramp.left || player.left >= ramp.left + ramp.width) continue
+            touches++
+            const depth = player.top - surface(player.left)
+            assert.ok(
+              depth < 0.02 || player.top - actorHeight > 221,
+              `${keys} ${start} ${angle} ${tilt}: ${depth}`,
+            )
+          }
+        }
+  assert.ok(touches > 5000)
+})

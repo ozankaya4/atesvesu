@@ -801,6 +801,11 @@ function reachTip(level, track) {
   const top = track.top - grade * actorRadius
   return { ...track, left: track.left - actorRadius, width, top, previous: top }
 }
+// Whether feet that were not below a slope would be pressed into it.
+const sinksInto = (slope, [from, feet], [left, top]) =>
+  covers(slope, left) &&
+  top > along(slope, left) + 0.01 &&
+  feet <= along(slope, clamp(from, slope.left, slope.left + slope.width)) + 0.01
 // Whether these feet stand so little below a handle that it lifts them.
 function stepsOnto(handle, { top, grounded }, position) {
   const lift = top - along(handle, position)
@@ -1463,10 +1468,15 @@ export function advance(level, state, inputs) {
       inputs[role],
       walkable.filter((track) => track.pusher !== role),
     )
+    const [from, feet] = [player.left, player.top]
     meetBoards(level, state, player, {
       radius: actorRadius,
       tall: actorHeight,
-      fits: (left, top) => left >= 16 && left <= width - 16 && hasRoom(level, left, top),
+      fits: (left, top) =>
+        left >= 16 &&
+        left <= width - 16 &&
+        hasRoom(level, left, top) &&
+        !tracks.some((track) => track.stone && sinksInto(track, [from, feet], [left, top])),
     })
     if (player.top > height + 45 || (player.pool >= 0 && poolsAt(level, state)[player.pool].role !== role)) {
       state.dead = role
