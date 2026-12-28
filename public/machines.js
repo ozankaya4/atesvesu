@@ -350,6 +350,12 @@ export function swingBar(chain, angle, tilt = 0) {
   }
 }
 const footing = (tilt) => Math.abs(tilt) < steepBar
+// A swing may have a limit. Its bar turns no farther than that, like the plank of a seesaw.
+function holdBar({ limit }, drive) {
+  if (!limit || Math.abs(drive.tilt) < limit) return
+  drive.tilt = clamp(drive.tilt, -limit, limit)
+  if (drive.spin * drive.tilt > 0) drive.spin = 0
+}
 function moveSwing(level, state, index, gravity) {
   const chain = level.swings[index]
   const drive = state.swings[index]
@@ -396,6 +402,7 @@ function moveSwing(level, state, index, gravity) {
   const { tilt } = drive
   stopAtEnds(drive, 'angle', swingLimit)
   drive.tilt += drive.spin
+  holdBar(chain, drive)
   // Upside down it is the same bar.
   const flipped = Math.abs(drive.tilt) > Math.PI / 2
   if (flipped) drive.tilt -= Math.sign(drive.tilt) * Math.PI
@@ -485,6 +492,7 @@ export function meetBoards(level, state, body, { radius, tall, fits }) {
       body.top += move * free[1]
     } else {
       drive.tilt -= Math.sign(lever) * 0.03
+      holdBar(chain, drive)
       drive.spin = 0
     }
     // Firm enough under the feet for a jump.

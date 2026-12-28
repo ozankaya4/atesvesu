@@ -79,6 +79,8 @@ function clean(key, o) {
       width: num(o.width, 60, 400),
       drop: num(o.drop, 40, 500),
       start: num(o.start ?? 0, -0.62, 0.62),
+      // Only swings that must not turn over carry the field, so older drafts stay as they were.
+      ...(o.limit ? { limit: num(o.limit, 0, 0.65) } : {}),
     }
   if (key === 'seesaws')
     return { top, center: num(o.center), width: num(o.width, 70, 1180), limit: num(o.limit, 0.025, 0.65) }

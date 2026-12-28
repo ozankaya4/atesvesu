@@ -144,6 +144,33 @@ test('an abandoned bar keeps turning over, and stays the way it comes to rest', 
     assert.equal(leaning.swings[0].tilt, angle)
   }
 })
+test('a swing with a limit tips no farther than that and still stays the way it was left', () => {
+  const wide = { ...chain, width: 360, limit: 0.25 }
+  const level = scene({ swings: [wide] })
+  for (const side of [-1, 1]) {
+    const state = begin(level)
+    const rider = drop(level, state, 600 + side * 150)
+    let steepest = 0
+    run(level, state, 400, [0, 0], () => (steepest = Math.max(steepest, side * state.swings[0].tilt)))
+    assert.equal(steepest, wide.limit)
+    assert.ok(rider.top === 640, 'whoever does not walk still slides off')
+    run(level, state, 1200)
+    const { tilt, spin } = state.swings[0]
+    assert.ok(Math.abs(tilt) <= wide.limit && !spin)
+  }
+  // A head against the underside does not push it past the stop either.
+  const state = begin(level)
+  state.swings[0].tilt = -wide.limit
+  Object.assign(state.players[0], { left: 740, top: 460, velocity: -3.9, grounded: false, grace: 0 })
+  run(level, state, 200, [0, 0], () => assert.ok(Math.abs(state.swings[0].tilt) <= wide.limit))
+})
+test('the editor keeps the limit of a swing and leaves free swings as they were', () => {
+  const cleaned = (limit) =>
+    normalize({ ...scene({ swings: [{ ...chain, limit }] }), name: 'a', hint: '' }, {}).swings[0]
+  assert.equal(cleaned(0.25).limit, 0.25)
+  for (const none of [undefined, 0]) assert.deepEqual(cleaned(none), chain)
+  for (const wrong of [-0.1, 0.8, 'x']) assert.throws(() => cleaned(wrong))
+})
 test('setting off pushes the chain back and a jump keeps the speed of the swing', () => {
   const level = scene({ swings: [chain] })
   const state = begin(level)
