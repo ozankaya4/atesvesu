@@ -607,5 +607,179 @@
       { "left": 150, "top": 168 },
       { "left": 55.00000000000007, "top": 168 }
     ]
+  },
+  {
+    "id": 15,
+    "name": "Boşluk",
+    "hint": "Aynı anda yola çıkın, en iyi sürenizi yakalayın.",
+    "par": 12,
+    "kind": "race",
+    "floors": [
+      { "left": 0, "top": 405, "depth": 31, "width": 1200 },
+      { "left": 237, "top": 364, "depth": 31, "width": 125.99999999999997 },
+      { "left": 737, "top": 364, "depth": 31, "width": 126.00000000000007 },
+      { "left": 0, "top": 642, "depth": 44, "width": 1200 },
+      { "left": 237, "top": 601, "depth": 31, "width": 125.99999999999997 },
+      { "left": 737, "top": 601, "depth": 31, "width": 126.00000000000007 }
+    ],
+    "pools": [
+      { "left": 150, "top": 405, "width": 300, "role": 2 },
+      { "left": 625, "top": 405, "width": 350, "role": 2 },
+      { "left": 125, "top": 642, "width": 350, "role": 2 },
+      { "left": 650, "top": 642, "width": 300, "role": 2 }
+    ],
+    "gems": [
+      { "left": 300, "top": 320, "role": 0 },
+      { "left": 800, "top": 320, "role": 0 },
+      { "left": 300, "top": 557, "role": 1 },
+      { "left": 800, "top": 557, "role": 1 }
+    ],
+    "pads": [],
+    "gates": [],
+    "lifts": [],
+    "crates": [],
+    "spawns": [
+      { "left": 50, "top": 405, "face": 1 },
+      { "left": 50, "top": 642, "face": 1 }
+    ],
+    "exits": [
+      { "left": 1135, "top": 405 },
+      { "left": 1135, "top": 642 }
+    ]
+  },
+  {
+    "id": 16,
+    "name": "Gizli Bahçe",
+    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
+    "par": 42,
+    "kind": "gem",
+    "floors": [
+      { "left": 0, "top": 642, "depth": 44, "width": 1200 },
+      { "left": 155, "top": 484, "depth": 31, "width": 320 },
+      { "left": 725, "top": 484, "depth": 31, "width": 319.99999999999994 },
+      { "left": 475, "top": 405, "depth": 31, "width": 100 },
+      { "left": 625, "top": 405, "depth": 31, "width": 100 },
+      { "left": 150, "top": 326, "depth": 31, "width": 284.99999999999994 },
+      { "left": 765, "top": 326, "depth": 31, "width": 284.99999999999994 }
+    ],
+    "pools": [
+      { "left": 237.5, "top": 642, "width": 105, "role": 2 },
+      { "left": 857.5, "top": 642, "width": 105, "role": 2 },
+      { "left": 300, "top": 484, "width": 100, "role": 0 },
+      { "left": 800, "top": 484, "width": 100, "role": 1 }
+    ],
+    "gems": [{ "left": 400, "top": 291, "role": 2 }],
+    "pads": [
+      { "left": 200, "top": 484, "channel": 0, "lever": true, "rest": -1 },
+      { "left": 1000, "top": 484, "channel": 1, "lever": true, "rest": 1 }
+    ],
+    "gates": [
+      { "left": 340, "top": 326, "channel": 1 },
+      { "left": 860, "top": 326, "channel": 0 }
+    ],
+    "lifts": [
+      { "left": 0, "width": 150, "top": 642 },
+      { "left": 1050, "width": 150, "top": 642 }
+    ],
+    "crates": [],
+    "spawns": [
+      { "left": 550, "top": 642, "face": 1 },
+      { "left": 650, "top": 642, "face": 1 }
+    ],
+    "exits": [
+      { "left": 200, "top": 326 },
+      { "left": 1000, "top": 326 }
+    ]
+  },
+  {
+    "id": 17,
+    "name": "Sarmaşıklar",
+    "hint": "Biriniz düğmede kalsın, diğeriniz karşıdaki kolu açsın.",
+    "par": 53,
+    "kind": "duo",
+    "floors": [
+      { "left": 0, "top": 642, "depth": 44, "width": 1000 },
+      { "left": 1000, "top": 563, "depth": 79, "width": 125 },
+      { "left": 150, "top": 484, "depth": 31, "width": 787.5 },
+      { "left": 537, "top": 443, "depth": 31, "width": 125.99999999999997 },
+      { "left": 25, "top": 405, "depth": 79, "width": 125 },
+      { "left": 212.5, "top": 326, "depth": 31, "width": 887.5 },
+      { "left": 1100, "top": 247, "depth": 79, "width": 100 },
+      { "left": 0, "top": 168, "depth": 31, "width": 1037.5 }
+    ],
+    "pools": [
+      { "left": 750, "top": 642, "width": 100, "role": 1 },
+      { "left": 425, "top": 484, "width": 350, "role": 2 },
+      { "left": 300, "top": 326, "width": 100, "role": 0 },
+      { "left": 700, "top": 168, "width": 100, "role": 1 },
+      { "left": 387.5, "top": 168, "width": 125, "role": 2 }
+    ],
+    "gems": [
+      { "left": 800, "top": 607, "role": 1 },
+      { "left": 600, "top": 399, "role": 0 },
+      { "left": 350, "top": 291, "role": 0 },
+      { "left": 750, "top": 133, "role": 1 }
+    ],
+    "pads": [
+      { "left": 250, "top": 642, "channel": 0, "lever": false, "rest": 0 },
+      { "left": 600, "top": 642, "channel": 0, "lever": true, "rest": -1 },
+      { "left": 550, "top": 326, "channel": 1, "lever": false, "rest": 0 },
+      { "left": 950, "top": 326, "channel": 1, "lever": true, "rest": -1 }
+    ],
+    "gates": [
+      { "left": 450, "top": 642, "channel": 0 },
+      { "left": 800, "top": 326, "channel": 1 }
+    ],
+    "lifts": [],
+    "crates": [],
+    "spawns": [
+      { "left": 50, "top": 642, "face": 1 },
+      { "left": 122.50000000000001, "top": 642, "face": 1 }
+    ],
+    "exits": [
+      { "left": 150, "top": 168 },
+      { "left": 55.00000000000007, "top": 168 }
+    ]
+  },
+  {
+    "id": 18,
+    "name": "Sırayla",
+    "hint": "Üstteki düğmeyi basılı tutun, alt koldan yolu açın.",
+    "par": 25,
+    "kind": "duo",
+    "floors": [
+      { "left": 0, "top": 405, "depth": 31, "width": 1200 },
+      { "left": 0, "top": 642, "depth": 44, "width": 1200 }
+    ],
+    "pools": [
+      { "left": 200, "top": 405, "width": 100, "role": 1 },
+      { "left": 850, "top": 405, "width": 100, "role": 0 },
+      { "left": 200, "top": 642, "width": 100, "role": 0 },
+      { "left": 790, "top": 642, "width": 120, "role": 2 }
+    ],
+    "gems": [
+      { "left": 400, "top": 370, "role": 0 },
+      { "left": 900, "top": 370, "role": 0 },
+      { "left": 1000, "top": 607, "role": 1 }
+    ],
+    "pads": [
+      { "left": 500, "top": 405, "channel": 0, "lever": false, "rest": 0 },
+      { "left": 600, "top": 642, "channel": 0, "lever": true, "rest": -1 },
+      { "left": 700, "top": 642, "channel": 1, "lever": true, "rest": -1 }
+    ],
+    "gates": [
+      { "left": 700, "top": 405, "channel": 1 },
+      { "left": 450, "top": 642, "channel": 0 }
+    ],
+    "lifts": [],
+    "crates": [],
+    "spawns": [
+      { "left": 50, "top": 405, "face": 1 },
+      { "left": 50, "top": 642, "face": 1 }
+    ],
+    "exits": [
+      { "left": 1135, "top": 405 },
+      { "left": 1135, "top": 642 }
+    ]
   }
 ]
