@@ -27,6 +27,8 @@ function currentScores({ scores, drawn }) {
   const seen = Number.isInteger(drawn) && drawn >= 0 ? drawn : 7
   return renew(cleanScores(scores), seen, designs.length)
 }
+// Pages that follow an invitation or come back without a count are from the time of the first ten.
+const pageKnows = ({ drawn }) => (Number.isInteger(drawn) ? drawn : 10)
 function assets() {
   const files = new Map()
   for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
@@ -112,6 +114,7 @@ export function createGame({
     const seat = room.players[role] ?? { role, room, key: token() }
     room.players[role] = seat
     seat.client = client
+    seat.drawn = client.drawn
     seat.input = seat.number = seat.tap = 0
     client.seat = seat
     seats.set(seat.key, seat)
@@ -145,6 +148,8 @@ export function createGame({
   }
   function start(room, id) {
     if (!Number.isInteger(id) || (!course(id)?.practice && !unlocked(id, room.scores))) return
+    // An older page may lack the parts of a level drawn since. It offers to reload once it is back home.
+    if (id <= designs.length && room.players.some((seat) => seat.drawn < id)) return end(room, 'expired')
     // Pin the course for both clients, even if a new revision is published mid-run.
     if (room.mode !== 'game' || room.level !== id) room.layout = editor?.live.get(id) || course(id)
     room.level = id
@@ -193,6 +198,7 @@ export function createGame({
     }
     if (!seat) {
       if (queue.has(client)) return
+      client.drawn = pageKnows(packet)
       if (type === 'resume') {
         const previous = seats.get(packet.key)
         if (!previous) return decline(client, 'expired')

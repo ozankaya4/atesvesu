@@ -141,3 +141,29 @@ test('old results of redrawn levels stay out of a room, whatever the page claims
   assert.deepEqual((await first.get('room')).scores[9], none)
   assert.deepEqual((await second.get('room')).scores[1], scores[1])
 })
+
+test('a page from before a level was drawn is sent home instead of into that level', async (context) => {
+  const player = await connect(context)
+  const last = designs.length
+  const scores = Object.fromEntries(levels.map(({ id }) => [id, { ticks: 1000 + id, rank: 'A' }]))
+  const enter = async (level, drawn, guestDrawn) => {
+    const host = await player({ type: 'create', role: 0, level, scores, drawn })
+    const { invite } = await host.get('room')
+    return [host, await player({ type: 'join', invite, drawn: guestDrawn })]
+  }
+  // Pages of the last release before the count was sent know ten drawn levels.
+  for (const pages of [
+    [10, last],
+    [last, 10],
+    [last, undefined],
+  ])
+    for (const member of await enter(last, ...pages))
+      assert.equal((await member.get('ended')).reason, 'expired')
+  for (const [level, ...pages] of [
+    [10, 10, undefined],
+    [last, last, last],
+    [last + 1, 10, last],
+  ])
+    for (const member of await enter(level, ...pages))
+      assert.equal((await member.get('room', ({ mode }) => mode === 'game')).layout.id, level)
+})

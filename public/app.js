@@ -304,7 +304,7 @@ function connect(packet) {
     pending('Yeniden bağlanılıyor…')
     const key = load('seat', null, 'sessionStorage')
     rejoin = setTimeout(
-      () => connect(key ? { type: 'resume', key } : packet),
+      () => connect(key ? { type: 'resume', key, drawn: designs.length } : packet),
       Math.min(500 * 2 ** attempt++, 5000),
     )
   }
@@ -324,7 +324,7 @@ function followInvite() {
 }
 function join(token) {
   send({ type: 'leave' })
-  openRoom({ type: 'join', invite: token })
+  openRoom({ type: 'join', invite: token, drawn: designs.length })
 }
 function openRoom(packet) {
   forget()
@@ -774,7 +774,7 @@ if (followInvite()) {
   // The link takes precedence over an earlier seat in this tab.
 } else if (key) {
   pending('Odaya dönülüyor…')
-  connect({ type: 'resume', key })
+  connect({ type: 'resume', key, drawn: designs.length })
 } else {
   home()
   if (location.search === '?atolye') actions.workshop()
