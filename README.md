@@ -14,7 +14,7 @@
 - Alttaki kutuyu itince üstündeki de onunla gider. Üstteki bir taşa takılırsa yerinde kalır, altı boşalınca düşer.
 - Bazı bölümlerde kapaktan düşen kutu, kolunu geri çevirince yuvasına döner. Üstünde biri veya bir kutu varken bekler. Üst üste iki kutu, ikisinin de kapağı kapanınca döner.
 - Salıncağın tahtası düzken ayağı tutar. Eğildikçe kayganlaşır: duran aşağı kayar, dik tahtadan daha hızlı.
-- Kendi kapına vardığında kanatlar açılır. Elmas biçimli bölümlerde bütün beyaz elmasları toplayın. İkiniz de kendi kapınıza vardığınız anda süre durur ve kapılar arkanızdan kapanır. En iyi derece için taşların tamamını hedef süre içinde toplayın.
+- Kendi kapına vardığında kanatlar açılır. Elmas biçimli bölümlerde bütün beyaz elmasları toplayın. İkiniz de kendi kapınızın önünde durduğunuz anda süre durur ve kapılar arkanızdan kapanır. Önünden koşup geçmek bölümü bitirmez. En iyi derece için taşların tamamını hedef süre içinde toplayın.
 - Dördüncü taşı geçince beş yol açılır. Bölüm bitince iki tarayıcı da oda haritasındaki ilerlemeyi kendi kayıtlarıyla birleştirir. Yeni davet oda sahibinin kayıtlarını kullanır. En iyi süre ve derece ayrı ayrı saklanır.
 
 ## Mekanik Atölyesi

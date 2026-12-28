@@ -291,6 +291,8 @@ for (const level of levels)
         if (level.spawns[0].top !== level.spawns[1].top) parallel()
         else fold()
     }
+    // Both let go of the keys and come to a stand at their doors.
+    for (let frame = 0; !state.finishedAt && frame < 30; frame++) tick(0, 0)
     for (let frame = 0; state.finishedAt && !state.rank && frame < finishDuration; frame++) tick(0, 0)
     assert.ok(state.rank, 'unfinished ' + state.players.map(position) + ' gems ' + state.found)
   })

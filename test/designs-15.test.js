@@ -299,8 +299,8 @@ test('both can be out on the swings of design 15 at the same time', () => {
   }
 })
 
-// The race ends as soon as both stand at their doors, and the way to the swings leads past them.
-for (const gap of [30, 90])
+// The way to the swings leads past the doors. The race ends when both stop there, not when both run by.
+for (const gap of [0, 15, 30, 90])
   test('two who pass the doors of design 15 ' + gap + ' ticks apart race on and earn the best rank', () => {
     const level = design(15)
     const { state, tick, finish } = player(level)
