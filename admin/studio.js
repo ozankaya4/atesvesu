@@ -484,7 +484,7 @@ function inspect() {
           '<p>Bağlı kol veya düğme çalışınca platform hareket değeri kadar gider, bırakılınca döner. Artı değer aşağı veya sağa, eksi değer yukarı veya sola taşır. Yana kayan platform taşın içinden geçer, önünde duran biri varsa bekler.</p>'
       if (k === 'swings')
         panel +=
-          '<p>Tahta gerçek bir sarkaç gibi sallanır. Uzun zincir yavaş sallanır, kenarda duranın ağırlığı tahtayı eğer.</p>'
+          '<p>Tahta zincirin ucundaki halkanın çevresinde serbestçe döner. Ortadan uzakta duran onu eğer, bekleyen kayıp düşer. Koşup atlayan zinciri sallar, uzun zincir daha yavaş sallanır.</p>'
       if (k === 'fans')
         panel +=
           '<p>Hava yükseldikçe yavaşlar. Karakter bu yükseklikte süzülür, kutu biraz daha aşağıda kalır. Üstteki zemin havayı keser.</p>'

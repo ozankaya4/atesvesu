@@ -33,7 +33,14 @@ export function mechanisms(level) {
       velocity: 0,
       loads: [0, 0],
     })),
-    swings: (level.swings || []).map(({ start = 0 }) => ({ angle: start, velocity: 0, gait: [0, 0] })),
+    swings: (level.swings || []).map(({ start = 0 }) => ({
+      angle: start,
+      velocity: 0,
+      tilt: 0,
+      spin: 0,
+      idle: 0,
+      gait: [null, null],
+    })),
     platforms: (level.platforms || []).map(() => ({ offset: 0, velocity: 0 })),
     seesaws: (level.seesaws || []).map(() => ({ angle: 0, velocity: 0, torque: 0 })),
   }
@@ -253,59 +260,88 @@ export function updraft(level, state, body, reach, feet, gravity) {
   return push
 }
 
-// A bar fixed to the end of a chain: one rigid pendulum. Positive angles swing it to the right.
-const barMass = 3
+// A chain with a bar that is pinned to its end by the middle. The chain swings to and fro, and the
+// bar turns freely round the pin: any weight beside the middle tips it over, farther and farther.
+// Positive angles swing the chain to the right. A positive tilt lowers the right end of the bar.
+const barMass = 1.5
 const swingLimit = 0.62
-export function swingBar({ center, top, width, drop }, angle) {
-  const sine = Math.sin(angle)
-  const cosine = Math.cos(angle)
+const spinLimit = 0.06
+// A bar steeper than this gives no foothold. Below it, feet begin to slip at the smaller angle.
+const steepBar = 1.13
+const slipperyBar = 0.4
+// How long an abandoned bar keeps turning before it slowly levels out for the next one.
+const patience = 90
+// The part of a landing beside the middle that sets the bar turning.
+const landingShare = 0.5
+export function swingBar({ center, top, width, drop }, angle, tilt = 0) {
+  const middle = center + drop * Math.sin(angle)
+  const span = width * Math.cos(tilt)
+  const grade = Math.tan(tilt)
   return {
-    left: center + drop * sine - (width / 2) * cosine,
-    top: top + drop * cosine + (width / 2) * sine,
-    width: width * cosine,
-    grade: -Math.tan(angle),
+    left: middle - span / 2,
+    top: top + drop * Math.cos(angle) - (span / 2) * grade,
+    width: span,
+    grade,
   }
 }
+const footing = (tilt) => Math.abs(tilt) < steepBar
 function moveSwing(level, state, index, gravity) {
   const chain = level.swings[index]
   const drive = state.swings[index]
-  const { center, top, width, drop } = chain
-  const before = swingBar(chain, drive.angle)
-  let inertia = barMass * (drop ** 2 + width ** 2 / 12)
-  let torque = -barMass * gravity * drop * Math.sin(drive.angle)
-  let impulse = 0
-  for (const { x, mass, impact = 0 } of loadsOn(state, before)) {
-    const across = x - center
-    const down = along(before, x) - top
-    inertia += mass * (across ** 2 + down ** 2)
-    torque -= mass * gravity * across
-    impulse -= impact * across
+  const { center, width, drop } = chain
+  // A server that is still running the previous release sends no tilt.
+  drive.tilt ??= drive.spin = drive.idle = 0
+  const before = swingBar(chain, drive.angle, drive.tilt)
+  const middleAt = (angle) => center + drop * Math.sin(angle)
+  const loads = footing(drive.tilt) ? loadsOn(state, before) : []
+  let mass = barMass
+  let inertia = (barMass * width ** 2) / 12
+  let torque = 0
+  let turn = 0
+  for (const load of loads) {
+    const across = load.x - middleAt(drive.angle)
+    mass += load.mass
+    inertia += load.mass * (across / Math.cos(drive.tilt)) ** 2
+    torque += load.mass * gravity * across
+    turn += (load.impact || 0) * across * landingShare
   }
+  let push = 0
   state.players.forEach((actor, role) => {
     const riding =
-      actor.grounded && covers(before, actor.left) && Math.abs(actor.top - along(before, actor.left)) < 0.01
-    // Feet that speed the rider up push the bar the other way. Braking drags it along.
-    if (riding) impulse -= (actor.horizontal - (drive.gait[role] ?? actor.horizontal)) * (actor.top - top)
+      loads.length > 0 &&
+      actor.grounded &&
+      covers(before, actor.left) &&
+      Math.abs(actor.top - along(before, actor.left)) < 0.01
+    // Feet that speed the rider up, or slip down the bar, push the chain the other way.
+    if (riding) push -= actor.horizontal - (drive.gait[role] ?? actor.horizontal)
     drive.gait[role] = riding ? actor.horizontal : null
   })
-  // A faint draught keeps an empty bar alive.
-  const draught = 0.0000026 * Math.sin(state.ticks * Math.sqrt(gravity / drop) + index * 1.7)
   drive.velocity = clamp(
-    (drive.velocity + torque / inertia + impulse / inertia + draught) * 0.996,
+    (drive.velocity -
+      (gravity * Math.sin(drive.angle)) / drop +
+      (push * Math.cos(drive.angle)) / (mass * drop)) *
+      0.996,
     -0.03,
     0.03,
   )
-  const old = drive.angle
+  drive.idle = loads.length ? 0 : Math.min(patience, drive.idle + 1)
+  const levelling = drive.idle < patience ? 0 : -0.00012 * Math.sin(2 * drive.tilt) - 0.02 * drive.spin
+  drive.spin = clamp((drive.spin + (torque + turn) / inertia + levelling) * 0.995, -spinLimit, spinLimit)
+  const { angle, tilt } = drive
   stopAtEnds(drive, 'angle', swingLimit)
-  const now = swingBar(chain, drive.angle)
-  const middle = (angle) => center + drop * Math.sin(angle)
+  drive.tilt += drive.spin
+  // Upside down it is the same bar.
+  const flipped = Math.abs(drive.tilt) > Math.PI / 2
+  if (flipped) drive.tilt -= Math.sign(drive.tilt) * Math.PI
+  if (!footing(drive.tilt) || flipped) return null
   return {
-    ...now,
+    ...swingBar(chain, drive.angle, drive.tilt),
     previous: before.top,
     oldGrade: before.grade,
     before,
+    slick: Math.abs(tilt) > slipperyBar,
     // The spot under the feet turns with the bar.
-    shift: (x) => middle(drive.angle) + ((x - middle(old)) * Math.cos(drive.angle)) / Math.cos(old) - x,
+    shift: (x) => middleAt(drive.angle) + ((x - middleAt(angle)) * Math.cos(drive.tilt)) / Math.cos(tilt) - x,
     drive,
   }
 }
@@ -342,7 +378,10 @@ export function moveMachines(level, state, gravity) {
   }
   for (const [index, shaft] of (level.platforms || []).entries())
     tracks.push(movePlatform(level, state, shaft, state.platforms[index]))
-  state.swings.forEach((drive, index) => tracks.push(moveSwing(level, state, index, gravity)))
+  state.swings.forEach((drive, index) => {
+    const bar = moveSwing(level, state, index, gravity)
+    if (bar) tracks.push(bar)
+  })
   state.pulleys.forEach((drive, index) => {
     const { centers, width, travel } = level.pulleys[index]
     const decks = centers.map((x, side) => {

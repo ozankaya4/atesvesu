@@ -31,24 +31,44 @@ const run = (level, state, ticks, keys = [0, 0], check = () => {}) => {
   }
 }
 const chain = { center: 600, top: 300, drop: 110, width: 120, start: 0 }
-const onBar = (level, state, actor) =>
-  Math.abs(actor.top - along(swingBar(level.swings[0], state.swings[0].angle), actor.left)) < 0.01
+const barOf = (level, state) => swingBar(level.swings[0], state.swings[0].angle, state.swings[0].tilt)
+const onBar = (level, state, actor) => Math.abs(actor.top - along(barOf(level, state), actor.left)) < 0.01
+const drop = (level, state, left, role = 0) =>
+  Object.assign(state.players[role], { left, top: 395, grounded: false, velocity: 0, grace: 0 })
+// The angle of the bar without the jump where it turns upside down.
+const turning = (state) => {
+  let total = 0
+  let before = state.swings[0].tilt
+  return () => {
+    const { tilt } = state.swings[0]
+    total += ((((tilt - before) / Math.PI + 1.5) % 1) - 0.5) * Math.PI
+    before = tilt
+    return total
+  }
+}
 
-test('an empty swing settles from its starting angle and only stirs in the draught', () => {
+test('an empty swing hangs still, and one that starts aside swings out', () => {
+  const still = scene({ swings: [chain] })
+  const resting = begin(still)
+  run(still, resting, 600)
+  assert.deepEqual([resting.swings[0].angle, resting.swings[0].tilt], [0, 0])
   const level = scene({ swings: [{ ...chain, start: 0.4 }] })
   const state = begin(level)
   let lowest = 0
-  run(level, state, 200, [0, 0], () => (lowest = Math.min(lowest, state.swings[0].angle)))
+  run(level, state, 200, [0, 0], () => {
+    lowest = Math.min(lowest, state.swings[0].angle)
+    assert.equal(state.swings[0].tilt, 0, 'the bar turned without a rider')
+  })
   assert.ok(lowest < -0.2 && lowest > -0.4)
-  run(level, state, 2400)
-  run(level, state, 400, [0, 0], () => assert.ok(Math.abs(state.swings[0].angle) < 0.07))
+  run(level, state, 2400, [0, 0])
+  assert.ok(Math.abs(state.swings[0].angle) < 0.01)
 })
 test('the period follows the length of the chain', () => {
-  const period = (drop) => {
-    const level = scene({ swings: [{ ...chain, drop, start: 0.4 }] })
+  const period = (length) => {
+    const level = scene({ swings: [{ ...chain, drop: length, start: 0.3 }] })
     const state = begin(level)
     const crossings = []
-    let before = 0.4
+    let before = 0.3
     run(level, state, 900, [0, 0], (tick) => {
       const { angle } = state.swings[0]
       if (before > 0 && angle <= 0) crossings.push(tick)
@@ -56,22 +76,64 @@ test('the period follows the length of the chain', () => {
     })
     return crossings[1] - crossings[0]
   }
-  assert.ok(Math.abs(period(200) / period(100) - Math.sqrt(41200 / 200 / (11200 / 100))) < 0.05)
+  assert.ok(Math.abs(period(200) / period(100) - Math.SQRT2) < 0.05)
 })
-test('a rider away from the middle tilts the bar and moves with it', () => {
+test('a rider beside the middle tips the bar farther and farther until the feet slip off', () => {
+  for (const side of [-1, 1]) {
+    const level = scene({ swings: [chain] })
+    const state = begin(level)
+    const rider = drop(level, state, 600 + 6 * side)
+    let steepest = 0
+    let stood = 0
+    for (let tick = 0; tick < 400; tick++) {
+      advance(level, state, [0, 0])
+      if (!rider.grounded) {
+        if (stood) break
+        continue
+      }
+      stood++
+      assert.ok(onBar(level, state, rider))
+      const lean = state.swings[0].tilt * side
+      assert.ok(lean >= steepest - 1e-9, 'the bar came back by itself')
+      steepest = lean
+    }
+    assert.ok(stood > 60 && stood < 200, 'stood for ' + stood)
+    assert.ok(steepest > 0.7, 'tipped to ' + steepest)
+    run(level, state, 200)
+    assert.equal(rider.top, 640)
+  }
+})
+test('the farther from the middle, the sooner the bar tips', () => {
+  const stay = (across) => {
+    const level = scene({ swings: [chain] })
+    const state = begin(level)
+    const rider = drop(level, state, 600 + across)
+    let ticks = 0
+    run(level, state, 400, [0, 0], () => (ticks += rider.grounded && rider.top < 600 ? 1 : 0))
+    return ticks
+  }
+  const stays = [3, 10, 25].map(stay)
+  assert.ok(stays[0] > stays[1] && stays[1] > stays[2], stays.join(' '))
+})
+test('an abandoned bar keeps turning over, and later levels out for the next one', () => {
   const level = scene({ swings: [chain] })
   const state = begin(level)
-  const rider = Object.assign(state.players[0], { left: 645, top: 410 })
-  run(level, state, 1200, [0, 0], () => assert.ok(rider.grounded && onBar(level, state, rider)))
-  const { angle } = state.swings[0]
-  assert.ok(angle < -0.04 && angle > -0.3)
-  const heavy = begin(level)
-  Object.assign(heavy.players[0], { left: 645, top: 410 })
-  Object.assign(heavy.players[1], { left: 630, top: 410 })
-  run(level, heavy, 1200)
-  assert.ok(heavy.swings[0].angle < angle - 0.03)
+  const rider = drop(level, state, 620)
+  const total = turning(state)
+  let turned = 0
+  let farthest = 0
+  let left = 0
+  run(level, state, 300, [0, 0], () => {
+    turned = total()
+    farthest = Math.max(farthest, turned)
+    if (rider.grounded && rider.top < 600) left = turned
+  })
+  assert.ok(farthest > Math.PI / 2 && farthest > left + 0.5, 'turned to ' + farthest)
+  assert.ok(Math.abs(state.swings[0].angle) > 0.001, 'the chain never moved')
+  run(level, state, 1500)
+  assert.ok(Math.abs(state.swings[0].tilt) < 0.1, 'still at ' + state.swings[0].tilt)
 })
-test('setting off pushes the bar back and a jump keeps the speed of the swing', () => {
+test('setting off pushes the chain back and a jump keeps the speed of the swing', () => {
   const level = scene({ swings: [chain] })
   const state = begin(level)
   const runner = Object.assign(state.players[0], { left: 600, top: 410 })
@@ -79,23 +141,39 @@ test('setting off pushes the bar back and a jump keeps the speed of the swing', 
   assert.ok(runner.grounded && state.swings[0].velocity < -0.001)
   const flying = begin(scene({ swings: [{ ...chain, start: -0.5 }] }))
   const bar = swingBar(chain, -0.5)
-  const jumper = Object.assign(flying.players[0], {
-    left: bar.left + bar.width / 2,
-    top: bar.top + (bar.grade * bar.width) / 2,
-  })
-  run(level, flying, 60)
+  const jumper = Object.assign(flying.players[0], { left: bar.left + bar.width / 2, top: bar.top })
+  const swinging = scene({ swings: [{ ...chain, start: -0.5 }] })
+  run(swinging, flying, 50)
   assert.ok(jumper.grounded)
-  run(level, flying, 1, [4, 0])
-  assert.ok(!jumper.grounded && jumper.horizontal > 0.6)
+  run(swinging, flying, 1, [4, 0])
+  assert.ok(!jumper.grounded && jumper.horizontal > 0.6, 'left at ' + jumper.horizontal)
 })
-test('a crate rides a swing and does not slide off by itself', () => {
-  const level = scene({ swings: [{ ...chain, start: 0.3 }], crates: [{ left: 0, top: 0 }] })
+test('nobody lands on a bar that stands on end', () => {
+  const level = scene({ swings: [chain] })
   const state = begin(level)
-  const bar = swingBar(chain, 0.3)
+  Object.assign(state.swings[0], { tilt: 1.5 })
+  const faller = Object.assign(drop(level, state, 600), { top: 340 })
+  run(level, state, 200, [0, 0], () => assert.ok(!faller.grounded || faller.top === 640))
+  assert.equal(faller.top, 640)
+})
+test('a crate beside the middle of a swing tips it and slides off', () => {
+  const level = scene({ swings: [chain], crates: [{ left: 612, top: 410 }] })
+  const state = begin(level)
   const [crate] = state.crates
-  Object.assign(crate, { left: bar.left + bar.width / 2, top: bar.top + (bar.grade * bar.width) / 2 })
-  run(level, state, 600, [0, 0], () => assert.ok(crate.grounded))
-  assert.ok(Math.abs(crate.left - 600) < 40)
+  run(level, state, 30)
+  assert.ok(crate.grounded && crate.top < 430 && state.swings[0].tilt > 0.02)
+  run(level, state, 500)
+  assert.equal(crate.top, 640)
+})
+test('a swing plays the same from a snapshot that lacks its tilt', () => {
+  const level = scene({ swings: [{ ...chain, start: 0.2 }] })
+  const state = begin(level)
+  const old = JSON.parse(JSON.stringify(state))
+  for (const key of ['tilt', 'spin', 'idle']) delete old.swings[0][key]
+  run(level, state, 100)
+  run(level, old, 100)
+  assert.equal(old.swings[0].angle, state.swings[0].angle)
+  assert.equal(old.swings[0].tilt, 0)
 })
 
 const fan = { left: 400, top: 640, width: 104, reach: 280 }

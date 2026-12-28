@@ -27,11 +27,11 @@ export const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 export function entries(level) {
   return collections.flatMap((k) => level[k].map((o, i) => ({ k, i, o })))
 }
-// Both ends and the middle of a swing's bar where the level begins.
+// Both ends and the middle of a swing's bar where the level begins. The bar hangs level.
 function swingEnds({ center, top, width, drop, start }) {
   const sine = Math.sin(start)
   const cosine = Math.cos(start)
-  const at = (across) => [center + drop * sine + across * cosine, top + drop * cosine - across * sine]
+  const at = (across) => [center + drop * sine + across, top + drop * cosine]
   return [at(-width / 2), at(width / 2), at(0)]
 }
 export const locked = (k) => k === 'exits' || k === 'spawns'
@@ -119,10 +119,12 @@ export function hits(level, x, y, tol) {
         const cosine = Math.cos(o.start)
         const across = Math.abs((x - o.center) * cosine - (y - o.top) * sine)
         const down = (x - o.center) * sine + (y - o.top) * cosine
+        const below = y - o.top - o.drop * cosine
         return (
-          across <= o.width / 2 + tol &&
-          down <= o.drop + 20 + tol &&
-          (down > o.drop - 10 - tol || across < 12 + tol)
+          (across < 12 + tol && down > -14 - tol && down <= o.drop + tol) ||
+          (Math.abs(x - o.center - o.drop * sine) <= o.width / 2 + tol &&
+            below > -10 - tol &&
+            below <= 20 + tol)
         )
       }
       if (k === 'ramps') {
@@ -205,7 +207,7 @@ export function resize(entry, src, key, x, y) {
   else if (k === 'swings') {
     const sine = Math.sin(o.start)
     const cosine = Math.cos(o.start)
-    const across = Math.abs((x - o.center) * cosine - (y - o.top) * sine)
+    const across = Math.abs(x - o.center - o.drop * sine)
     const down = (x - o.center) * sine + (y - o.top) * cosine
     if (key === 'bar') o.drop = clamp(Math.round(down), 40, Math.max(40, Math.min(500, 655 - o.top)))
     else o.width = clamp(across * 2, 60, Math.min(400, 2 * o.center, 2 * (1200 - o.center)))

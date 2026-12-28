@@ -513,12 +513,14 @@ test('a ball counts as one load on baskets, seesaws and swings', () => {
   const chain = { center: 600, top: 300, drop: 110, width: 120, start: 0 }
   const swinging = scene({ swings: [chain], balls: [{ left: 640, top: 410 }] })
   const swung = start(swinging)
-  let lean = 0
-  run(swinging, swung.state, 60, [0, 0], () => (lean = Math.min(lean, swung.state.swings[0].angle)))
-  assert.ok(lean < -0.02, 'the bar leaned by ' + lean)
-  const bar = swingBar(chain, swung.state.swings[0].angle)
+  run(swinging, swung.state, 12)
+  const { angle, tilt } = swung.state.swings[0]
+  assert.ok(tilt > 0.02, 'the bar leaned by ' + tilt)
   assert.ok(swung.ball.grounded)
-  near(swung.ball.top, along(bar, swung.ball.left), 0.1, 'on the bar')
+  // A ball rests on a slope beside its lowest point.
+  near(swung.ball.top, along(swingBar(chain, angle, tilt), swung.ball.left), 1, 'on the bar')
+  run(swinging, swung.state, 400)
+  assert.equal(swung.ball.top, 640)
 })
 test('platforms and lifts carry a ball, and a platform waits above one', () => {
   const pads = [{ left: 60, top: 640, channel: 1, lever: false, rest: 0 }]

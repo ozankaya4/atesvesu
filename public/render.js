@@ -1,5 +1,5 @@
 import { dragon } from './dragon.js'
-import { platformDepth, ballRadius, basketTop, deckAt, swingBar } from './machines.js'
+import { platformDepth, ballRadius, basketTop, deckAt } from './machines.js'
 import {
   liftTop,
   speed,
@@ -937,16 +937,15 @@ function machinery(level, state) {
     spindle(center, top + 8, 23, angle)
   })
   level.swings?.forEach((hanger, index) => {
-    const { angle } = state.swings[index]
+    const { angle, tilt = 0 } = state.swings[index]
     const { center, top, width, drop } = hanger
-    const bar = swingBar(hanger, angle)
     const endX = center + drop * Math.sin(angle)
     const endY = top + drop * Math.cos(angle)
     chain(center, top, endX, endY - 4)
     spindle(center, top, 13, -angle)
     brush.save()
     brush.translate(endX, endY)
-    brush.rotate(Math.atan(bar.grade))
+    brush.rotate(tilt)
     deck(-width / 2, 0, width)
     box(-9, -3, 18, 18, fade(-3, 18, '#ffe79c', '#ba712c', '#75411b'), 9, '#201e1a', 2.5)
     box(-3, 3, 6, 6, '#3a2a1a', 3)
