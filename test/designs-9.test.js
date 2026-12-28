@@ -395,3 +395,15 @@ test('either player may go first through the last gate of design 9', () => {
     assert.ok(state.rank)
   }
 })
+
+test('Fire can let go anywhere on the small hill of design 9 without sliding into the water', () => {
+  const level = design(9)
+  for (let stop = 142; stop <= 192; stop++) {
+    const state = begin(level)
+    const [fire] = state.players
+    Object.assign(fire, { left: 110, top: 350, grounded: true })
+    state.levers[0] *= -1
+    for (let time = 0; time < 400; time++) advance(level, state, [fire.left < stop && time < 200 ? 2 : 0, 0])
+    assert.equal(state.dead, -1, 'slid in after letting go at ' + stop)
+  }
+})

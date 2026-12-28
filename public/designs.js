@@ -1132,7 +1132,7 @@ export const designs = [
     ],
     pools: [
       { left: 152, top: 208, role: 0, width: 136 },
-      { left: 195, top: 350, role: 1, width: 75 },
+      { left: 200, top: 350, role: 1, width: 70 },
       { left: 334, top: 350, role: 1, width: 56 },
       { left: 1013, top: 284, role: 1, width: 120 },
       { left: 830, top: 456, role: 0, width: 44 },
