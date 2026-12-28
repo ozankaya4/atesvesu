@@ -126,7 +126,7 @@ export const designs = [
     platforms: [{ left: 458, top: 99, width: 95, channel: 1, sideways: true, travel: 95 }],
     swings: [
       { top: 181, center: 350, width: 115, drop: 109, start: 0 },
-      { top: 181, center: 831, width: 115, drop: 109, start: 0 },
+      { top: 181, center: 855, width: 115, drop: 109, start: 0 },
     ],
     fans: [],
     seesaws: [],
