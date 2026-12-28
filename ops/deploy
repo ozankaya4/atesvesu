@@ -16,7 +16,9 @@ else
     fi
     git -C repo checkout --quiet --detach "$revision"
     docker build -t "atesvesu:$revision" repo
-    docker run --rm --init --read-only --network none --tmpfs /tmp:mode=1777,size=16m "atesvesu:$revision" npm test
+    # GitHub has just run every test on this commit. Here only the built image has to prove itself.
+    docker run --rm --init --read-only --network none --tmpfs /tmp:mode=1777,size=16m "atesvesu:$revision" \
+        node --test test/{online,editor,campaign,assets,local,tree}.test.js
 fi
 launch() {
     docker run -d --name "$1" --restart "$2" --init --read-only --cap-drop ALL --security-opt no-new-privileges \
