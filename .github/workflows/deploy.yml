@@ -5,7 +5,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    # The levels are played through in the tests. Six machines share the files, together they run all of them.
+    strategy:
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -16,7 +20,7 @@ jobs:
       - run: npm ci --omit=dev --ignore-scripts
       - run: |
           for file in public/*.js server.js; do node --check "$file"; done
-          npm test
+          node --test --test-shard=${{ matrix.part }}/6 test/*.test.js
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: test
