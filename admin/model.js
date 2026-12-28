@@ -271,6 +271,21 @@ export function validate(l) {
         ![...l.gates, ...(l.platforms || [])].some((target) => target.channel === obj.channel)
       )
         add('Bu anahtara bağlı bir geçit veya platform yok.', obj)
+      if (key === 'pads' && obj.lever) {
+        // Room for pushing the handle over from its tip and for climbing across it.
+        const [from, to] = obj.rest > 0 ? [x - 14, x + 40] : [x - 40, x + 14]
+        const inTheWay = (left, right, top, bottom) =>
+          left < to && right > from && top < y - 0.01 && bottom > y - 80
+        if (
+          l.gates.some((gate) =>
+            inTheWay(gate.left - 16, gate.left + 16, gate.top - (gate.length ?? gateLength), gate.top),
+          ) ||
+          (l.platforms || []).some((deck) =>
+            inTheWay(deck.left, deck.left + deck.width, deck.top, deck.top + platformDepth),
+          )
+        )
+          warn('Kolun ucu bir geçide veya platforma çok yakın, itmek için yer kalmıyor.', obj)
+      }
       const floorAt = (px) =>
         l.floors.some(
           (f) => Math.abs(f.top - y) < 0.01 && px >= f.left - 0.01 && px <= f.left + f.width + 0.01,
