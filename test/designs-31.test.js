@@ -1,0 +1,346 @@
+// The thirty-first drawn level, played from start to finish with ordinary key presses.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { validate } from '../admin/model.js'
+import { begin, advance } from '../public/physics.js'
+import { gateEdges } from '../public/machines.js'
+import { design, player } from './play.js'
+
+const green = 4
+const level = design(31)
+const [gate] = level.gates
+const press = (state, role, keys) => advance(level, state, role ? [0, keys] : [keys, 0])
+const still = { horizontal: 0, velocity: 0, grounded: true }
+const onPurple = { left: 1127, top: 666 }
+// The players stand at the start unless told otherwise. The hatches get the time to open.
+function stage(spots = [], ball) {
+  const state = begin(level)
+  if (ball) Object.assign(state.balls[0], ball)
+  for (let time = 0; time < 60; time++) {
+    for (const role of [0, 1]) if (spots[role]) Object.assign(state.players[role], still, spots[role])
+    advance(level, state, [0, 0])
+  }
+  for (const role of [0, 1]) if (spots[role]) Object.assign(state.players[role], still, spots[role])
+  return state
+}
+const random = (seed) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
+const waiting = { left: 18, top: 561 }
+const dropped = { left: 34, top: 600, grounded: false }
+
+test('design 31 can be finished with every gem', () => {
+  assert.deepEqual(validate(level), [])
+  const { state, go, wait, leap, until, finish } = player(level)
+  const [ball] = state.balls
+  // Fire jumps over the poison to the upper purple button and opens the hatches for Water.
+  leap(0, -1, [700, 833, 147], true)
+  go(0, 550)
+  wait(20)
+  // Water rides both swings, wades through the pools and drops past the open hatch.
+  until(1, 2, (actor) => actor.left > 280)
+  leap(1, 1, [322, 430, 163, 45], true)
+  leap(1, 1, [455, 650, 248, 50])
+  until(1, 2, (actor) => actor.left > 640)
+  leap(1, 1, [708, 816, 265, 45], true)
+  until(1, 2, () => state.found & (1 << 9))
+  until(1, 2, (actor) => actor.top > 530)
+  until(1, 1, (actor) => actor.left < 640)
+  // Behind the island she drops into the passage above the doors, which is still open.
+  until(1, 1, (actor) => actor.top > 540 && actor.grounded)
+  go(1, 1127)
+  wait(30)
+  // Now Fire falls through the right-hand room, takes the way over the ledges and climbs to the ball.
+  leap(0, 1, [964, 1010, 98], true)
+  until(0, 2, (actor) => actor.left > 1096)
+  until(0, 1, (actor) => actor.grounded)
+  until(0, 1, (actor) => actor.left < 1050)
+  until(0, 2, (actor) => actor.top > 530 && actor.grounded)
+  until(0, 1, (actor) => actor.left < 720)
+  leap(0, -1, [570, 690, 412], true)
+  until(0, 1, (actor) => actor.left < 575)
+  leap(0, -1, [330, 392, 402, 11], true)
+  until(0, 1, (actor) => actor.left < 292)
+  leap(0, -1, [180, 246, 326], true)
+  go(0, 225)
+  leap(0, -1, [150, 212, 240])
+  until(0, 1, (actor) => actor.left < 86)
+  until(0, 2, (actor) => actor.left > 214)
+  until(0, 0, (actor) => actor.grounded)
+  until(0, 1, () => ball.top > 335)
+  until(0, 2, (actor) => actor.left > 130)
+  leap(0, 1, [145, 246, 318, 9], true)
+  until(0, 2, (actor) => actor.top > 335)
+  until(0, 0, (actor) => actor.grounded)
+  // Water comes back the same way before anybody touches the red button.
+  assert.equal(state.gates[0], 0)
+  until(1, 1, (actor) => actor.left < 790)
+  leap(1, -1, [600, 740, 590, 24], true)
+  until(1, 1, (actor) => actor.left < 505)
+  leap(1, 1, [528, 640, 492, 14])
+  until(1, 2, (actor) => actor.left > 722)
+  leap(1, -1, [570, 690, 412], true)
+  until(1, 1, (actor) => actor.left < 575)
+  leap(1, -1, [330, 392, 402, 11], true)
+  until(1, 1, (actor) => actor.left < 278)
+  until(1, 5, (actor) => actor.grounded && actor.top === 540)
+  leap(1, 1, [226, 290, 492])
+  leap(1, -1, [90, 199, 412], true)
+  // The red button lets the ball fall onto the green one, and the gate moves up into the passage.
+  until(1, 1, (actor) => actor.left < 136)
+  until(1, 0, () => state.gates[0] === 1)
+  assert.ok(state.active & green)
+  until(1, 2, (actor) => actor.top > 500 && actor.grounded)
+  until(0, 1, (actor) => actor.top > 480 && actor.grounded)
+  for (const role of [1, 0]) {
+    until(role, 1, (actor) => actor.top > 660 && actor.grounded)
+    leap(role, 1, [135, 360, 645, 26], true)
+    until(role, 2, (actor) => actor.left > 185 && actor.grounded)
+    leap(role, 1, [355, 488, 645, 26], true)
+    until(role, 2, (actor) => actor.left > level.exits[role].left - 3 || state.finishedAt)
+  }
+  finish()
+})
+
+test('the gate of design 31 opens the doors and closes the way above them', () => {
+  assert.deepEqual(gateEdges(gate, 0), [588, 670])
+  assert.deepEqual(gateEdges(gate, 1), [506, 588])
+  for (const role of [0, 1])
+    for (const open of [false, true])
+      for (const jumps of [false, true])
+        for (const [top, from, direction] of [
+          [670, 440, 1],
+          [568, 620, -1],
+        ]) {
+          const spots = role ? [undefined, { left: from, top }] : [{ left: from, top }]
+          const state = stage(spots, open ? dropped : waiting)
+          const actor = state.players[role]
+          for (let time = 0; time < 200; time++) {
+            Object.assign(actor, still, { left: from, top })
+            advance(level, state, [0, 0])
+          }
+          assert.equal(state.gates[0], open ? 1 : 0)
+          let passed = false
+          for (let time = 0; time < 200; time++) {
+            press(state, role, (direction > 0 ? 2 : 1) | (jumps && time % 40 < 20 ? 4 : 0))
+            passed ||= (actor.left - gate.left) * direction > 0
+          }
+          const where = JSON.stringify([role, open, jumps, top, actor.left, actor.top])
+          assert.equal(passed, top === 670 ? open : !open, where)
+        }
+})
+
+test('whoever stands where the gate of design 31 comes up is pushed aside and can walk on', () => {
+  for (const role of [0, 1])
+    for (let left = 462; left <= 540; left += 6) {
+      const top = left < 478 ? 548 + (20 * (left - 455)) / 23 : 568
+      const state = stage([], waiting)
+      Object.assign(state.balls[0], dropped)
+      const actor = state.players[role]
+      Object.assign(actor, still, { left, top })
+      for (let time = 0; time < 260; time++) {
+        const before = actor.left
+        advance(level, state, [0, 0])
+        const [upper, lower] = gateEdges(gate, state.gates[0])
+        const clear = Math.abs(actor.left - gate.left) > 27.9 || actor.top <= upper + 0.01
+        assert.ok(clear || actor.top - 45 >= lower - 0.01, 'in the gate from ' + left)
+        assert.ok(Math.abs(actor.left - before) < 4, 'thrown aside from ' + left)
+      }
+      assert.equal(state.gates[0], 1, 'stopped by ' + left)
+      // The corner left of the gate has a way out over its upper edge. Only Water ever gets there.
+      if (!role || actor.left > gate.left) continue
+      let out = false
+      for (let time = 0; time < 300 && !out; time++) {
+        press(state, role, time % 80 < 60 ? 6 : 2)
+        out = actor.grounded && actor.top <= 492 && actor.left > 547
+      }
+      assert.ok(out, 'locked in from ' + left)
+    }
+})
+
+test('the ball of design 31 waits for the red button, and one press is enough', () => {
+  for (let left = 16; left <= 52; left += 4) {
+    const state = stage([{ left: 230, top: 540 }], { left, top: 561 })
+    for (let time = 0; time < 200; time++) advance(level, state, [0, 0])
+    assert.equal(state.balls[0].top, 561)
+    Object.assign(state.players[0], still, { left: 133, top: 408 })
+    for (let time = 0; time < 200; time++) advance(level, state, [0, 0])
+    assert.ok(state.active & green, 'no green from ' + left)
+    Object.assign(state.players[0], still, { left: 230, top: 540 })
+    for (let time = 0; time < 300; time++) advance(level, state, [0, 0])
+    assert.equal(state.gates[0], 1, 'closed again from ' + left)
+  }
+})
+
+test('nobody lets the ball of design 31 fall by just walking over the red button', () => {
+  for (const role of [0, 1])
+    for (const direction of [-1, 1])
+      for (const left of [16, 34, 52]) {
+        const start = { left: direction > 0 ? 99 : 190, top: 412 }
+        const state = stage(role ? [undefined, start] : [start], { left, top: 561 })
+        const actor = state.players[role]
+        for (let time = 0; time < 200; time++) {
+          const walking = actor.left > 98 && actor.left < 195
+          press(state, role, walking ? (direction > 0 ? 2 : 1) : 0)
+        }
+        assert.ok(direction > 0 ? actor.left > 170 : actor.left < 98, 'stood still')
+        assert.equal(state.balls[0].top, 561)
+        assert.equal(state.gates[0], 0)
+      }
+})
+
+test('however Fire pushes the ball of design 31, it lands on the red hatch', () => {
+  for (let run = 0; run < 60; run++) {
+    const chance = random(run * 77 + 5)
+    const state = stage([{ left: 160 + chance() * 40, top: 326 }, onPurple])
+    const [ball] = state.balls
+    let keys = 1
+    let until = 30
+    for (let time = 0; time < 1500 && ball.top < 560; time++) {
+      if (time >= until) {
+        keys = (chance() < 0.7 ? 1 : chance() < 0.6 ? 2 : 0) | (chance() < 0.25 ? 4 : 0)
+        until = time + 5 + chance() * 50
+      }
+      const [fire] = state.players
+      // Whoever has left the shelf walks back onto it.
+      if (fire.top > 330 || fire.top < 250) Object.assign(fire, still, { left: 190, top: 326 })
+      press(state, 0, keys)
+    }
+    assert.ok(Math.abs(ball.top - 561) < 1 && ball.left < 68, run + ' at ' + ball.left + ',' + ball.top)
+  }
+})
+
+test('nobody falls through the shaft of design 31 or stays in it', () => {
+  for (const role of [0, 1])
+    for (const ball of [undefined, { left: 34, top: 561 }])
+      for (let left = 13; left <= 85; left += 6) {
+        const drop = { left, top: 400, grounded: false }
+        const state = begin(level)
+        if (ball) Object.assign(state.balls[0], ball)
+        const actor = state.players[role]
+        Object.assign(actor, drop)
+        for (let time = 0; time < 120; time++) advance(level, state, [0, 0])
+        assert.ok(actor.top < 505, 'too deep at ' + actor.left)
+        let out = false
+        for (let time = 0; time < 300 && !out; time++) {
+          press(state, role, 2 | (actor.grounded && !actor.held ? 4 : 0))
+          out = actor.grounded && actor.left > 100 && actor.top <= 412
+        }
+        assert.ok(out, 'stuck from ' + left)
+      }
+  for (let run = 0; run < 40; run++) {
+    const chance = random(run * 7919 + 1)
+    const state = stage([undefined, { left: 16 + chance() * 50, top: 430 }], waiting)
+    let keys = 0
+    let until = 0
+    for (let time = 0; time < 600; time++) {
+      if (time >= until) {
+        keys = (chance() < 0.5 ? 1 : 2) | (chance() < 0.5 ? 4 : 0)
+        until = time + 4 + chance() * 40
+      }
+      press(state, 1, keys)
+      const [, water] = state.players
+      assert.ok(water.left > 68 || water.top < 515, 'below the teeth')
+    }
+  }
+})
+
+test('whoever drops into the hall of design 31 too early finds the way back up to the ledges', () => {
+  for (const role of [0, 1]) {
+    const { state, leap, until } = player(level)
+    const actor = state.players[role]
+    Object.assign(actor, still, { left: 300, top: 670 })
+    until(role, 1, () => actor.left < 200)
+    leap(role, -1, [130, 172, 621, 22], true)
+    until(role, 1, () => actor.left < 159)
+    leap(role, 1, [165, 300, 540])
+    leap(role, 1, [226, 304, 492, 30], true)
+    leap(role, -1, [90, 199, 412], true)
+  }
+})
+
+test('Fire cannot get past the lower pool of design 31 on foot, only over the ledge', () => {
+  for (let edge = 748; edge >= 676; edge -= 4)
+    for (const hold of [4, 12, 30]) {
+      const state = stage([{ left: 745, top: 492 }])
+      const [fire] = state.players
+      let jumped = -1
+      for (let time = 0; time < 300 && state.dead < 0; time++) {
+        if (jumped < 0 && fire.left <= edge) jumped = time
+        press(state, 0, 1 | (jumped >= 0 && time - jumped < hold ? 4 : 0))
+        assert.ok(fire.left > 552 || fire.top < 480, 'across the pool')
+      }
+    }
+})
+
+// Runs in one direction, jumps at a point and keeps both keys down.
+function jumpFrom(edge, [role, start, direction, landing, other]) {
+  const spots = role ? [other, start] : [start, other]
+  const state = stage(spots)
+  const actor = state.players[role]
+  let jumped = -1
+  for (let time = 0; time < 260 && state.dead < 0; time++) {
+    if (jumped < 0 && (actor.left - edge) * direction >= 0) jumped = time
+    press(state, role, (direction > 0 ? 2 : 1) | (jumped >= 0 && time - jumped < 30 ? 4 : 0))
+    const { left, top } = actor
+    const [first, last, height] = landing
+    if (jumped >= 0 && actor.grounded && left > first && left < last && Math.abs(top - height) < 12)
+      return true
+  }
+  return false
+}
+
+test('every jump that design 31 asks for forgives an early or a late take-off', () => {
+  for (const role of [0, 1])
+    for (const [name, take, ...jump] of [
+      ['plateau to ledge', 718, { left: 745, top: 492 }, -1, [558, 690, 412]],
+      ['ledge over the poison', 544, { left: 640, top: 412 }, -1, [276, 392, 402]],
+      ['back over the poison', 369, { left: 310, top: 412 }, 1, [522, 676, 402]],
+      ['mound to the left ledge', 247, { left: 262, top: 492 }, -1, [90, 212, 412]],
+    ])
+      for (const early of [-12, -6, 0, 6, 12])
+        assert.ok(jumpFrom(take + early, [role, ...jump]), role + ' ' + name + ' at ' + (take + early))
+  for (const [name, take, ...jump] of [
+    ['over the upper poison', 974, { left: 1040, top: 98 }, -1, [640, 833, 135]],
+    ['back over it', 812, { left: 760, top: 122 }, 1, [952, 1067, 98]],
+    ['up to the ball', 278, { left: 340, top: 412 }, -1, [150, 246, 326], onPurple],
+  ])
+    for (const early of [-12, -6, 0, 6, 12])
+      assert.ok(jumpFrom(take + early, [0, ...jump]), name + ' at ' + (take + early))
+})
+
+// Water needs the swings only once, but from any position they may hang in.
+test('Water gets over both swings of design 31 however they hang', () => {
+  for (const [index, from, top, edge, goal] of [
+    [0, 71, 97, 290, 456],
+    [1, 560, 248, 678, 842],
+  ])
+    for (let degrees = -90; degrees < 90; degrees += 15) {
+      let crossed = 0
+      for (const aim of [-30, 0, 30])
+        for (const late of [0, 8, 16]) {
+          const state = begin(level)
+          const [, water] = state.players
+          const middle = level.swings[index].center
+          state.swings[index].tilt = (degrees * Math.PI) / 180
+          Object.assign(water, { left: from, top })
+          let leapt = false
+          let landed = 0
+          for (let time = 0; time < 700 && state.dead < 0; time++) {
+            let keys = 0
+            if (!leapt) {
+              leapt = water.left >= edge - late
+              keys = leapt ? 6 : 2
+            } else if (!landed) {
+              if (middle + aim - water.left > water.horizontal * 4) keys = 2
+              if (water.velocity < -1) keys |= 4
+              else if (water.grace && Math.abs(water.left - middle) < 90) landed = time
+            } else if (time - landed > 10) keys = 2 | (time - landed < 35 ? 4 : 0)
+            if (water.grounded && water.left >= goal) {
+              crossed++
+              break
+            }
+            press(state, 1, keys)
+          }
+        }
+      assert.ok(crossed >= 5, 'swing ' + index + ' at ' + degrees + ': ' + crossed + ' of 9')
+    }
+})
