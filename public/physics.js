@@ -644,6 +644,39 @@ function returnCrates(level, state) {
     Object.assign(box, still, { left, top, returned: state.ticks })
   }
 }
+// How hard the players push each crate. Crates that touch pass the push on, so a line of them moves as one,
+// only slower. `line` counts the crates that move together.
+function pushesOn({ crates, players }) {
+  const own = crates.map(({ oldX, oldY }) =>
+    players.reduce((sum, actor) => {
+      const direction = directionOf(actor.keys)
+      const gap = (oldX - actor.left) * direction
+      const beside = gap >= 0 && gap <= 38.01 && actor.top > oldY - 45 && actor.top - actorHeight < oldY
+      const jumps = actor.keys & jumpKey && !actor.held
+      return direction && actor.grounded && beside && !jumps ? sum + direction : sum
+    }, 0),
+  )
+  const next = (index, side) =>
+    crates.findIndex((other, order) => {
+      const gap = (other.oldX - crates[index].oldX) * side
+      const level = Math.abs(other.oldY - crates[index].oldY) < 45
+      return order !== index && level && other.grounded && gap > 45.9 && gap < 46.5
+    })
+  return new Map(
+    crates.map((box, index) => {
+      let total = own[index]
+      if (box.grounded)
+        for (const side of [-1, 1])
+          for (let order = next(index, side); order >= 0; order = next(order, side))
+            if (own[order] * side < 0) total += own[order]
+      let line = 1
+      if (total)
+        for (const side of [-1, 1])
+          for (let order = next(index, side); order >= 0; order = next(order, side)) line++
+      return [box, { total, line }]
+    }),
+  )
+}
 function moveCrates(level, state, tracks) {
   // Resolve simultaneous pushes before either player moves. Opposite inputs cancel.
   for (const box of state.crates) {
@@ -651,11 +684,14 @@ function moveCrates(level, state, tracks) {
     box.oldY = box.top - box.rise
   }
   const eased = state.players.map((actor) => easedOut(level, tracks, actor))
-  for (const box of [...state.crates].sort((a, b) => b.oldY - a.oldY)) {
+  const pushes = pushesOn(state)
+  // Lower crates move first, and of those in one line the one in front.
+  const lead = (box) => pushes.get(box).total * box.oldX
+  for (const box of [...state.crates].sort((a, b) => b.oldY - a.oldY || lead(b) - lead(a))) {
     const { oldX: x, oldY: feet } = box
     const track = tracks.find((t) => drags(level, t, x, 0) && Math.abs(along(t, x, true) - feet) < 0.01)
     const grade = track?.oldGrade || 0
-    let push = 0
+    const { total: push, line } = pushes.get(box)
     // Whoever still climbs a ramp falls a little behind. The crate waits for them instead of sticking.
     let followed = false
     for (const actor of state.players) {
@@ -669,17 +705,6 @@ function moveCrates(level, state, tracks) {
             covers(ramp, actor.left) &&
             Math.abs(actor.top - along(ramp, actor.left, true)) < 0.01,
         )
-      if (
-        !dir ||
-        !actor.grounded ||
-        gap < 0 ||
-        gap > 38.01 ||
-        actor.top <= feet - 45 ||
-        actor.top - actorHeight >= feet ||
-        (actor.keys & jumpKey && !actor.held)
-      )
-        continue
-      push += dir
     }
     const wind = sidewind(level, state, box, feet, 46)
     const drift = approach(wind, 0, crateGrip) * 0.5
@@ -691,7 +716,7 @@ function moveCrates(level, state, tracks) {
       const friction = push ? 0.042 : followed ? loose : 0.22 + (loose - 0.22) * slide
       box.horizontal = approach(
         box.horizontal,
-        speed * 0.58 * Math.sign(push) + drift,
+        ((speed * 0.58) / Math.sqrt(line)) * Math.sign(push) + drift,
         friction * Math.max(1, Math.abs(push)),
       )
       if (slide) box.horizontal = clamp(box.horizontal + slope, -3, 3)
