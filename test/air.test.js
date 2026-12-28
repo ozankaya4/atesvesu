@@ -560,3 +560,46 @@ test('the editor keeps the fields of side fans and of switched fans, and checks 
   const plain = { left: 540, top: 640, width: 120, reach: 200 }
   assert.deepEqual(normalize({ ...level, fans: [plain] }, level).fans, [plain])
 })
+
+// The bar held at one angle, to measure the feet alone.
+function slideOn(tilt, keys, ticks) {
+  const level = scene({ swings: [{ ...chain, width: 400 }] })
+  const state = begin(level)
+  const hold = () => Object.assign(state.swings[0], { angle: 0, velocity: 0, tilt, spin: 0 })
+  const [actor] = state.players
+  hold()
+  const bar = barOf(level, state)
+  Object.assign(actor, { left: 600, top: along(bar, 600), grounded: true })
+  for (let tick = 0; tick < ticks; tick++) {
+    advance(level, state, [keys, 0])
+    hold()
+  }
+  return actor.left - 600
+}
+test('the steeper the bar of a swing stands, the faster whoever stands on it slips down', () => {
+  assert.equal(slideOn(0, 0, 60), 0)
+  const slides = [0.06, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7].map((tilt) => slideOn(tilt, 0, 36))
+  slides.forEach((slide, index) => {
+    assert.ok(slide > (slides[index - 1] || 0.1), 'slides ' + slides.map((value) => value.toFixed(1)))
+  })
+  assert.ok(Math.abs(slideOn(-0.3, 0, 36) + slides[3]) < 0.5)
+  // Uphill it gets slower with the angle, but never impossible.
+  const climbs = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7].map((tilt) => -slideOn(tilt, 1, 70))
+  climbs.forEach((climb, index) => {
+    assert.ok(climb > 5, 'climbs ' + climbs.map((value) => value.toFixed(1)))
+    if (index) assert.ok(climb < climbs[index - 1], 'climbs ' + climbs.map((value) => value.toFixed(1)))
+  })
+})
+test('a crate slips down the bar of a swing the faster, the steeper it stands', () => {
+  const slides = [0, 0.1, 0.2, 0.3, 0.5].map((tilt) => {
+    const level = scene({ swings: [{ ...chain, width: 400 }], crates: [{ left: 600, top: 410 }] })
+    const state = begin(level)
+    const hold = () => Object.assign(state.swings[0], { angle: 0, velocity: 0, tilt, spin: 0 })
+    hold()
+    state.crates[0].top = along(barOf(level, state), 600)
+    run(level, state, 60, [0, 0], hold)
+    return state.crates[0].left - 600
+  })
+  assert.ok(Math.abs(slides[0]) < 0.01)
+  slides.slice(1).forEach((slide, index) => assert.ok(slide > slides[index] + 0.2, 'slides ' + slides))
+})

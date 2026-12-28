@@ -324,9 +324,10 @@ export function sidewind(level, state, body, feet, tall) {
 const barMass = 1.8
 const swingLimit = 0.62
 const spinLimit = 0.06
-// A bar steeper than this gives no foothold. Below it, feet begin to slip at the smaller angle.
+// A bar steeper than this gives no foothold.
 const steepBar = 1.13
-const slipperyBar = 0.4
+// Level, the bar holds the feet. The grip fades with every degree, until from here on it is a slide.
+const slipperyBar = 0.12
 // The pin rubs a little: it brings a turning bar to rest wherever it happens to be.
 const pinDrag = 0.00002
 // The part of a landing beside the middle that sets the bar turning.
@@ -405,7 +406,7 @@ function moveSwing(level, state, index, gravity) {
     previous: before.top,
     oldGrade: before.grade,
     before,
-    slick: Math.abs(tilt) > slipperyBar,
+    slick: 1 - Math.max(0, 1 - Math.abs(tilt) / slipperyBar) ** 2,
     // The spot under the feet turns with the bar.
     shift: (x) => after.left + after.width / 2 + ((x - middle) * Math.cos(drive.tilt)) / Math.cos(tilt) - x,
     drive,

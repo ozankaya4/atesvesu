@@ -464,10 +464,10 @@ function moveCrates(level, state, tracks) {
     const drift = approach(wind, 0, crateGrip) * 0.5
     if (!box.grounded) box.horizontal = approach(box.horizontal, wind * 0.6, Math.abs(wind) * 0.008)
     if (box.grounded) {
-      const slide = track?.slick || (track?.pivot && Math.abs(grade) > 0.15)
-      const slope = slide ? (gravity * grade) / (1 + grade * grade) : 0
+      const slide = Number(track?.slick || (track?.pivot && Math.abs(grade) > 0.15) || 0)
+      const slope = (slide * gravity * grade) / (1 + grade * grade)
       const loose = slide ? Math.min(0.007, Math.abs(slope) / 2) : 0.007
-      const friction = push ? 0.042 : slide || followed ? loose : 0.22
+      const friction = push ? 0.042 : followed ? loose : 0.22 + (loose - 0.22) * slide
       box.horizontal = approach(
         box.horizontal,
         speed * 0.58 * Math.sign(push) + drift,
@@ -742,7 +742,8 @@ function motion(level, state, role, keys, tracks) {
     ) ||
       tracks.find((t) => t.foot && stepsOnto(t, player, player.left)))
   const tilt = riding?.oldGrade || 0
-  const slippery = riding?.slick
+  // From 0 on firm ground to 1 on a slide.
+  const slippery = Number(riding?.slick || 0)
   // Feet slide along in front of a heavy ball instead of stopping it dead.
   const rolledOver = state.balls.some((ball) => {
     const offset = player.left - ball.left
@@ -750,31 +751,36 @@ function motion(level, state, role, keys, tracks) {
     return reach && Math.abs(offset) < reach + 1 && ball.horizontal * Math.sign(offset) > 0.3
   })
   const wind = sidewind(level, state, player, player.top, actorHeight) * windGrip
-  if (slippery) {
+  const pace = player.horizontal
+  function onFirmGround() {
+    if (wind) {
+      const held = ground && !direction ? approach(wind, 0, standGrip) : wind
+      const goal = clamp(direction * speed + held, -speed * 1.6, speed * 1.6)
+      return approach(pace, goal, ground ? 0.16 : 0.12)
+    }
+    const turning = direction * pace < 0
+    let acceleration = ground ? 0.047 + (0.035 * Math.abs(pace)) / speed : 0.058
+    if (!direction) acceleration = ground ? (rolledOver ? 0.1 : 0.38) : 0.21
+    else if (turning) acceleration = ground ? 0.39 : 0.21
+    return approach(ground && !pace ? direction * 0.135 : pace, direction * speed, acceleration)
+  }
+  function onSlide() {
     const downhill = (gravity * tilt) / (1 + tilt * tilt)
     const uphill = direction * tilt < 0
     const thrust = direction * (uphill ? 0.046 : 0.055)
     // The steeper it is, the more of a run-up is lost.
     const climb = speed * (1 - 0.6 * Math.min(1, Math.abs(tilt) / 0.7))
     const ascent = -Math.sign(tilt)
-    player.horizontal = clamp(player.horizontal + downhill + thrust, -speed * 1.3, speed * 1.3)
-    if (player.horizontal * ascent > climb)
-      player.horizontal = approach(player.horizontal, ascent * climb, 0.1)
+    const next = clamp(pace + downhill + thrust, -speed * 1.3, speed * 1.3)
+    const slowed = next * ascent > climb ? approach(next, ascent * climb, 0.1) : next
     // Too little to hold anyone, but enough to end the swinging between two slopes.
-    if (wind) player.horizontal = clamp(player.horizontal + wind * 0.025, -speed * 1.6, speed * 1.6)
-    else if (!direction)
-      player.horizontal = approach(player.horizontal, 0, Math.min(0.004, Math.abs(downhill) / 2))
-  } else if (wind) {
-    const held = ground && !direction ? approach(wind, 0, standGrip) : wind
-    const goal = clamp(direction * speed + held, -speed * 1.6, speed * 1.6)
-    player.horizontal = approach(player.horizontal, goal, ground ? 0.16 : 0.12)
-  } else {
-    const turning = direction * player.horizontal < 0
-    let acceleration = ground ? 0.047 + (0.035 * Math.abs(player.horizontal)) / speed : 0.058
-    if (!direction) acceleration = ground ? (rolledOver ? 0.1 : 0.38) : 0.21
-    else if (turning) acceleration = ground ? 0.39 : 0.21
-    if (ground && direction && !player.horizontal) player.horizontal = direction * 0.135
-    player.horizontal = approach(player.horizontal, direction * speed, acceleration)
+    if (wind) return clamp(slowed + wind * 0.025, -speed * 1.6, speed * 1.6)
+    return direction ? slowed : approach(slowed, 0, Math.min(0.004, Math.abs(downhill) / 2))
+  }
+  if (!slippery) player.horizontal = onFirmGround()
+  else {
+    const firm = slippery < 1 ? (1 - slippery) * onFirmGround() : 0
+    player.horizontal = firm + slippery * onSlide()
   }
   // Jumping or stepping off a swing or a sliding platform keeps the speed it had.
   function leave() {
@@ -1265,7 +1271,7 @@ function motion(level, state, role, keys, tracks) {
     ? tracks.find((t) => covers(t, target) && Math.abs(next - along(t, target)) < 0.01)?.grade || 0
     : 0
   // Holding the key against the slide does not make the legs run downhill either.
-  player.sliding = !!slippery && landed && (!direction || direction * player.horizontal < 0)
+  player.sliding = slippery > 0.5 && landed && (!direction || direction * player.horizontal < 0)
   if (ground && landed && !player.sliding) player.distance += Math.abs(target - start - carry)
   // Contact stays on the surface plane. Depth follows the feet as they wade in and out.
   player.pool = landed
