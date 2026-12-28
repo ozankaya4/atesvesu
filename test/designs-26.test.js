@@ -203,15 +203,16 @@ test('every jump design 26 asks for works from a wide stretch with the key held'
     'hatch to the left of the long room': [white, [450, 466], -1, 416, [0, 333, 380]],
     'hatch to the right of the long room': [white, [300, 466], 1, 398, [483, 940, 380]],
     'long room to the stub': [0, [60, 380], 1, 128, [232, 260, 278]],
-    'stub to the gem': [green, [248, 278], -1, 218, [0, 101, 182]],
+    'stub to the gem': [green, [248, 278], -1, 212, [0, 101, 182]],
     'long room to the middle': [0, [880, 380], -1, 756, [483, 650, 278]],
-    'middle to the blue lever': [0, [600, 278], -1, 440, [231, 337, 182]],
+    'middle to the blue lever': [0, [600, 278], -1, 440, [297, 337, 182]],
     'long room to the right room': [white, [700, 380], 1, 842, [930, 1090, 278]],
     'purple gate from below': [purple, [1100, 466], -1, 996, [483, 940, 380]],
-    'levers to doors': [blue, [542, 130], -1, 520, [0, 450, 80]],
+    'levers to doors': [blue, [542, 130], -1, 524, [0, 450, 80]],
+    'hill to the green gate': [0, [760, 571], -1, 634, [498, 526, 466]],
   }
   for (const [name, [latches, spot, direction, middle, [left, right, top]]] of Object.entries(jumps))
-    for (let offset = -12; offset <= 12; offset += 3) {
+    for (let offset = -15; offset <= 15; offset += 3) {
       const state = stage(level, latches, { 0: spot, 1: restingWater })
       const [fire] = state.players
       const steer = direction > 0 ? 2 : 1
@@ -224,6 +225,34 @@ test('every jump design 26 asks for works from a wide stretch with the key held'
       }
       assert.ok(jumped && landed(), name + ' at ' + offset + ' ends at ' + fire.left + ',' + fire.top)
     }
+})
+
+test('the gap at the left wall of design 26 can be climbed from the wall on', () => {
+  const level = design(26)
+  for (let start = 16; start <= 32; start += 2) {
+    const state = stage(level, 0, { 0: [start, 566], 1: restingWater })
+    const [fire] = state.players
+    for (let time = 0; time < 200 && !(fire.grounded && fire.top === 466); time++)
+      press(level, state, 0, time ? 2 : 6)
+    assert.equal(fire.top, 466, 'from ' + start)
+  }
+})
+
+// Thrown back, it would shut Water in with the doors, and with white on nobody could reach it again.
+test('the blue lever of design 26 stays on, however long Fire keeps pushing', () => {
+  const level = design(26)
+  for (const latches of [green | red, green | red | white])
+    for (let start = 299; start <= 335; start += 4)
+      for (const longer of [0, 20, 40, 80, 160]) {
+        const state = stage(level, latches, { 0: [start, 182], 1: restingWater })
+        const [fire] = state.players
+        for (let time = 0; time < 200 && !(state.latches & blue); time++) press(level, state, 0, 1)
+        assert.ok(state.latches & blue, 'not thrown from ' + start)
+        for (let time = 0; time < longer; time++) press(level, state, 0, time % 30 ? 1 : 5)
+        for (let time = 0; time < 200; time++) press(level, state, 0, 2)
+        assert.ok(fire.top >= 278, 'still in the room at ' + fire.left)
+        assert.ok(state.latches & blue, 'thrown back after ' + longer + ' ticks from ' + start)
+      }
 })
 
 test('Water of design 26 can switch every lever on and off again, or jump over it', () => {
