@@ -286,7 +286,10 @@ export function validate(l) {
         const [across, down] = obj.sideways ? [obj.travel, 0] : [0, obj.travel]
         if (
           Math.abs(obj.travel) < 5 ||
-          Math.min(y, y + down) < 45 ||
+          // Out of the way at the ceiling a platform needs no room above it, down where it carries someone it does.
+          Math.min(y, y + down) < 0 ||
+          Math.max(y, y + down) < 45 ||
+          (down < 0 && y + down < 45) ||
           Math.max(y, y + down) + platformDepth > 680 ||
           x + across < -0.001 ||
           x + w + across > 1200.001

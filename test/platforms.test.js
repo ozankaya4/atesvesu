@@ -55,6 +55,29 @@ test('a platform follows its button down with a rider and returns when released'
   assert.equal(state.platforms[0].offset, 0)
   assert.equal(rider.top, 540)
 })
+test('a slab that comes down from the ceiling waits below it on the way back until its rider is off', () => {
+  const slab = { left: 400, top: 0, width: 250, travel: 68, channel: 1 }
+  const shore = { left: 650, top: 68, width: 200, depth: 20 }
+  const level = scene({ pads: [pad], platforms: [slab] })
+  level.floors.push(shore)
+  const state = begin(level)
+  const [rider, partner] = state.players
+  Object.assign(rider, { left: 700, top: 68 })
+  run(level, state, 160)
+  assert.equal(state.platforms[0].offset, 68)
+  Object.assign(rider, { left: 500, top: 68 })
+  partner.left = 250
+  run(level, state, 160, [0, 0], () =>
+    assert.ok(rider.top >= actorHeight, 'head at ' + (rider.top - actorHeight)),
+  )
+  assert.ok(rider.grounded)
+  // A jump up there does not let the slab slip away upwards either.
+  run(level, state, 160, [4, 0], () => assert.ok(rider.top >= actorHeight))
+  // The way off stays open.
+  run(level, state, 160, [2, 0])
+  assert.equal(rider.top, 68)
+  assert.equal(state.platforms[0].offset, 0)
+})
 test('platforms on another channel stay, a negative travel rises and both run from a lever', () => {
   const level = scene({
     pads: [{ left: 300, top: 640, channel: 0, lever: true, rest: 1 }],
