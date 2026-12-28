@@ -411,7 +411,8 @@ function inspect() {
       if (k === 'swings')
         panel +=
           field('drop', 'Zincir boyu', o.drop, 40, 500) +
-          field('start', 'Başlangıç açısı (°)', (o.start * 180) / Math.PI, -35.5, 35.5, 0.5, true)
+          field('start', 'Başlangıç açısı (°)', (o.start * 180) / Math.PI, -35.5, 35.5, 0.5, true) +
+          field('limit', 'Eğilme sınırı (°), 0: yok', ((o.limit || 0) * 180) / Math.PI, 0, 37.24, 0.5, true)
       if (k === 'fans')
         panel +=
           field('reach', o.facing ? 'Rüzgâr menzili' : 'Süzülme yüksekliği', o.reach, 40, 640) +
@@ -519,7 +520,7 @@ function inspect() {
           '<p>Bağlı kol veya düğme çalışınca platform hareket değeri kadar gider, bırakılınca döner. Artı değer aşağı veya sağa, eksi değer yukarı veya sola taşır. Yana kayan platform taşın içinden geçer, önünde duran biri varsa bekler.</p>'
       if (k === 'swings')
         panel +=
-          '<p>Tahta zincirin ucundaki halkanın çevresinde serbestçe döner. Ortadan uzakta duran onu eğer, bekleyen kayıp düşer. Koşup atlayan zinciri sallar, uzun zincir daha yavaş sallanır.</p>'
+          '<p>Tahta zincirin ucundaki halkanın çevresinde serbestçe döner. Ortadan uzakta duran onu eğer, bekleyen kayıp düşer. Koşup atlayan zinciri sallar, uzun zincir daha yavaş sallanır. Eğilme sınırı verirsen tahta o açıda durur, ters dönmez.</p>'
       if (k === 'fans')
         panel += o.facing
           ? '<p>Yana eser. Menzili içinde kimse rüzgâra karşı yürüyemez, sonrasında rüzgâr zayıflar. Fanın ağzı oyuncudan alçaksa itişi de azalır. Araya giren taş, rampa, platform, kutu veya kapalı geçit rüzgârı keser.</p>'
