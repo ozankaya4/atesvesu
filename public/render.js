@@ -1252,7 +1252,12 @@ function breeze(level, state, fan, { left, top, width }, time, { power, turn }) 
   }
   if (power < 0.02) return
   // Whatever stands in the way shelters only what is right behind it, as in the physics.
-  const blocks = level.floors.map((floor) => {
+  const hatches = (level.platforms || []).map((shaft, index) => ({
+    ...deckAt(shaft, state.platforms?.[index]?.offset || 0),
+    width: shaft.width,
+    depth: platformDepth,
+  }))
+  const blocks = [...level.floors, ...hatches].map((floor) => {
     const right = floor.left + floor.width
     const bottom = floor.top + floor.depth
     return [floor.left - fan.left, right - fan.left, fan.top - bottom]
