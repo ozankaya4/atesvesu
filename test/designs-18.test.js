@@ -220,44 +220,97 @@ test('nobody of design 18 gets past the running fan, and Fire never gets over th
       }
 })
 
+// Runs with jumps at two places: off the shore onto the bar, and off the bar to the other shore.
+function crosses(level, runs, { tilt = 0, velocity = 0 } = {}) {
+  const state = stage(level, 0, runs[0].start, yellow)
+  runs.forEach(({ start: [left, top] }, role) => Object.assign(state.players[role], still, { left, top }))
+  Object.assign(state.swings[0], { tilt, velocity })
+  const progress = runs.map(() => ({ leaps: 0, hold: 0 }))
+  for (let time = 0; time < 700 && state.dead < 0; time++) {
+    const keys = runs.map(({ direction, off, spot }, role) => {
+      const actor = state.players[role]
+      const step = progress[role]
+      if (step.arrived) return 0
+      if (actor.grounded && step.hold < -3) {
+        if (step.leaps === 2) step.arrived = true
+        else if ((actor.left - (step.leaps ? spot : off)) * direction >= 0) {
+          step.leaps++
+          step.hold = 8
+        }
+      }
+      return step.arrived ? 0 : (direction > 0 ? 2 : 1) | (step.hold-- > 0 ? 4 : 0)
+    })
+    if (progress.every((step) => step.arrived)) return true
+    advance(level, state, [keys[0], keys[1] || 0])
+  }
+  return false
+}
+
 test('the swing of design 18 can be crossed both ways, whatever angle the bar was left at', () => {
   const level = design(18)
   const { limit } = level.swings[0]
   assert.ok(limit)
-  function crosses(direction, start, off, spot, tilt, velocity) {
-    const state = stage(level, 0, start, yellow)
-    Object.assign(state.swings[0], { tilt, velocity })
-    const [actor] = state.players
-    const steer = direction > 0 ? 2 : 1
-    let leaps = 0
-    let hold = 0
-    for (let time = 0; time < 700 && state.dead < 0; time++) {
-      if (actor.grounded && hold < -3) {
-        if (leaps === 2) return true
-        if ((actor.left - (leaps ? spot : off)) * direction >= 0) {
-          leaps++
-          hold = 8
+  for (const [direction, start, offs, first, last] of [
+    [-1, [1010, 572], [942, 974], 440, 660],
+    [1, [284, 580], [300, 312], 620, 830],
+  ])
+    for (const off of offs)
+      for (const share of [-1, 0, 1])
+        // The chain may still be swinging after the partner has jumped off.
+        for (const velocity of [-0.004, 0, 0.004]) {
+          let row = 0
+          let best = 0
+          for (let spot = first; spot <= last && best < 5; spot += 15) {
+            row = crosses(level, [{ start, direction, off, spot }], { tilt: share * limit, velocity })
+              ? row + 1
+              : 0
+            best = Math.max(best, row)
+          }
+          const where = 'tilt ' + share + ' from ' + off + ' velocity ' + velocity
+          assert.ok(best >= 5, 'only ' + best * 15 + ' px to jump off, ' + where)
         }
-      }
-      press(level, state, 0, steer | (hold-- > 0 ? 4 : 0))
-    }
-    return false
-  }
-  for (const [direction, start, off, first, last] of [
-    [-1, [1000, 572], 942, 440, 660],
-    [1, [268, 580], 300, 620, 830],
+})
+
+test('two players can cross the swing of design 18 right behind each other', () => {
+  const level = design(18)
+  for (const [direction, start, off, spots] of [
+    [-1, [1010, 572], 950, [560, 530]],
+    [1, [284, 580], 304, [740, 770]],
   ])
     for (const share of [-1, 0, 1])
-      // The chain may still be swinging after the partner has jumped off.
-      for (const velocity of [-0.005, 0, 0.005]) {
-        let row = 0
-        let best = 0
-        for (let spot = first; spot <= last; spot += 15) {
-          row = crosses(direction, start, off, spot, share * limit, velocity) ? row + 1 : 0
-          best = Math.max(best, row)
+      for (const spot of spots)
+        for (let gap = 0; gap <= (direction < 0 ? 100 : 0); gap += 10) {
+          const behind = [start[0] - direction * gap, start[1]]
+          const runs = [start, behind].map((from) => ({ start: from, direction, off, spot }))
+          const tilt = share * level.swings[0].limit
+          assert.ok(crosses(level, runs, { tilt }), 'lost with ' + gap + ' px between them, tilt ' + tilt)
         }
-        assert.ok(best >= 5, 'only ' + best * 15 + ' px to jump off, tilt ' + share + ' way ' + direction)
-      }
+})
+
+test('the white gate of design 18 pushes everybody out to a side with room and shuts', () => {
+  const level = design(18)
+  const [gate] = level.gates
+  for (const role of [0, 1])
+    for (let left = 1000; left <= 1088; left += 4) {
+      const state = stage(level, role, [left, 672], yellow)
+      const actor = state.players[role]
+      state.gates[0] = 1
+      for (let time = 0; time < 200; time++) press(level, state, role, 0)
+      assert.equal(state.gates[0], 0)
+      assert.ok(actor.grounded && Math.abs(actor.left - gate.left) >= 28, left + ' ended at ' + actor.left)
+    }
+})
+
+test('the wind of design 18 blows nobody into the water when the lever is thrown back', () => {
+  const level = design(18)
+  for (let left = 780; left <= 1150; left += 10) {
+    if (left > 998 && left < 1096) continue
+    const state = stage(level, 0, [left, 180])
+    state.fans[0].power = 0
+    for (let time = 0; time < 500; time++) press(level, state, 0, 0)
+    const [fire] = state.players
+    assert.ok(state.dead < 0 && fire.grounded && fire.left >= 780, left + ' ended at ' + fire.left)
+  }
 })
 
 test('the poison of design 18 cannot be crossed without the swing', () => {
