@@ -29,6 +29,9 @@ function calmWind({ state, go, until, leap }) {
 }
 // Down the shaft to the ledge beside the swing.
 function shaft({ until }, role) {
+  // Holding the key all the way would lead onto the slope across the gap.
+  until(role, 2, (actor) => actor.left > 1026 && !actor.grounded)
+  until(role, 0, (actor) => actor.top > 215)
   until(role, 2, (actor) => actor.top > 290)
   until(role, 1, (actor) => actor.top > 420)
   until(role, 2, (actor) => actor.top > 540)

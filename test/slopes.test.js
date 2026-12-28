@@ -474,3 +474,44 @@ test('a head that glides down a sloped ceiling stays below it where the next pie
       }
   }
 })
+
+// The box of the body and the triangle of stone at the end of a ledge must not pass through each other.
+test('nobody falls or walks through the tip of a slope that ends in mid-air', () => {
+  const stone = { left: 640, top: 500, width: 180, depth: 20 }
+  const wedges = [
+    [24, 1],
+    [28, 1],
+    [58, 1],
+    [24, -1],
+    [28, -1],
+  ].map(([width, side]) =>
+    side > 0
+      ? { left: stone.left - width, top: 520, width, end: 500 }
+      : { left: stone.left + stone.width, top: 500, width, end: 520 },
+  )
+  let landings = 0
+  for (const ramp of wedges)
+    for (const low of [570, 640]) {
+      const side = ramp.top > ramp.end ? 1 : -1
+      const tip = side > 0 ? ramp.left : ramp.left + ramp.width
+      const slab = { left: tip - side * 60 - 100, top: low, width: 200, depth: 20 }
+      const level = scene({ floors: [{ ...ground, top: 660, depth: 20 }, slab, stone], ramps: [ramp] })
+      for (let start = 4; start < 90; start += 3)
+        for (const hold of [8, 20, 40, 120]) {
+          const state = begin(level)
+          const [jumper] = state.players
+          Object.assign(jumper, { left: tip - side * start, top: low })
+          const name = `${ramp.width} ${side}, ${low}, from ${start}, holding ${hold}`
+          for (let tick = 0; tick < 170; tick++) {
+            advance(level, state, [(tick < hold ? towards(side) : 0) | (tick < 3 ? jump : 0), 0])
+            const inward = (jumper.left - tip) * side
+            const beside = inward > -actorRadius + 0.01 && inward < ramp.width
+            const surface = 520 - (inward * 20) / ramp.width
+            const through = beside && jumper.top > surface + 0.02 && jumper.top - actorHeight < 519.98
+            assert.ok(!through, `${name}: ${jumper.left},${jumper.top}`)
+            if (beside && jumper.grounded && jumper.top < 535) landings++
+          }
+        }
+    }
+  assert.ok(landings > 500)
+})

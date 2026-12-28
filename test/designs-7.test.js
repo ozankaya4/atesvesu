@@ -19,6 +19,9 @@ test('design 7 can be finished with every gem', () => {
   leap(1, 1, [170, 230, 154])
   until(1, 2, () => firstBall.top > 170)
   // Fire sends the second ball into the channel. It waits beside the plug.
+  // Whoever keeps steering lands on the slope across the gap, so they let go on the way down.
+  until(0, 1, (actor) => actor.left < 742 && !actor.grounded)
+  until(0, 0, (actor) => actor.grounded)
   until(0, 1, () => secondBall.top > 190)
   go(0, 740)
   leap(0, 1, [757, 850, 90, 12], true)

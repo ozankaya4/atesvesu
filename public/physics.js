@@ -755,6 +755,29 @@ function rising(level, state, tracks) {
   return [...liftDecks(level, state.ticks), ...baskets].filter((deck) => deck.top < deck.previous)
 }
 
+// A slope that ends in mid-air holds the edge of a foot at its lower tip, just as a ledge does.
+function reachTip(level, track) {
+  const { stone, grade } = track
+  if (!stone || !grade) return track
+  const tip = grade > 0 ? stone.left + stone.width : stone.left
+  const base = Math.max(stone.top, stone.end)
+  const goesOn =
+    level.floors.some(
+      (floor) => covers(floor, tip) && base > floor.top - 0.01 && base < floor.top + floor.depth,
+    ) ||
+    level.ramps.some(
+      (ramp) =>
+        ramp !== stone &&
+        !ramp.ceiling &&
+        ((ramp.left === tip && Math.abs(ramp.top - base) < 0.01) ||
+          (ramp.left + ramp.width === tip && Math.abs(ramp.end - base) < 0.01)),
+    )
+  if (goesOn) return track
+  const width = track.width + actorRadius
+  if (grade > 0) return { ...track, width }
+  const top = track.top - grade * actorRadius
+  return { ...track, left: track.left - actorRadius, width, top, previous: top }
+}
 // Whether these feet stand so little below a handle that it lifts them.
 function stepsOnto(handle, { top, grounded }, position) {
   const lift = top - along(handle, position)
@@ -925,9 +948,10 @@ function motion(level, state, role, keys, tracks) {
   }
   if (!player.grounded && level.ramps?.length && squeezed(target) && !squeezed(start)) target = start
   for (const ramp of level.ramps || []) {
-    const { left, top, end } = ramp
-    const right = left + ramp.width
+    const { top, end } = ramp
+    const right = ramp.left + ramp.width
     if (ramp.ceiling) {
+      const { left } = ramp
       // A walker stops where the sloped ceiling gets too low. A jump glides along it instead.
       const feet = riding ? along(riding, target) : player.top
       if (
@@ -945,18 +969,20 @@ function motion(level, state, role, keys, tracks) {
     }
     const base = Math.max(top, end)
     const surface = tracks.find((track) => track.stone === ramp)
+    // Its lower tip reaches as far as the edge of the foot does.
+    const [from, to] = [surface.left, surface.left + surface.width]
     if (player.grounded && riding?.fixed && meets(riding, surface)) continue
     if (player.top <= Math.min(top, end) + 0.01 || player.top - actorHeight >= base) continue
-    if (top < end && start <= left) target = Math.min(target, Math.max(start, left - actorRadius))
-    else if (top > end && start >= right) target = Math.max(target, Math.min(start, right + actorRadius))
-    else if (target > left && target < right && !(player.grounded && Math.abs(player.top - base) < 0.01)) {
-      const height = (position) => top + ((end - top) * clamp(position - left, 0, ramp.width)) / ramp.width
-      const outside = start <= left || start >= right || player.top <= height(start) + 0.01
+    if (top < end && start <= from) target = Math.min(target, Math.max(start, from - actorRadius))
+    else if (top > end && start >= to) target = Math.max(target, Math.min(start, to + actorRadius))
+    else if (target > from && target < to && !(player.grounded && Math.abs(player.top - base) < 0.01)) {
+      const height = (position) => along(surface, clamp(position, from, to))
+      const outside = start <= from || start >= to || player.top <= height(start) + 0.01
       // Whoever jumps at the foot of the slope is already higher at the end of this tick,
       // and on a plank the feet rise with every step, so they get past a wedge below its end.
       const rise = player.grounded ? 0 : Math.min(0, player.velocity + gravity)
       const feet = Math.min(player.top + rise, riding?.pivot ? along(riding, target) : Infinity)
-      if (outside && riding?.top !== top && feet > height(target) + 0.01) target = start
+      if (outside && riding !== surface && feet > height(target) + 0.01) target = start
     }
   }
   // Ease a rider out from under a ledge while the lift closes in on it, before the head gets there.
@@ -1402,7 +1428,7 @@ export function advance(level, state, inputs) {
         tall: 2 * radius,
         fits: (left, top) => !inside(left, top, radius, 2 * radius),
       })
-  const walkable = [...tracks, ...handles(level, state)]
+  const walkable = [...tracks.map((track) => reachTip(level, track)), ...handles(level, state)]
   for (const [role, player] of state.players.entries()) {
     motion(
       level,
