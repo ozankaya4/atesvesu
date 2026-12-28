@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validate } from '../admin/model.js'
 import { advance, begin, finishDuration, jumpKey } from '../public/physics.js'
+import { gateEdges } from '../public/machines.js'
 import { design, player } from './play.js'
 
 test('design 1 can be finished with every gem', () => {
@@ -232,13 +233,83 @@ test('nobody lands or rides inside the walls beside the baskets of design 4', ()
   assert.equal(state.crates[0].top, 451)
   assert.ok(buried < 15, 'crate in the wall for ' + buried + ' ticks')
 })
-test('design 4 keeps Fire on the upper way until the lever is thrown', () => {
+// Where the players stand once the scales have done their work.
+function besideLava(level, { left, top }, presses) {
+  const state = begin(level)
+  state.pulleys[0].travel = -160
+  const [fire, water] = state.players
+  Object.assign(state.crates[0], { left: 886, top: 451, grounded: true })
+  const hold = () => Object.assign(water, { left: presses ? 1013 : 1040, top: 333, grounded: true })
+  hold()
+  for (let time = 0; time < 90; time++) {
+    Object.assign(fire, { left: 420, top: 234, grounded: true })
+    advance(level, state, [0, 0])
+  }
+  assert.equal(state.gates[0], presses ? 1 : 0)
+  Object.assign(fire, { left, top, horizontal: 0, velocity: 0, grounded: true })
+  return state
+}
+test('the button of design 4 opens the way to the lever and shuts the way over the lava', () => {
+  const level = design(4)
+  const reaches = (spot, keys, presses, done) => {
+    const state = besideLava(level, spot, presses)
+    for (let time = 0; time < 300; time++) {
+      advance(level, state, [typeof keys === 'function' ? keys(time) : keys, 0])
+      if (done(state.players[0], state)) return true
+    }
+    return false
+  }
+  for (const jumps of [0, 4]) {
+    const over = (direction) => (time) => direction | (time % 40 < 20 ? jumps : 0)
+    const right = (fire) => fire.top <= 234 && fire.left > 260
+    const left = (fire) => fire.left < 160
+    assert.ok(reaches({ left: 160, top: 234 }, over(2), false, right))
+    assert.ok(!reaches({ left: 160, top: 234 }, over(2), true, right))
+    assert.ok(!reaches({ left: 300, top: 234 }, over(1), true, left))
+    assert.ok(!reaches({ left: 300, top: 112 }, over(1), false, left))
+  }
+  const hop = (time) => 1 | (time < 10 ? 4 : 0)
+  assert.ok(reaches({ left: 300, top: 112 }, hop, true, (fire) => fire.left < 160 && fire.top <= 92))
+})
+test('the gate of design 4 pushes Fire out of the lava to the nearer side', () => {
+  const level = design(4)
+  for (const offset of [-20, -5, 5, 20]) {
+    const state = besideLava(level, { left: 212 + offset, top: 234 }, false)
+    const [fire, water] = state.players
+    water.left = 1013
+    for (let time = 0; time < 120; time++) advance(level, state, [0, 0])
+    assert.equal(state.gates[0], 1)
+    assert.ok((fire.left - 212) * Math.sign(offset) >= 27.9, offset + ' to ' + fire.left)
+    assert.equal(state.dead, -1)
+  }
+})
+test('the gate before the doors of design 4 comes up out of the stone and hangs nowhere', () => {
+  const level = design(4)
+  assert.equal(level.gates.length, 2)
+  const [, gate] = level.gates
+  assert.deepEqual(gateEdges(gate, 0), [409, 547])
+  assert.deepEqual(gateEdges(gate, 1), [547, 685])
+  for (const open of [false, true])
+    for (const [from, keys] of [
+      [360, 1],
+      [300, 2],
+    ]) {
+      const state = begin(level)
+      if (open) state.latches = 1
+      for (let time = 0; time < 60; time++) advance(level, state, [0, 0])
+      const [fire] = state.players
+      Object.assign(fire, { left: from, top: 547, grounded: true })
+      for (let time = 0; time < 60; time++) advance(level, state, [keys, 0])
+      assert.equal((fire.left - 334) * (from - 334) < 0, open)
+    }
+})
+test('nothing but stone is left on the upper way of design 4', () => {
   const level = design(4)
   const state = begin(level)
   const [fire] = state.players
   Object.assign(fire, { left: 640, top: 136 })
-  for (let time = 0; time < 400; time++) advance(level, state, [2, 0])
-  assert.equal(fire.top, 136)
+  for (let time = 0; time < 60; time++) advance(level, state, [2, 0])
+  assert.ok(fire.left > 713)
 })
 
 test('Water cannot push the crate of design 4 off its basket and drop Fire', () => {
@@ -278,7 +349,7 @@ test('design 4 can be finished with every gem', () => {
   leap(0, 1, [450, 550, 186])
   go(0, 530)
   leap(0, 1, [550, 700, 136])
-  // Water climbs to the button and opens the way to the lever.
+  // Water climbs to the button. The gate goes down behind Fire and opens the way to the lever.
   // She hops over the stop that keeps the crate on the basket.
   leap(1, 1, [975, 1060, 471], true)
   until(1, 2, (actor) => actor.left > 1040)

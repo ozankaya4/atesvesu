@@ -266,7 +266,7 @@ export const designs = [
     id: 4,
     kind: 'duo',
     name: 'Zincirin İki Ucu',
-    hint: 'Önce Ateş sepete binsin, sonra Su kutuyu öbür sepete itip üstüne çıksın. Düğme üst geçidi, kol kapıların önünü açar.',
+    hint: 'Önce Ateş sepete binsin, sonra Su kutuyu öbür sepete itip üstüne çıksın. Ateş lavı geçince Su düğmeye bassın: geçit aşağı iner, kolun yolu açılır. Ateş kolu çevirmeden ortaya inmesin.',
     par: 120,
     floors: [
       { left: 946, top: 419, width: 16, depth: 52 },
@@ -329,9 +329,8 @@ export const designs = [
     seesaws: [],
     pulleys: [{ top: 481, centers: [70, 886], width: 96, travel: 160, start: 160, axle: 31, offset: -190 }],
     gates: [
-      { left: 212, top: 92, channel: 1 },
-      { left: 334, top: 547, channel: 0 },
-      { left: 690, top: 136, channel: 0 },
+      { left: 212, top: 92, channel: 1, sinks: true },
+      { left: 334, top: 547, channel: 0, sinks: true },
     ],
     pads: [
       { left: 133, top: 92, channel: 0, lever: true, rest: -1 },
