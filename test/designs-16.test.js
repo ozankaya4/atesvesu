@@ -53,8 +53,12 @@ function stage({ crates = {}, latches = 0, fire = [600, 450], water = [700, 450]
   const level = design(16)
   const game = player(level)
   const { state } = game
+  for (const [index, [left, top]] of Object.entries(crates)) {
+    Object.assign(state.crates[index], { left, top })
+    // Below a shut hatch the crate would go straight back.
+    latches |= [blue, red, green, purple][index]
+  }
   state.latches = latches
-  for (const [index, [left, top]] of Object.entries(crates)) Object.assign(state.crates[index], { left, top })
   for (const [index, deck] of level.platforms.entries())
     if (latches & (1 << deck.channel)) state.platforms[index].offset = deck.travel
   for (const [index, pad] of level.pads.entries())
@@ -63,10 +67,8 @@ function stage({ crates = {}, latches = 0, fire = [600, 450], water = [700, 450]
   return { ...game, level }
 }
 
-test('design 16 can be finished with every gem', () => {
-  const level = design(16)
-  assert.deepEqual(validate(level), [])
-  const game = player(level)
+// The whole way with Water at the levers and Fire at the crates, from any place on the bottom floor.
+function playThrough(game) {
   const { state, go, wait, leap, until, finish } = game
   const [fire, water] = state.players
   // Water runs down to the purple lever. Its crate comes down on the ledge as a step for Fire.
@@ -111,6 +113,68 @@ test('design 16 can be finished with every gem', () => {
   toDoor(game, 1)
   assert.ok(fire.top === 574 && water.top === 574)
   finish()
+}
+
+test('design 16 can be finished with every gem', () => {
+  const level = design(16)
+  assert.deepEqual(validate(level), [])
+  playThrough(player(level))
+})
+
+test('design 16 can still be finished after someone ran past every lever and wasted all crates', () => {
+  const game = player(design(16))
+  const { state, until, wait } = game
+  const { crates } = state
+  const water = state.players[1]
+  // Water drops to the bottom and simply keeps running left.
+  until(1, 2, (actor) => !actor.grounded)
+  until(1, 0, (actor) => actor.grounded)
+  until(1, 1, (actor) => actor.left < 17)
+  wait(120)
+  for (const index of [blueCrate, redCrate, greenCrate]) assert.equal(crates[index].top, 350)
+  // On the way back the levers go over again and the crates return to their shafts.
+  until(1, 2, () => water.left > 1100)
+  for (const index of [blueCrate, redCrate, greenCrate])
+    assert.deepEqual([crates[index].left, crates[index].top], [design(16).crates[index].left, 58])
+  playThrough(game)
+})
+
+test('the pair of design 16 survives a lever that Water runs back over, until the other one follows', () => {
+  const crates = { [redCrate]: [354, 304], [greenCrate]: [354, 350], [purpleCrate]: step }
+  const game = stage({ crates, latches: red | green, fire: [420, 350], water: [270, 664] })
+  const { state, until, leap } = game
+  until(1, 2, () => !(state.latches & red))
+  until(1, 2, (actor) => actor.left > 700)
+  assert.equal(state.crates[redCrate].top, 304)
+  // Whoever stands on the pair keeps it, whatever happens to the levers.
+  leap(0, -1, [318, 392, 258])
+  until(1, 2, (actor) => actor.left > 1100)
+  assert.ok(!(state.latches & (red | green)))
+  assert.equal(state.crates[redCrate].top, 304)
+  leap(0, 1, [436, 480, 186], true)
+  game.wait(10)
+  for (const index of [redCrate, greenCrate]) assert.equal(state.crates[index].top, 58)
+})
+
+test('wherever the crates of design 16 end up, putting the levers back brings all three home', () => {
+  let seed = 16
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+  for (let round = 0; round < 20; round++) {
+    const { level, state } = stage({ fire: [120 + 700 * random(), 350], water: [120 + 700 * random(), 350] })
+    const keys = [0, 0]
+    for (let tick = 0; tick < 1500; tick++) {
+      for (const role of [0, 1])
+        if (random() < 0.03) keys[role] = (random() < 0.5 ? 1 : 2) | (random() < 0.3 ? 4 : 0)
+      if (tick % 60 === 0) state.latches ^= [red, green, blue][Math.floor(random() * 3)]
+      advance(level, state, keys)
+    }
+    state.latches = 0
+    for (const [role, actor] of state.players.entries())
+      Object.assign(actor, { left: 500 + 60 * role, top: 450, horizontal: 0, velocity: 0, grounded: true })
+    for (let tick = 0; tick < 300; tick++) advance(level, state, [0, 0])
+    for (const index of [blueCrate, redCrate, greenCrate])
+      assert.equal(state.crates[index].top, 58, 'round ' + round + ' crate ' + index)
+  }
 })
 
 // Tries a jump at one place: with a run-up, or from a standstill with the direction pressed later.
@@ -247,8 +311,10 @@ test('crates of design 16 fall straight from their shafts, also past a hatch tha
         assert.ok(Math.abs(crate.left - middle) <= 2.01, 'pushed aside to ' + crate.left)
       }
       assert.ok(crate.grounded)
-      assert.ok(crate.top === floor || (crate.top === 58 && back < 60), index + ' stays at ' + crate.top)
-      // A second push of the lever brings down what the hatch still holds.
+      // Below a shut hatch only the step on the ledge stays. The others go back into their shafts.
+      const held = crate.top === 58 && (index !== purpleCrate || back < 60)
+      assert.ok(held || (crate.top === floor && index === purpleCrate), index + ' stays at ' + crate.top)
+      // A second push of the lever brings it down once more.
       state.latches = channel
       for (let tick = 0; tick < 300; tick++) advance(level, state, [0, 0])
       assert.equal(crate.top, floor)
@@ -290,6 +356,17 @@ test('the step on the ledge of design 16 cannot be pushed away', () => {
     const crate = state.crates[purpleCrate]
     assert.ok(crate.top === 550 && crate.left > 1130, 'at ' + crate.left)
   }
+})
+
+test('a pair pushed against the left wall of design 16 goes back when both levers are put back', () => {
+  const crates = { [blueCrate]: [68, 304], [redCrate]: [68, 350], [purpleCrate]: step }
+  const { state, until } = stage({ crates, latches: red | blue, fire: [200, 350], water: [150, 664] })
+  until(0, 1, () => state.crates[redCrate].left < 23.1)
+  // Water still finds the room between the wall and the blue lever to push it back.
+  until(1, 1, (actor) => actor.left < 17)
+  until(1, 2, (actor) => actor.left > 450)
+  until(1, 0, () => state.crates[redCrate].top === 58)
+  assert.equal(state.crates[blueCrate].top, 58)
 })
 
 test('a crate against the block of design 16 comes back when someone pushes from the block', () => {

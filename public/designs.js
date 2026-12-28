@@ -1996,7 +1996,7 @@ export const designs = [
     id: 16,
     kind: 'gem',
     name: 'Üst Üste',
-    hint: 'Mor kol, yukarı çıkan basamağı düşürür. Yeşil kapaktan düşen kutuyu kırmızı kapağın altına itin, kırmızı kolu ondan sonra çevirin: üst üste iki kutu sarı düğmeye çıkarır. Beyaz kol elmasa yol açar.',
+    hint: 'Mor kol basamağı düşürür. Tek kutu sarı düğmeye yetmez: birini öteki kapağın altına itin, ikincisi üstüne düşsün. Kolu geri çevirince kutu yuvasına döner. Beyaz kol elmasın yolunu açar.',
     par: 85,
     floors: [
       { left: 0, top: 0, width: 43, depth: 58 },
@@ -2077,9 +2077,9 @@ export const designs = [
       { left: 1136, top: 664, channel: 1, lever: true, rest: 1 },
     ],
     crates: [
-      { left: 68, top: 58 },
-      { left: 354, top: 58 },
-      { left: 846, top: 58 },
+      { left: 68, top: 58, channel: 4 },
+      { left: 354, top: 58, channel: 3 },
+      { left: 846, top: 58, channel: 2 },
       { left: 1134, top: 58 },
     ],
     balls: [],
