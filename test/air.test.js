@@ -371,6 +371,24 @@ test('a faller is braked by the jet, a ledge shelters from it and a crate floats
   run(open, third, 400)
   assert.ok(Math.abs(faller.top - 360) < 20)
 })
+test('a closed hatch above a fan keeps the wind from whoever stands on it, and an open one lets it through', () => {
+  const hatch = { left: 380, top: 500, width: 140, channel: 0, sideways: true, travel: 140 }
+  const level = scene({
+    fans: [fan],
+    platforms: [hatch],
+    pads: [{ left: 200, top: 640, channel: 0, lever: false, rest: 0 }],
+  })
+  const state = begin(level)
+  const [sitter, partner] = state.players
+  Object.assign(sitter, { left: 452, top: 500 })
+  run(level, state, 300, [0, 0], () => assert.equal(sitter.top, 500))
+  partner.left = 200
+  run(level, state, 200)
+  assert.equal(state.platforms[0].offset, 140)
+  Object.assign(sitter, { left: 452, top: 480, grounded: false })
+  run(level, state, 400)
+  assert.ok(Math.abs(sitter.top - 360) < 20, String(sitter.top))
+})
 test('the right basket can hang at another height and both still move together', () => {
   const pulley = { centers: [300, 800], top: 480, width: 96, travel: 120, start: 120, axle: 40, offset: -170 }
   const level = scene({ pulleys: [pulley], crates: [{ left: 800, top: 190 }] })

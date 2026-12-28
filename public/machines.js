@@ -348,6 +348,10 @@ export function updraft(level, state, body, reach, feet, gravity) {
     const beneath = (top, bottom) => top >= feet - 0.01 && bottom < fan.top
     const sheltered =
       level.floors.some((floor) => covers(floor, body.left) && beneath(floor.top, floor.top + floor.depth)) ||
+      (level.platforms || []).some((shaft, order) => {
+        const { left, top } = deckAt(shaft, state.platforms?.[order]?.offset || 0)
+        return covers({ left, width: shaft.width }, body.left) && beneath(top, top + platformDepth)
+      }) ||
       state.crates.some(
         (box) => box !== body && Math.abs(box.left - body.left) < 23 + reach && box.top - 46 >= feet - 0.01,
       )
