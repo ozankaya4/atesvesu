@@ -21,13 +21,13 @@ test('design 5 can be finished with every gem', () => {
   }
   // Fire climbs the first platform and sends it through the post to Water.
   go(0, 440)
-  leap(0, 1, [478, 566, 589])
+  leap(0, 1, [480, 566, 596])
   go(0, 540)
   leap(0, -1, [360, 486, 526, 11], true)
   pull(0, 0)
-  assert.equal(state.platforms[0].offset, 80)
+  assert.equal(state.platforms[0].offset, 87)
   go(1, 740)
-  leap(1, -1, [624, 700, 589])
+  leap(1, -1, [624, 710, 596])
   leap(1, 1, [704, 825, 526, 11], true)
   go(1, 799)
   // Water does the same with the second one.
@@ -35,15 +35,15 @@ test('design 5 can be finished with every gem', () => {
   go(1, 650)
   leap(1, 1, [700, 775, 388, 11], true)
   pull(1, 1)
-  assert.equal(state.platforms[1].offset, -66)
-  leap(0, 1, [500, 566, 450], true)
+  assert.equal(state.platforms[1].offset, -87)
+  leap(0, 1, [479, 566, 450], true)
   leap(0, -1, [360, 473, 388, 11], true)
   go(0, 383)
   leap(0, 1, [474, 566, 305], true)
   go(0, 540)
   leap(0, -1, [360, 486, 239, 11], true)
   pull(0, 2)
-  assert.equal(state.platforms[2].offset, 72)
+  assert.equal(state.platforms[2].offset, 93)
   go(0, 440)
   leap(0, 1, [500, 640, 153], true)
   leap(1, -1, [624, 696, 305], true)
@@ -196,4 +196,55 @@ test('Fire cannot cross to the side of Water in design 5 before the last platfor
   // The lever of the last platform opens the way.
   state.latches = 1 << level.pads[2].channel
   until(0, 2, () => fire.left > 640)
+})
+
+test('a platform in design 5 offers no foothold on the side it has left', () => {
+  const level = design(5)
+  const post = level.floors.find((floor) => floor.depth === 487)
+  for (const { left, width, travel } of level.platforms)
+    for (const at of [left, left + travel])
+      assert.ok(at === post.left || at + width === post.left + post.width, `${at} to ${at + width}`)
+  // Once the first platform is with Water, no jump takes Fire off the ground.
+  for (let start = 360; start <= 560; start += 8)
+    for (const steer of [0, 1, 2]) {
+      const { state, press, wait } = player(level)
+      state.latches = 1
+      state.levers[0] = 1
+      state.players[0].left = start
+      wait(90)
+      for (let time = 0; time < 130; time++) press(0, steer | (time % 60 < 8 ? 4 : 0))
+      wait(140)
+      assert.equal(state.players[0].top, 666, start + ' steering ' + steer)
+    }
+})
+
+test('whoever falls down the tower of design 5 gets the platform back from the partner', () => {
+  const level = design(5)
+  const mirror = (role, left) => (role ? 1184 - left : left)
+  // The platform, who has fallen below it, and the ledge from which the partner sends it back.
+  for (const [index, role, from, ledge] of [
+    [0, 0, 666, 516],
+    [1, 1, 516, 378],
+    [2, 0, 378, 229],
+  ]) {
+    const { state, go, wait, leap, until } = player(level)
+    const partner = 1 - role
+    const { channel, travel, top } = level.platforms[index]
+    state.latches = 1 << channel
+    state.levers[index] = -level.pads[index].rest
+    Object.assign(state.players[role], { left: mirror(role, 440), top: from })
+    Object.assign(state.players[partner], { left: mirror(partner, 446), top: ledge })
+    wait(120)
+    assert.equal(state.platforms[index].offset, travel)
+    const back = level.pads.findLast((pad) => pad.channel === channel)
+    until(partner, partner ? 2 : 1, (actor) => (actor.left - back.left) * (partner ? 1 : -1) > 27)
+    until(partner, partner ? 1 : 2, () => !state.latches)
+    wait(120)
+    assert.equal(state.platforms[index].offset, 0)
+    // Now it carries the one below again.
+    leap(role, role ? -1 : 1, role ? [610, 710, top] : [474, 580, top], true)
+    go(role, mirror(role, 540))
+    leap(role, role ? 1 : -1, role ? [700, 830, ledge, 26] : [354, 486, ledge, 26], true)
+    until(role, role ? 2 : 1, (actor) => actor.top === ledge)
+  }
 })
