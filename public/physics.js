@@ -14,6 +14,7 @@ import {
   leverStrike,
   leverCatch,
   meetBoards,
+  passesOver,
   barriers,
   crown,
   ballRadius,
@@ -54,6 +55,8 @@ const edgeSlide = 24
 // Feet this close to the foot of a handle, or lower, are lifted onto it instead of passing below.
 const handleStep = 2
 const handleLift = 14.1
+// How high the end of a plank may hang above the feet that step onto it.
+const plankStep = 8.1
 const approach = (value, goal, amount) => value + clamp(goal - value, -amount, amount)
 export const elapsed = (state) => state.finishedAt || state.ticks
 export const stepMs = 1000 / 60
@@ -537,12 +540,18 @@ function moveCrates(level, state, tracks) {
         const edge = x < t.left ? t.left : t.left + t.width
         const lip = along(t, edge)
         if (
-          feet > lip + 2 &&
+          feet > lip + (t.pivot ? 0.01 : 2) &&
           feet < lip + 66 &&
           ((x < t.left && target >= edge) || (x > t.left + t.width && target <= edge))
         )
           target = x
       }
+    // Below a tilted plank the room for a crate runs out little by little. Its way out stays free.
+    const footAt = (position) => (track ? along(track, position) : feet)
+    const inward = (t) => (target - x) * (t.left + t.width / 2 - x) > 0
+    for (const t of tracks)
+      if (t.pivot && t !== track && covers(t, target, 23) && inward(t) && along(t, target) < feet - 23)
+        if (!passesOver(t, target, 23, footAt(target) - 46)) target = x
     for (const t of tracks) {
       if (!t.solid || t === track || (track?.fixed && joins(track, t.left, t.left + t.width, t.previous)))
         continue
@@ -628,8 +637,9 @@ function moveCrates(level, state, tracks) {
       next = below
       box.velocity = 0
     }
-    // Stone beneath a tipping bar takes the crate over.
-    if (settled && track?.drive && covers(track, target)) next = Math.max(next, along(track, target))
+    // Stone beneath a tipping bar or plank takes the crate over.
+    if (settled && (track?.drive || track?.pivot) && covers(track, target))
+      next = Math.max(next, along(track, target))
     let surface = Infinity
     let rise = 0
     const land = (top, previous = top) => {
@@ -941,9 +951,11 @@ function motion(level, state, role, keys, tracks) {
     else if (target > left && target < right && !(player.grounded && Math.abs(player.top - base) < 0.01)) {
       const height = (position) => top + ((end - top) * clamp(position - left, 0, ramp.width)) / ramp.width
       const outside = start <= left || start >= right || player.top <= height(start) + 0.01
-      // Whoever jumps at the foot of the slope is already higher at the end of this tick.
+      // Whoever jumps at the foot of the slope is already higher at the end of this tick,
+      // and on a plank the feet rise with every step, so they get past a wedge below its end.
       const rise = player.grounded ? 0 : Math.min(0, player.velocity + gravity)
-      if (outside && riding?.top !== top && player.top + rise > height(target) + 0.01) target = start
+      const feet = Math.min(player.top + rise, riding?.pivot ? along(riding, target) : Infinity)
+      if (outside && riding?.top !== top && feet > height(target) + 0.01) target = start
     }
   }
   // Ease a rider out from under a ledge while the lift closes in on it, before the head gets there.
@@ -1178,7 +1190,8 @@ function motion(level, state, role, keys, tracks) {
     next = top
     landed = true
   }
-  if (player.grounded && riding?.drive && covers(riding, target)) next = Math.max(next, along(riding, target))
+  if (player.grounded && (riding?.drive || riding?.pivot) && covers(riding, target))
+    next = Math.max(next, along(riding, target))
   for (const floor of level.floors) {
     // At a join the centre of the foot transfers the weight, not the outer edge.
     if (
@@ -1221,6 +1234,11 @@ function motion(level, state, role, keys, tracks) {
   for (const t of tracks) {
     let on = ride(t, start, target, player.top, next, player.grounded)
     if (on === null && player.grounded && handover(riding, t, target)) on = along(t, target)
+    // The end of a plank may still hang a little above the floor when somebody walks onto it.
+    if (on === null && t.pivot && player.grounded && !covers(t, start) && covers(t, target)) {
+      const lift = next - along(t, target)
+      if (lift > 0 && lift <= plankStep) on = along(t, target)
+    }
     // The edge of the foot is enough to stand on a platform, just as on a ledge.
     if (on === null && t.solid && target > t.left - actorRadius && target < t.left + t.width + actorRadius) {
       const standing = player.grounded && Math.abs(player.top - t.previous) < 0.01

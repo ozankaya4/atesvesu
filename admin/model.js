@@ -80,8 +80,16 @@ function clean(key, o) {
       drop: num(o.drop, 40, 500),
       start: num(o.start ?? 0, -0.62, 0.62),
     }
-  if (key === 'seesaws')
-    return { top, center: num(o.center), width: num(o.width, 70, 1180), limit: num(o.limit, 0.025, 0.65) }
+  if (key === 'seesaws') {
+    const plank = {
+      top,
+      center: num(o.center),
+      width: num(o.width, 70, 1180),
+      limit: num(o.limit, 0.025, 0.65),
+    }
+    // Only planks that start tilted carry the field, so older drafts stay as they were.
+    return o.start ? { ...plank, start: num(o.start, -0.65, 0.65) } : plank
+  }
   const pos = { left: num(o.left), top }
   if (key === 'spawns') return { ...pos, face: o.face === -1 ? -1 : 1 }
   if (key === 'crates' && o.channel !== undefined) {

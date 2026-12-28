@@ -47,6 +47,9 @@ export function type({ k, o, i }) {
       base.ceiling === o.ceiling,
   )
 }
+// How far the right end of a plank hangs below its pivot at the start.
+const plankDrop = ({ width, limit, start = 0 }) =>
+  (Math.tan(Math.max(-limit, Math.min(limit, start))) * width) / 2
 export function bounds({ k, o }) {
   const { left: x, top: y, width: w } = o
   switch (k) {
@@ -68,8 +71,10 @@ export function bounds({ k, o }) {
       return [x - 23, y - (o.length ?? gateLength) - 13, 46, (o.length ?? gateLength) + 13]
     case 'lifts':
       return [x, y - 151, w, 170]
-    case 'seesaws':
-      return [o.center - w / 2, y - 6, w, 32]
+    case 'seesaws': {
+      const drop = Math.abs(plankDrop(o))
+      return [o.center - w / 2, y - 6 - drop, w, 32 + 2 * drop]
+    }
     case 'swings': {
       const ends = swingEnds(o)
       const left = Math.min(ends[0][0], o.center - 14)
@@ -161,8 +166,8 @@ export function handles({ k, o }) {
   }
   if (k === 'seesaws')
     return [
-      [o.center - w / 2, y, 'l'],
-      [o.center + w / 2, y, 'r'],
+      [o.center - w / 2, y - plankDrop(o), 'l'],
+      [o.center + w / 2, y + plankDrop(o), 'r'],
     ]
   if (k === 'gates') return [[x, y - (o.length ?? gateLength), 'length']]
   if (k === 'fans' && o.facing)
