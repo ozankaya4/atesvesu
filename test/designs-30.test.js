@@ -72,7 +72,7 @@ test('design 30 can be finished with every gem', () => {
   until(0, 1, has(2))
   until(0, 1, (actor) => actor.left < 40 && actor.grounded)
   until(0, 2, (actor) => actor.top > 388)
-  until(0, 1, (actor) => actor.top === 538)
+  until(0, 1, (actor) => actor.top === 545)
   until(0, 2, (actor) => actor.top > 600)
   wait(40)
   leap(0, 1, [51, 102, 605, 18])
@@ -184,13 +184,13 @@ test('nobody gets to the levers and buttons of design 30 without the partner', (
     // The green lever lies behind the poison.
     [
       0,
-      [...stretch(626, 734, slope), ...stretch(500, 660, 309, 20)],
+      [...stretch(642, 734, slope), ...stretch(500, 660, 309, 20)],
       ({ left, top }) => left < 560 && top < 200,
     ],
     [0, stretch(694, 764, 68), ({ left, top }) => left < 640 && top < 100],
     [
       1,
-      [...stretch(626, 734, slope), ...stretch(500, 660, 309, 20)],
+      [...stretch(642, 734, slope), ...stretch(500, 660, 309, 20)],
       ({ left, top }) => left < 560 && top < 200,
     ],
     // Fire comes neither over the pool on the left nor over the one in front of the blue button.
@@ -250,19 +250,52 @@ test('Fire may wait right at the edge of the poison in design 30 without holding
   }
 })
 
+test('nobody jumps from the low end of the right slope of design 30 over to the green lever', () => {
+  const level = design(30)
+  for (const role of [0, 1])
+    for (let from = 700; from >= 598; from -= from > 650 ? 8 : 2)
+      for (const [hold, rest, then] of [[999], [0, 15, 1], [8, 0, 2], [8, 24, 2], [14, 12, 1], [20, 0, 2]]) {
+        const { state, press } = player(level)
+        const actor = Object.assign(state.players[role], { left: 715, top: 169 })
+        let since = 0
+        for (let time = 0; time < 300 && !(since > 6 && actor.grounded); time++) {
+          const starts = !since && actor.left <= from
+          if (starts || since) since++
+          press(role, (since <= hold ? 1 : since <= hold + rest ? 0 : then) | (starts ? 4 : 0))
+          if (!since && actor.top > 300) break
+        }
+        const place = 'player ' + role + ' from ' + from + ' came to ' + actor.left + ',' + actor.top
+        // Neither onto the ledge with the lever nor onto the hook, from where it is a short hop.
+        assert.ok(actor.left > 620 || actor.top > 240, place)
+        assert.ok(actor.left > 668 || actor.top > 153, place)
+      }
+})
+
 test('whoever goes down the left shaft of design 30 too early climbs out again', () => {
-  for (const role of [0, 1]) {
-    const { state, until, leap, wait } = player(design(30))
-    const actor = Object.assign(state.players[role], { left: 200, top: 585 })
-    until(role, 1, ({ left }) => left < 60)
-    leap(role, -1, [0, 34, 538])
-    leap(role, 1, [44, 88, 452])
-    until(role, 1, ({ left }) => left < 52)
-    leap(role, -1, [0, 34, 388])
-    leap(role, 1, [54, 130, 335, 50])
-    wait(1)
-    assert.ok(actor.left > 50 && actor.top < 390)
-  }
+  // Each jump works with the key held down, over a stretch of ticks that ordinary people hit.
+  const climb = [
+    [-1, [100, 605], 545, 34, 8],
+    [1, [13, 545], 452, 100, 12],
+    [-1, [78, 452], 388, 34, 8],
+    [1, [13, 388], 383, 180, 12],
+  ]
+  for (const role of [0, 1])
+    for (const [direction, [left, top], height, last, enough] of climb) {
+      let row = 0
+      let longest = 0
+      for (let start = 0; start < 56; start++) {
+        const { state, press } = player(design(30))
+        const actor = Object.assign(state.players[role], { left, top })
+        for (let time = 0; time < start + 120; time++) {
+          press(role, (direction > 0 ? 2 : 1) | (time >= start && time < start + 12 ? 4 : 0))
+          if (time > start + 14 && actor.grounded && (actor.left < 20 || actor.top < top)) break
+        }
+        const arrived = actor.grounded && actor.left < last && actor.top <= height + 0.01
+        row = arrived ? row + 1 : 0
+        longest = Math.max(longest, row)
+      }
+      assert.ok(longest >= enough, 'only ' + longest + ' ticks to reach ' + height)
+    }
 })
 
 test('the hollow in the middle of design 30 lets both players out again while the white gate is shut', () => {
