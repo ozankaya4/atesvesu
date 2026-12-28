@@ -629,7 +629,7 @@ function moveCrates(level, state, tracks) {
     const riders = state.players.filter(
       (actor) => actor.grounded && Math.abs(actor.left - x) < 34 && Math.abs(actor.top - feet + 46) < 0.01,
     ).length
-    const lift = (updraft(level, state, box, 23, feet, gravity) * 0.6) / (1 + riders)
+    const lift = (updraft(level, state, box, 23, feet, gravity) * 0.6) / ((box.weight ?? 1) + riders)
     box.velocity = Math.min(8, box.velocity + gravity - lift)
     const settled = box.grounded && lift <= gravity
     let next = feet + box.velocity
@@ -1082,8 +1082,9 @@ function motion(level, state, role, keys, tracks) {
       if (Math.abs(target - crate.left) >= 34 || player.top - actorHeight < crate.oldY - 0.01) continue
       if (next - actorHeight < crate.top - crate.rise && crate.top - crate.rise >= ceiling) {
         ceiling = crate.top - crate.rise
-        crate.velocity = Math.min(crate.velocity, player.velocity * 0.72)
-        crate.horizontal += player.horizontal * 0.35
+        const weight = crate.weight ?? 1
+        crate.velocity = Math.min(crate.velocity, (player.velocity * 0.72) / weight)
+        crate.horizontal += (player.horizontal * 0.35) / weight
         crate.spin = (crate.left - target) * 0.0018
         crate.grounded = false
       }
@@ -1273,7 +1274,9 @@ function motion(level, state, role, keys, tracks) {
   const beneath = ({ left, width: span }) => target + actorRadius > left && target - actorRadius < left + span
   const lifted =
     supports.some((deck) => next === deck.top) ||
-    tracks.some((track) => track.shift && covers(track, target) && next === along(track, target))
+    tracks.some(
+      (track) => (track.shift || track.pivot) && covers(track, target) && next === along(track, target),
+    )
   if (landed && next < player.top && lifted) {
     const undersides = [
       ...level.floors.filter(beneath).map((floor) => floor.top + floor.depth),

@@ -1081,7 +1081,7 @@ function mechanisms(level, state) {
     const load = state.loads[index] / (plateDwell + plateTravel)
     buttonPad(pad, state.switches[index], load, padRoom(level, pad))
   }
-  for (const { left, top: base, rise, angle, returned, channel } of state.crates) {
+  for (const { left, top: base, rise, angle, returned, channel, weight = 1 } of state.crates) {
     const top = base - rise
     // A crate that is back on its hatch fades in within a glow of the colour of the lever.
     const shown = returned ? Math.min(1, (state.ticks - returned) / 24) : 1
@@ -1103,6 +1103,23 @@ function mechanisms(level, state) {
         ],
         '#d49d5b',
       )
+    // Iron corners tell a heavy crate from an ordinary one.
+    if (weight > 1)
+      for (const x of [-1, 1])
+        for (const y of [-1, 1])
+          poly(
+            [
+              [23, 23],
+              [23, 6],
+              [15, 6],
+              [15, 15],
+              [6, 15],
+              [6, 23],
+            ].map(([across, down]) => [left + x * across, top - 23 + y * down]),
+            '#8fa3a6',
+            '#1c2729',
+            1.5,
+          )
     for (const x of [-19, 15])
       for (const y of [-42, -8]) box(left + x, top + y, 5, 5, '#ffc66d', 2, '#422409', 1)
     brush.restore()

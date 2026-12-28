@@ -4,6 +4,7 @@ import { advance, begin, predict, speed } from '../public/physics.js'
 import { workshops } from '../public/levels.js'
 import { levels } from './first-levels.js'
 import { startLocal } from '../public/local.js'
+import { normalize } from '../admin/model.js'
 
 const [ice, balance, chain] = workshops
 const step = (level, state, frames, ...keys) => {
@@ -109,6 +110,115 @@ test('seesaw acceleration depends on lever arm and a crate balances one player',
   assert.ok(heavy.seesaws[0].angle < 0)
   assert.ok(heavy.players[0].top > 408 && heavy.crates[0].top < 408)
   assert.ok(run(560, 815).seesaws[0].velocity > 0)
+})
+test('a seesaw can start with one end down and stays there until somebody tips it', () => {
+  const [plank] = balance.seesaws
+  const start = -plank.limit
+  const level = { ...balance, crates: [], seesaws: [{ ...plank, start }] }
+  level.spawns = [
+    { left: 20, top: 40, face: 1 },
+    { left: 60, top: 40, face: 1 },
+  ]
+  const state = begin(level)
+  step(level, state, 60)
+  assert.equal(state.seesaws[0].angle, start)
+  Object.assign(state.players[0], { left: plank.center + 200, top: 100, velocity: 0, grounded: false })
+  step(level, state, 200)
+  assert.ok(state.seesaws[0].angle > 0.1)
+  const saved = (beam) => normalize({ ...levels[0], seesaws: [beam] }, levels[0]).seesaws
+  assert.deepEqual(saved({ ...plank, start }), [{ ...plank, start }])
+  // Older drafts stay as they were.
+  assert.deepEqual(saved({ ...plank, start: 0 }), [plank])
+})
+test('a seesaw with a heavy end returns to it, and whoever stands farther out on the other side lifts it', () => {
+  const [plank] = balance.seesaws
+  const rests = (across, bias) => {
+    const level = { ...balance, crates: [], seesaws: [{ ...plank, bias }] }
+    const state = begin(level)
+    for (const actor of state.players) Object.assign(actor, { left: 20, top: 40 })
+    if (across) Object.assign(state.players[0], { left: plank.center + across, top: plank.top })
+    for (let time = 0; time < 400; time++) {
+      // Hold the player in place, so that only the lever arm counts.
+      if (across) state.players[0].left = plank.center + across
+      step(level, state, 1)
+    }
+    return Math.sign(state.seesaws[0].angle)
+  }
+  assert.deepEqual([rests(0, undefined), rests(0, -120), rests(0, 120)], [0, -1, 1])
+  assert.deepEqual([rests(60, -120), rests(200, -120)], [-1, 1])
+  const saved = (beam) => normalize({ ...levels[0], seesaws: [beam] }, levels[0]).seesaws
+  assert.deepEqual(saved({ ...plank, bias: -120 }), [{ ...plank, bias: -120 }])
+  // Older drafts stay as they were.
+  assert.deepEqual(saved({ ...plank, bias: 0 }), [plank])
+  assert.throws(() => saved({ ...plank, bias: 700 }))
+})
+test('a rising seesaw does not press a head into the stone above it', () => {
+  const [plank] = balance.seesaws
+  const spot = plank.center + plank.width / 2 - 20
+  const stone = { left: spot - 30, top: plank.top - 160, width: 60, depth: 100 }
+  const level = { ...balance, crates: [], floors: [...balance.floors, stone] }
+  level.seesaws = [{ ...plank, start: plank.limit, bias: -400 }]
+  const state = begin(level)
+  const [actor, other] = state.players
+  Object.assign(other, { left: 20, top: 40 })
+  Object.assign(actor, { left: spot, top: plank.top + (spot - plank.center) * Math.tan(plank.limit) })
+  let highest = actor.top
+  for (let time = 0; time < 300; time++) {
+    step(level, state, 1)
+    highest = Math.min(highest, actor.top)
+  }
+  // The head came up to the stone, then the plank went on without its rider.
+  assert.ok(highest >= stone.top + stone.depth + 45 - 0.02 && highest < stone.top + stone.depth + 60, highest)
+  assert.equal(state.seesaws[0].angle, -plank.limit)
+  assert.ok(actor.grounded && actor.top > plank.top)
+})
+test('a heavy crate counts as often as its weight says', () => {
+  const [plank] = balance.seesaws
+  const tip = (weight, impact = 0) => {
+    const level = { ...balance, crates: [{ ...balance.crates[0], left: plank.center + 100, weight }] }
+    const state = begin(level)
+    Object.assign(state.players[0], { left: plank.center - 200, top: plank.top })
+    Object.assign(state.crates[0], { top: plank.top, impact })
+    step(level, state, 1)
+    return state.seesaws[0]
+  }
+  close(tip(2).torque, 0)
+  close(tip(3).torque, 100)
+  assert.ok(tip(undefined).torque < 0 && tip(2, 2).velocity > tip(1, 2).velocity)
+  const hanging = { ...chain, crates: [{ left: 0, top: 0, weight: 3 }] }
+  const state = begin(hanging)
+  const [scales] = chain.pulleys
+  Object.assign(state.crates[0], { left: scales.centers[0], top: scales.top + state.pulleys[0].travel })
+  step(hanging, state, 1)
+  assert.equal(state.pulleys[0].loads[0], 3)
+  const saved = (weight) =>
+    normalize({ ...levels[0], crates: [{ left: 60, top: 60, weight }] }, levels[0]).crates
+  assert.deepEqual(saved(3), [{ left: 60, top: 60, weight: 3 }])
+  // Older drafts stay as they were.
+  assert.deepEqual(
+    [...saved(1), ...saved(undefined)],
+    [
+      { left: 60, top: 60 },
+      { left: 60, top: 60 },
+    ],
+  )
+  assert.throws(() => saved(4))
+})
+test('a head from below throws a heavy crate less far than an ordinary one', () => {
+  const rise = (weight) => {
+    const level = { ...balance, seesaws: [], crates: [{ left: 0, top: 0, weight }] }
+    const state = begin(level)
+    const [box] = state.crates
+    Object.assign(state.players[0], { left: 600, top: 560, velocity: -3, grounded: false })
+    Object.assign(box, { left: 600, top: 512, velocity: 0, grounded: false })
+    let top = box.top
+    for (let time = 0; time < 60; time++) {
+      step(level, state, 1)
+      top = Math.min(top, box.top)
+    }
+    return 512 - top
+  }
+  assert.ok(rise(undefined) > 3 * rise(3) && rise(3) > 0, rise(undefined) + ' and ' + rise(3))
 })
 test('pulley counts stacks, keeps velocity under equal loads, reverses and stops at its limit', () => {
   const s = begin(chain),

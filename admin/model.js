@@ -89,15 +89,20 @@ function clean(key, o) {
       width: num(o.width, 70, 1180),
       limit: num(o.limit, 0.025, 0.65),
     }
-    // Only planks that start tilted carry the field, so older drafts stay as they were.
-    return o.start ? { ...plank, start: num(o.start, -0.65, 0.65) } : plank
+    // Only planks that start tilted or have a heavy end carry these fields, so older drafts stay as they were.
+    if (o.start) plank.start = num(o.start, -0.65, 0.65)
+    if (o.bias) plank.bias = num(o.bias, -600, 600)
+    return plank
   }
   const pos = { left: num(o.left), top }
   if (key === 'spawns') return { ...pos, face: o.face === -1 ? -1 : 1 }
-  if (key === 'crates' && o.channel !== undefined) {
-    // Only a crate that returns to its hatch carries the field, so older drafts stay as they were.
-    check(Number.isInteger(o.channel))
-    return { ...pos, channel: num(o.channel, 0, channels - 1) }
+  if (key === 'crates') {
+    // Only a crate that returns to its hatch or a heavy one carries these fields, so older drafts stay as they were.
+    if (o.channel !== undefined) {
+      check(Number.isInteger(o.channel))
+      pos.channel = num(o.channel, 0, channels - 1)
+    }
+    if ((o.weight ?? 1) !== 1) pos.weight = num(o.weight, 1, 3)
   }
   if (['exits', 'crates', 'balls'].includes(key)) return pos
   if (key === 'gates' || key === 'pads') {
