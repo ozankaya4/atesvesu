@@ -285,41 +285,49 @@ test('a platform in design 5 offers no foothold on the side it has left', () => 
     }
 })
 
-test('whoever falls down the tower of design 5 gets the platform back from the partner', () => {
+test('Fire who falls from the last platform of design 5 gets it back from Water', () => {
   const level = design(5)
-  const mirror = (role, left) => (role ? 1184 - left : left)
-  // The platform, who has fallen below it, and the ledge from which the partner sends it back.
-  for (const [index, role, from, ledge] of [
-    [0, 0, 666, 516],
-    [1, 1, 516, 378],
-    [2, 0, 378, 229],
-  ]) {
-    const { state, go, wait, leap, until } = player(level)
-    const partner = 1 - role
-    const { channel, travel, top } = level.platforms[index]
-    state.latches = 1 << channel
-    state.levers[index] = -level.pads[index].rest
-    Object.assign(state.players[role], { left: mirror(role, 440), top: from })
-    Object.assign(state.players[partner], { left: mirror(partner, 446), top: ledge })
-    wait(120)
-    assert.equal(state.platforms[index].offset, travel)
-    const back = level.pads.findLast((pad) => pad.channel === channel)
-    if (index === 2) {
-      // Water has no lever of her own up there. She crosses the slab to the one Fire has thrown.
-      leap(1, -1, [520, 696, 153], true)
-      go(1, 530)
-      leap(1, -1, [410, 486, 229, 11], true)
-      until(1, 1, () => !state.latches)
-    } else {
-      until(partner, partner ? 2 : 1, (actor) => (actor.left - back.left) * (partner ? 1 : -1) > 27)
-      until(partner, partner ? 1 : 2, () => !state.latches)
-    }
-    wait(120)
-    assert.equal(state.platforms[index].offset, 0)
-    // Now it carries the one below again.
-    leap(role, role ? -1 : 1, role ? [610, 710, top] : [474, 580, top], true)
-    go(role, mirror(role, 540))
-    leap(role, role ? 1 : -1, role ? [700, 830, ledge, 26] : [354, 486, ledge, 26], true)
-    until(role, role ? 2 : 1, (actor) => actor.top === ledge)
+  const { state, go, wait, leap, until } = player(level)
+  const [fire, water] = state.players
+  const { channel, travel, top } = level.platforms[2]
+  state.latches = 1 << channel
+  state.levers[2] = -level.pads[2].rest
+  Object.assign(fire, { left: 440, top: 378 })
+  Object.assign(water, { left: 738, top: 229 })
+  wait(120)
+  assert.equal(state.platforms[2].offset, travel)
+  // Water has no lever of her own up there. She crosses the slab to the one Fire has thrown.
+  leap(1, -1, [520, 696, 153], true)
+  go(1, 530)
+  leap(1, -1, [410, 486, 229, 11], true)
+  until(1, 1, () => !state.latches)
+  wait(120)
+  assert.equal(state.platforms[2].offset, 0)
+  // Now it carries him again.
+  leap(0, 1, [474, 580, top], true)
+  go(0, 540)
+  leap(0, -1, [354, 486, 229, 26], true)
+  until(0, 1, () => fire.top === 229)
+})
+
+test('design 5 has one lever for each platform, and a gem for Water where her yellow one stood', () => {
+  const level = design(5)
+  assert.deepEqual(
+    level.pads.map(({ left, top, channel, lever }) => [left, top, channel, lever]),
+    [
+      [386, 516, 0, true],
+      [789, 378, 1, true],
+      [395, 229, 2, true],
+    ],
+  )
+  assert.equal(level.gems.length, 15)
+  const index = level.gems.findIndex(({ left, top }) => left === 798 && top === 494)
+  assert.equal(level.gems[index].role, 1)
+  // It lies on the way to the wall, for Water only.
+  for (const role of [0, 1]) {
+    const { state, press } = player(level)
+    Object.assign(state.players[role], { left: 740, top: 516 })
+    for (let time = 0; time < 60; time++) press(role, 2)
+    assert.equal(!!(state.found & (1 << index)), role === 1)
   }
 })

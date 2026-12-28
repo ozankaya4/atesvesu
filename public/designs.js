@@ -428,8 +428,6 @@ export const designs = [
       { left: 386, top: 516, channel: 0, lever: true, rest: -1 },
       { left: 789, top: 378, channel: 1, lever: true, rest: 1 },
       { left: 395, top: 229, channel: 2, lever: true, rest: -1 },
-      { left: 798, top: 516, channel: 0, lever: true, rest: 1 },
-      { left: 395, top: 378, channel: 1, lever: true, rest: -1 },
     ],
     crates: [],
     balls: [],
@@ -452,6 +450,7 @@ export const designs = [
       { left: 1104, top: 88, role: 0 },
       { left: 1104, top: 379, role: 0 },
       { left: 1104, top: 543, role: 0 },
+      { left: 798, top: 494, role: 1 },
     ],
     spawns: [
       { left: 392, top: 666, face: 1 },
