@@ -14,6 +14,7 @@ import {
   leverStrike,
   leverCatch,
   meetBoards,
+  barriers,
   crown,
   ballRadius,
   rampUnderside,
@@ -176,6 +177,49 @@ function throwLever(level, state, pad, index) {
   if (tick === leverDuration) state.drivers[index] = -1
 }
 
+// Whether a player stands in the way of a closing gate.
+const gateReach = 16 + actorRadius
+const underGate = (gate, { left, top }) =>
+  Math.abs(left - gate.left) < gateReach - 0.01 &&
+  top > gate.top - gateSpan(gate) &&
+  top - actorHeight < gate.top - 0.01
+// Whether a player pushed out on this side finds a place there, and not in a pool that kills them.
+function hasWayOut(level, state, gate, player, role, side) {
+  const spot = gate.left + side * gateReach
+  const inTheWay = (height) =>
+    barriers(level, state, height, player).some(
+      ([left, right]) => left < spot + actorRadius - 0.01 && right > spot - actorRadius + 0.01,
+    )
+  return (
+    spot >= 16 &&
+    spot <= width - 16 &&
+    hasRoom(level, spot, player.top) &&
+    !inTheWay(player.top - actorHeight / 2) &&
+    !inTheWay(player.top - actorHeight + 2) &&
+    !level.pools.some(
+      (pool) =>
+        pool.role !== role &&
+        Math.abs(pool.top - player.top) < 3 &&
+        spot + side * 8 > pool.left &&
+        spot + side * 8 < pool.left + pool.width,
+    )
+  )
+}
+// The side to which a gate that comes down on a head pushes this player, or 0.
+function gatePush(level, state, role) {
+  const player = state.players[role]
+  for (const [index, gate] of level.gates.entries()) {
+    const amount = state.gates[index]
+    if (!amount || state.active & (1 << gate.channel) || !underGate(gate, player)) continue
+    if (gate.top - amount * gateSpan(gate) < player.top - actorHeight - 1) continue
+    const offset = player.left - gate.left
+    // Right in the middle chance decides. The page and the server draw the same lot from the clock.
+    const nearer = Math.abs(offset) > 0.5 ? Math.sign(offset) : (state.ticks * 40503) & 64 ? 1 : -1
+    return [nearer, -nearer].find((side) => hasWayOut(level, state, gate, player, role, side)) || 0
+  }
+  return 0
+}
+
 export function plateRise(distance, depression) {
   const amount = clamp((plateEdge - Math.abs(distance)) / (plateEdge - plateFace), 0, 1)
   return (plateHeight - 12 * depression) * amount
@@ -210,14 +254,14 @@ function switches(level, state) {
   state.active = pressed | state.latches
   for (const [index, gate] of level.gates.entries()) {
     const open = state.active & (1 << gate.channel)
-    const occupied =
+    // Goods hold a gate open. A player only stops it for the moment it takes to push them out.
+    const blocked =
       state.gates[index] > 0 &&
-      ([...state.players, ...state.crates].some(
-        (body) =>
-          Math.abs(body.left - gate.left) < (body.rise === undefined ? 28 : 39) &&
-          // A hanging gate also waits for a head.
-          body.top < gate.top + (gate.length ? (body.rise === undefined ? actorHeight : 46) - 0.01 : 1.01) &&
-          body.top > gate.top - gateSpan(gate),
+      (state.crates.some(
+        (crate) =>
+          Math.abs(crate.left - gate.left) < 39 &&
+          crate.top < gate.top + (gate.length ? 46 - 0.01 : 1.01) &&
+          crate.top > gate.top - gateSpan(gate),
       ) ||
         state.balls.some(
           (ball) =>
@@ -225,7 +269,11 @@ function switches(level, state) {
             ball.top < gate.top + (gate.length ? 2 * ballRadius - 0.01 : 1.01) &&
             ball.top > gate.top - gateSpan(gate),
         ))
-    state.gates[index] = approach(state.gates[index], open || occupied ? 1 : 0, 1 / 26)
+    const heads = state.players
+      .filter((player) => state.gates[index] > 0 && underGate(gate, player))
+      .map((player) => (gate.top - player.top + actorHeight) / gateSpan(gate))
+    const goal = open || blocked ? 1 : clamp(Math.max(0, ...heads), 0, 1)
+    state.gates[index] = approach(state.gates[index], goal, 1 / 26)
   }
 }
 
@@ -741,6 +789,8 @@ function motion(level, state, role, keys, tracks) {
   if (direction && direction * player.horizontal >= 0) player.face = direction
   resistance(level, state, role, direction)
   if (riding?.fixed) player.slope = -tilt * player.face * 0.38
+  const pushed = gatePush(level, state, role)
+  if (pushed) player.horizontal = pushed * Math.max(speed, player.horizontal * pushed)
   const start = player.left
   const carrier =
     player.grounded &&

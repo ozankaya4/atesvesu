@@ -107,7 +107,7 @@ test('the editor keeps, limits and drags the length of a gate', () => {
   assert.ok(levels.every((level) => level.gates.every((item) => item.length === undefined)))
 })
 
-test('a hanging gate waits for a head below it and holds whoever stands on it', () => {
+test('a hanging gate pushes out a head below it and holds whoever stands on it', () => {
   for (const gap of [20, 30, 44, 46]) {
     const level = course({
       floors: [floor(0, 600, 1200, 80), floor(500, 440, 84, 90)],
@@ -122,7 +122,8 @@ test('a hanging gate waits for a head below it and holds whoever stands on it', 
     play(level, state, [0, 0], 60)
     for (let tick = 0; tick < 200 && walker.left > 607; tick++) advance(level, state, [0, 1])
     play(level, state, [2, 0], 200)
-    assert.equal(state.gates[0] > 0, gap < 45, 'gap ' + gap)
+    assert.equal(state.gates[0], 0, 'gap ' + gap)
+    assert.equal(walker.left >= 627.9, gap < 45, 'gap ' + gap)
     play(level, state, [2, 4], 40)
     if (gap > 45) assert.ok(walker.top - 45 >= 600 - gap - 0.01)
   }

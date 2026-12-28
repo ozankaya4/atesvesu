@@ -192,7 +192,7 @@ test('an exit only opens for its own player and slides shut when they leave', ()
   assert.equal(state.finishedAt, 0)
 })
 
-test('the gate blocks a runner until there is headroom and cannot close on them', () => {
+test('the gate blocks a runner until there is headroom and closing pushes them back out', () => {
   const level = levels[0]
   const state = begin(level)
   const [runner, partner] = state.players
@@ -212,9 +212,10 @@ test('the gate blocks a runner until there is headroom and cannot close on them'
   Object.assign(partner, { left: level.pads[0].left - 46, top: gate.top })
   for (let tick = 0; tick < 30; tick++) advance(level, state, [0, 2])
   assert.equal(state.active, 0)
-  assert.equal(state.gates[0], 1)
+  for (let tick = 0; tick < 30; tick++) advance(level, state, [0, 0])
+  assert.equal(state.gates[0], 0)
   for (let tick = 0; tick < 85; tick++) advance(level, state, [2, 0])
-  assert.ok(runner.left > gate.left + 28)
+  assert.equal(runner.left, gate.left - 28)
   assert.equal(state.gates[0], 0)
 })
 
