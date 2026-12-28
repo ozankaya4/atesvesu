@@ -32,7 +32,7 @@ function home({ state, go, leap, until }, role) {
 function middle({ leap, until }) {
   leap(0, -1, [441, 533, 260], true)
   leap(0, -1, [348, 416, 304], true)
-  leap(0, -1, [187, 237, 304], true)
+  leap(0, -1, [175, 245, 304], true)
   leap(0, -1, [14, 92, 354, 51], true)
   until(0, 1, (actor) => actor.top === 404)
 }
@@ -134,8 +134,8 @@ const jumps = {
   'Water to the funnel': [1, 725, 110, 2, ({ top }) => top === 110],
   'Fire to the block over the wide pool': [0, 640, 304, 1, ({ top }) => top === 260],
   'Fire off that block': [0, 517, 260, 1, ({ top, left }) => top === 304 && left < 417, 45],
-  'Fire over the second pool': [0, 410, 304, 1, ({ top, left }) => top === 304 && left <= 238],
-  'Fire over the last pool': [0, 235, 304, 1, ({ top, left }) => left <= 93 || top === 404],
+  'Fire over the second pool': [0, 410, 304, 1, ({ top, left }) => top === 304 && left > 174 && left <= 246],
+  'Fire over the last pool': [0, 243, 304, 1, ({ top, left }) => left <= 90 || top === 404],
   'Fire over the lower pool': [0, 222, 454, 2, ({ left }) => left >= 380],
   'Fire onto the stones': [0, 735, 646, 1, ({ top, left }) => top < 626 && left < 655],
   'Water from stone to stone': [1, 610, 562, 1, ({ top }) => top === 608],
@@ -278,4 +278,22 @@ test('Fire cannot end up beside Water in the wind of design 12, where nobody cou
       if (state.dead === 0 && fire.top === 428) arrived++
     }
   assert.ok(arrived > 0, 'nobody came that far')
+})
+
+test('a late jump over the middle pools of design 12 is safe with the key held down', () => {
+  const level = design(12)
+  for (const [edge, first, last] of [
+    [346, 175, 246],
+    [174, 0, 90],
+  ])
+    // From the last moment on the stone back to 60 px before the pool.
+    for (let left = edge + 3; left < edge + 60; left += 3) {
+      const state = calm(level)
+      const fire = put(state.players[0], left, 304)
+      fire.horizontal = -2.25
+      let time = 0
+      do step(level, state, 0, 1 | (time < 6 ? 4 : 0))
+      while (state.dead < 0 && ++time < 300 && (time < 9 || !fire.grounded))
+      assert.ok(state.dead < 0 && fire.left > first && fire.left <= last, left + ' lands at ' + fire.left)
+    }
 })
