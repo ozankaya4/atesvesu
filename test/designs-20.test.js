@@ -232,6 +232,39 @@ test('nobody can wait under the closed platform of design 20, where the ball wou
       }
 })
 
+test('Fire may stand on the button of design 20 while the crate is still on the pan, and Water helps him out', () => {
+  const game = player(design(20))
+  const { state, go, leap, until, wait, press } = game
+  const [fire, water] = state.players
+  const [crate] = state.crates
+  throwLever(game)
+  pushBall(game)
+  until(1, 0, () => state.balls[0].top > 460)
+  // From the lever onto the crate, and over its left side down to the button, steering away from the poison.
+  until(0, 1, () => fire.top >= 377)
+  until(0, 0, () => fire.grounded)
+  until(0, 1, () => fire.top > 380)
+  until(0, 2, () => fire.top > 520 && fire.grounded)
+  go(0, 281)
+  assert.ok(state.active & purple)
+  assert.equal(crate.top, 423)
+  until(1, 2, (actor) => actor.left > 925)
+  leap(1, 1, [940, 1000, 108], true)
+  until(1, 2, (actor) => actor.top === 184)
+  until(1, 1, (actor) => actor.top >= 300 && actor.grounded)
+  fetchGem(game)
+  passBelow(game)
+  climbToFire(game)
+  // He makes room, and she walks against the crate.
+  go(0, 318)
+  until(1, 1, () => crate.top > 424)
+  wait(150)
+  assert.ok(crate.top === 540 && water.top < 430, 'crate at ' + crate.left + ',' + crate.top)
+  leap(0, -1, [crate.left - 34, crate.left + 34, 494], true)
+  leap(0, 1, [300, 402, 423, 12], true)
+  leaveTogether(game)
+})
+
 test('nobody can push the ball of design 20 over the kerb, and from there it still finds its button', () => {
   const level = design(20)
   for (const role of [0, 1])
