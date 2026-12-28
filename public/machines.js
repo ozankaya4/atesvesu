@@ -505,6 +505,25 @@ function stopAtEnds(device, key, limit) {
 // The right basket may hang at another height than the left one.
 export const basketTop = ({ top, offset = 0 }, side, travel) => (side ? top + offset - travel : top + travel)
 
+// Whether the plank of a seesaw passes above a head, over the whole width of the body.
+export const passesOver = (plank, left, reach, head) =>
+  [left - reach, left + reach].every((edge) => along(plank, edge) + platformDepth <= head + 0.02)
+// How far a plank can turn before it comes to rest on somebody below it.
+function restingAngles(state, plank, { center, top, limit }) {
+  let [lowest, highest] = [-limit, limit]
+  for (const { left, feet, height, reach } of bodiesOf(state)) {
+    const head = feet - height
+    if (!covers(plank, left, reach) || !passesOver(plank, left, reach, head)) continue
+    for (const edge of [left - reach, left + reach]) {
+      const arm = clamp(edge - center, -plank.width / 2, plank.width / 2)
+      const angle = Math.atan((head - platformDepth - top) / arm)
+      if (arm > 0) highest = Math.min(highest, angle)
+      if (arm < 0) lowest = Math.max(lowest, angle)
+    }
+  }
+  return [lowest, highest]
+}
+
 export function moveMachines(level, state, gravity) {
   // A server that is still running the previous release sends no fans.
   state.fans ||= mechanisms(level).fans
@@ -580,7 +599,11 @@ export function moveMachines(level, state, gravity) {
     )
     // When the rising end hits its stop, loose cargo keeps its upward momentum.
     const incoming = beam.velocity
-    stopAtEnds(beam, 'angle', limit)
+    const [lowest, highest] = restingAngles(state, plank, level.seesaws[index])
+    const next = beam.angle + beam.velocity
+    // It never springs back from whoever moves up against it.
+    beam.angle = clamp(next, Math.min(lowest, beam.angle), Math.max(highest, beam.angle))
+    if (beam.angle !== next || Math.abs(next) === limit) beam.velocity = 0
     plank.release = incoming - beam.velocity
     plank.grade = Math.tan(beam.angle)
     plank.top = top - arm * plank.grade
