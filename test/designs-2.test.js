@@ -67,3 +67,50 @@ test('whoever stands on the bridge of design 2 when the button is released comes
     assert.equal(walker.top, top, 'from ' + left)
   }
 })
+
+// Nobody straightens a swing that was left standing on end, so every angle must leave a way across.
+test('both swings of design 2 can be crossed both ways, whatever angle the bar was left at', () => {
+  const level = design(2)
+  const ways = [
+    { index: 0, from: 170, edge: 234, goal: 512, top: 345 },
+    { index: 1, from: 560, edge: 695, goal: 970, top: 322 },
+    { index: 0, from: 640, edge: 507, goal: 229, top: 322 },
+    { index: 1, from: 1010, edge: 965, goal: 690, top: 345 },
+  ]
+  // Jump onto the bar at one spot, wait there for a moment and jump on.
+  function crosses({ index, from, edge, goal, top }, tilt, aim, wait) {
+    const state = begin(level)
+    const [actor, partner] = state.players
+    const way = Math.sign(goal - from)
+    const ahead = way > 0 ? 2 : 1
+    const middle = level.swings[index].center
+    state.swings[index].tilt = tilt
+    partner.left = 20
+    put(actor, from)
+    actor.top = top
+    let leapt = false
+    let touched = 0
+    for (let tick = 0; tick < 500 && state.dead < 0; tick++) {
+      const past = touched && tick - touched
+      let keys = 0
+      if (!leapt) {
+        leapt = (actor.left - edge) * way >= -12
+        keys = ahead | (leapt ? 4 : 0)
+      } else if (!touched) {
+        if ((middle + aim - actor.left) * way > actor.horizontal * way * 4) keys = ahead
+        if (actor.velocity < -1) keys |= 4
+        else if (actor.grace && Math.abs(actor.left - middle) < 90) touched = tick
+      } else if (past > wait) keys = ahead | (past > wait + 1 && past < wait + 25 ? 4 : 0)
+      if (actor.grounded && (actor.left - goal) * way >= 0) return true
+      advance(level, state, [keys, 0])
+    }
+    return false
+  }
+  for (const [number, course] of ways.entries())
+    for (let degrees = -90; degrees < 90; degrees += 10) {
+      let found = 0
+      for (let aim = -45; aim <= 45; aim += 10)
+        for (const wait of [2, 10, 20, 32]) found += crosses(course, (degrees * Math.PI) / 180, aim, wait)
+      assert.ok(found > 4, 'way ' + number + ' at ' + degrees + ' degrees: ' + found + ' of 40 plans')
+    }
+})

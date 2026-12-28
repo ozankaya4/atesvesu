@@ -911,6 +911,16 @@ function deck(x, y, w) {
     box(end, y + 1, 16, 18, fade(y, 18, '#e6f5dd', '#799494', '#32484a'), 3, '#171e1f')
 }
 
+// The board of a swing looks the same upside down, because it keeps turning over.
+function board(width) {
+  const half = width / 2
+  box(-half, -10, width, 20, fade(-10, 20, '#6b3d22', '#9a5f30', '#6b3d22'), 4, '#151e18', 3)
+  for (const edge of [-10, 6]) box(1 - half, edge, width - 2, 4, '#ffd768', 2)
+  for (const rivet of [-15, 15]) box(rivet - 3, -3, 6, 6, '#b7b18a', 3, '#382c19')
+  for (const end of [2 - half, half - 18])
+    box(end, -9, 16, 18, fade(-9, 18, '#7f9a98', '#dcebd8', '#7f9a98'), 3, '#171e1f')
+}
+
 function machinery(level, state) {
   for (const { left, top, width, end } of level.slopes || []) {
     const dx = Math.hypot(width, end - top)
@@ -989,8 +999,8 @@ function machinery(level, state) {
     brush.save()
     brush.translate(pin.left, pin.top)
     brush.rotate(tilt)
-    deck(-width / 2, -boardHalf, width)
-    box(-9, -9, 18, 18, fade(-9, 18, '#ffe79c', '#ba712c', '#75411b'), 9, '#201e1a', 2.5)
+    board(width)
+    box(-9, -9, 18, 18, fade(-9, 18, '#a8652a', '#ffdf90', '#a8652a'), 9, '#201e1a', 2.5)
     box(-3, -3, 6, 6, '#3a2a1a', 3)
     brush.restore()
   })
