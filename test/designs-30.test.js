@@ -291,7 +291,9 @@ test('whoever jumps onto the hook below the poison of design 30 stops under the 
   const fire = Object.assign(state.players[0], { left: 611, top: 147 })
   for (let time = 0; time < 120; time++) tick([2, 0])
   assert.ok(fire.grounded && fire.top - actorHeight > 94 - 0.01)
-  until(0, 1, ({ top }) => top === 309)
+  // One step to the left past the tip leads down onto the island.
+  until(0, 1, ({ left }) => left < 594)
+  until(0, 0, ({ top }) => top === 309)
 })
 
 test('the lift of design 30 does not crush whoever stands below it', () => {
