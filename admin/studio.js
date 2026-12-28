@@ -1,5 +1,5 @@
 import { begin, advance, stepMs, formatTime, elapsed } from '/physics.js'
-import { moveMachines, along, covers, deckAt } from '/machines.js'
+import { moveMachines, along, covers, deckAt, poolsAt } from '/machines.js'
 import { render, backgroundReady, metal } from '/render.js'
 import { SharedKeyboard } from '/local.js'
 import {
@@ -460,6 +460,23 @@ function inspect() {
               [1, 'Sağa ve sola'],
             ],
             Number(!!o.sideways),
+          ) +
+          (o.sideways
+            ? choice(
+                'pool',
+                'Havuz',
+                ['Yok', 'Lav', 'Su', 'Zehir'].map((name, index) => [index - 1, name]),
+                o.pool ?? -1,
+              )
+            : '') +
+          choice(
+            'held',
+            'Çalıştıran',
+            [
+              [0, 'Kol veya düğme'],
+              [1, 'Yalnız düğme'],
+            ],
+            Number(!!o.held),
           )
       }
       if (k === 'crates') panel += field('weight', 'Ağırlık', o.weight ?? 1, 1, 3)
@@ -519,7 +536,7 @@ function inspect() {
           '<p>Kefeleri uç noktalarından sürükle. Başlangıç değeri sol kefenin merkezden uzaklığıdır.</p>'
       if (k === 'platforms')
         panel +=
-          '<p>Bağlı kol veya düğme çalışınca platform hareket değeri kadar gider, bırakılınca döner. Artı değer aşağı veya sağa, eksi değer yukarı veya sola taşır. Yana kayan platform taşın içinden geçer, önünde duran biri varsa bekler.</p>'
+          '<p>Bağlı kol veya düğme çalışınca platform hareket değeri kadar gider, bırakılınca döner. Artı değer aşağı veya sağa, eksi değer yukarı veya sola taşır. Yana kayan platform taşın içinden geçer, önünde duran biri varsa bekler. Havuzlu platform kapalıyken lav, su veya zehir taşır, açılınca taşın içine girip yolu açar.</p>'
       if (k === 'swings')
         panel +=
           '<p>Tahta zincirin ucundaki halkanın çevresinde serbestçe döner. Ortadan uzakta duran onu eğer, bekleyen kayıp düşer. Koşup atlayan zinciri sallar, uzun zincir daha yavaş sallanır. Eğilme sınırı verirsen tahta o açıda durur, ters dönmez.</p>'
@@ -582,9 +599,18 @@ function bindFields(entry) {
         } else if (key === 'returns') {
           if (value) owner.channel = 0
           else delete owner.channel
+        } else if (key === 'pool') {
+          if (value < 0) delete owner.pool
+          else owner.pool = value
+        } else if (key === 'held') {
+          if (value) owner.held = true
+          else delete owner.held
         } else if (key === 'sideways') {
           if (value) owner.sideways = true
-          else delete owner.sideways
+          else {
+            delete owner.sideways
+            delete owner.pool
+          }
           owner.travel = fitTravel(owner, owner.travel)
           const travel = $('#inspector [data-field=travel]')
           travel.max = travelLimit(owner)
@@ -618,8 +644,8 @@ function bindFields(entry) {
       }
       status()
       draw()
-      // The colours of the link come and go with this choice.
-      if (key === 'power' || key === 'returns') {
+      // The colours of the link or the choice of a pool come and go with this one.
+      if (['power', 'returns', 'sideways'].includes(key)) {
         inspect()
         $(`#inspector [data-field=${key}]`).focus()
       }
@@ -1182,7 +1208,11 @@ function testSpawn(left, pointerTop, role, tracks) {
   const top = Math.min(...heights.filter((height) => height >= pointerTop - 15))
   if (!Number.isFinite(top) || top < 45 || top > 680) return null
   if (insideStone(level, left, top)) return null
-  if (level.pools.some((pool) => pool.role !== role && Math.abs(pool.top - top) < 2 && covers(pool, left)))
+  if (
+    poolsAt(level, begin(level)).some(
+      (pool) => pool.role !== role && Math.abs(pool.top - top) < 2 && covers(pool, left),
+    )
+  )
     return null
   return { ...level.spawns[role], left, top }
 }
