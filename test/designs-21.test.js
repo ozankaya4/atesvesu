@@ -237,3 +237,32 @@ test('every jump of design 21 leaves room for an early or a late key press', () 
         assert.ok(wide >= 30, name + ' leaves only ' + wide + ' px with the key held for ' + hold)
       }
 })
+
+test('whoever drops down the outer shaft of design 21 takes its gems along, however the keys are held', () => {
+  // Nobody can climb back up there, so a gem that is missed would be lost for good.
+  const ways = {
+    'key held outwards all the way': () => left,
+    'key released at the edge': ({ at }) => (at > 88 ? left : 0),
+    'key released later': ({ at }) => (at > 60 ? left : 0),
+    'turned round in the air': ({ top }) => (top < 115 ? left : right),
+    'jumped off the edge': ({ at }) => left | (at > 100 && at < 130 ? jump : 0),
+    'steered back outwards below the slanted stone': ({ top }) => (top > 250 && top < 290 ? right : left),
+    'jumped early': ({ at }) => left | (at > 180 && at < 200 ? jump : 0),
+  }
+  for (const [name, keys] of Object.entries(ways))
+    for (const role of [fire, water]) {
+      const level = design(21)
+      const state = begin(level)
+      const actor = state.players[role]
+      for (let time = 0; time < 700 && actor.top < 500; time++) {
+        const view = { ...actor, at: across(role, actor.left) }
+        // Below the first slanted stone everybody has to turn inwards.
+        press(level, state, role, view.at < 100 && view.top > 250 && view.top < 330 ? right : keys(view))
+      }
+      const missed = level.gems.filter(
+        (gem, index) =>
+          gem.role === role && across(role, gem.left) < 128 && gem.top < 400 && !(state.found & (1 << index)),
+      )
+      assert.deepEqual(missed, [], name + ' by ' + role)
+    }
+})
