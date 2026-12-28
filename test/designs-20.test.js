@@ -147,7 +147,7 @@ const press = (level, state, role, keys) => advance(level, state, role ? [0, key
 const fireOnRock = [430, 306]
 const fireOnPan = [340, 423]
 
-test('the crate of design 20 ends on its button however Fire pushes it', () => {
+test('the crate of design 20 ends on its button however Fire walks against it', () => {
   const level = design(20)
   for (const start of [342, 352, 370])
     for (let on = 1; on < 30; on += 4)
@@ -161,6 +161,36 @@ test('the crate of design 20 ends on its button however Fire pushes it', () => {
         const pushed = crate.top > 424
         assert.ok(state.active & purple || (!pushed && on === 1), 'crate at ' + crate.left + ',' + crate.top)
       }
+})
+
+test('Fire can stand in for a crate that a jump has knocked past the button of design 20', () => {
+  const game = player(design(20))
+  const { state, go, leap, until, wait, press } = game
+  const [fire] = state.players
+  const [crate] = state.crates
+  throwLever(game)
+  pushBall(game)
+  until(1, 0, () => state.balls[0].top > 440)
+  go(0, 344)
+  for (let time = 0; time < 170; time++) press(0, time < 20 ? 5 : 0)
+  // Too far left for the button, and nobody can get behind it.
+  assert.ok(crate.top === 540 && crate.left < 260, 'crate at ' + crate.left + ',' + crate.top)
+  assert.ok(!(state.active & purple))
+  // Fire steps down to the button and stands on it until Water has climbed up.
+  until(0, 1, () => fire.top > 430)
+  until(0, 0, () => fire.grounded)
+  go(0, 281)
+  wait(150)
+  assert.ok(state.active & purple, 'Fire at ' + fire.left + ',' + fire.top)
+  until(1, 2, (actor) => actor.left > 925)
+  leap(1, 1, [940, 1000, 108], true)
+  until(1, 2, (actor) => actor.top === 184)
+  until(1, 1, (actor) => actor.top >= 300 && actor.grounded)
+  fetchGem(game)
+  passBelow(game)
+  climbToFire(game)
+  leap(0, 1, [300, 402, 423, 12], true)
+  leaveTogether(game)
 })
 
 test('the ball of design 20 waits on the platform until the crate has fallen, however Water pushes it', () => {
