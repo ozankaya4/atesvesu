@@ -138,6 +138,24 @@ test('Fire can throw the levers of design 25 alone and walk back to the own way 
   assert.equal(state.latches, both)
 })
 
+test('whoever jumps over one lever of design 25 can turn round and throw it without moving the other', () => {
+  const level = design(25)
+  for (const role of [0, 1])
+    for (const [missed, beside] of [
+      [0, 440],
+      [4, 640],
+    ]) {
+      const state = stage(level, role, { left: 800, top: 420 }, both ^ (1 << missed))
+      const actor = state.players[role]
+      for (let time = 0; time < 400 && actor.left > beside; time++) press(level, state, role, left)
+      assert.ok(actor.left <= beside, 'stopped at ' + actor.left)
+      assert.equal(state.latches, both ^ (1 << missed))
+      for (let time = 0; time < 400 && actor.left < 800; time++) press(level, state, role, right)
+      assert.ok(actor.left >= 800, 'stopped at ' + actor.left)
+      assert.equal(state.latches, both)
+    }
+})
+
 // The pool, the feet on its floor and on its lips, and who may not touch it.
 const crossings = [
   { pool: 0, stranger: 1, floor: 644, lip: 620, channel: 0 },
