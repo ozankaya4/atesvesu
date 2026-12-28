@@ -89,6 +89,32 @@ try {
     assert.notEqual(await host.locator('#hud b').innerText(), await guest.locator('#hud b').innerText())
     console.log('Passed: public pairing')
   }
+  // A swing that turns over is drawn the same upside down, so nothing jumps at the vertical.
+  const change = await host.evaluate(async () => {
+    const { render, backgroundReady } = await import('/render.js')
+    const { begin } = await import('/physics.js')
+    const { designs } = await import('/designs.js')
+    await backgroundReady
+    const canvas = document.createElement('canvas')
+    const game = document.querySelector('#game')
+    canvas.width = 1200
+    canvas.height = 680
+    const [chain] = designs[1].swings
+    const capture = (tilt) => {
+      const state = begin(designs[1])
+      state.swings[0].tilt = tilt
+      render(designs[1], state, null, 0, { splashes: [] })
+      const pen = canvas.getContext('2d')
+      pen.drawImage(game, 0, 0, 1200, 680)
+      return pen.getImageData(chain.center - 90, chain.top, 180, chain.drop + 90).data
+    }
+    const difference = (first, second) =>
+      first.reduce((most, value, index) => Math.max(most, Math.abs(value - second[index])), 0)
+    const [level, over, aside] = [0.6, 0.6 - Math.PI, 0.9].map(capture)
+    return [difference(level, over), difference(level, aside)]
+  })
+  assert.ok(change[0] < 12 && change[1] > 100, 'the board changes when it turns over: ' + change)
+  console.log('Passed: a swing looks the same upside down')
   assert.deepEqual(faults, [])
 } finally {
   await browser.close()
