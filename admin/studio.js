@@ -407,7 +407,16 @@ function inspect() {
           field('axle', 'Mil Y', o.axle, 0, 680) +
           field('travel', 'Hareket payı', o.travel, 5, 310) +
           field('start', 'Başlangıç', o.start, -o.travel, o.travel) +
-          field('offset', 'Sağ kefe farkı', o.offset, -500, 500)
+          field('offset', 'Sağ kefe farkı', o.offset, -500, 500) +
+          choice(
+            'ratchet',
+            'Zincir',
+            [
+              [0, 'İki yöne de yürür'],
+              [1, 'Yalnız dolu sağ kefeyi kaldırır'],
+            ],
+            Number(!!o.ratchet),
+          )
       if (k === 'swings')
         panel +=
           field('drop', 'Zincir boyu', o.drop, 40, 500) +
@@ -605,6 +614,9 @@ function bindFields(entry) {
         } else if (key === 'held') {
           if (value) owner.held = true
           else delete owner.held
+        } else if (key === 'ratchet') {
+          if (value) owner.ratchet = true
+          else delete owner.ratchet
         } else if (key === 'sideways') {
           if (value) owner.sideways = true
           else {

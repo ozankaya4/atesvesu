@@ -70,6 +70,8 @@ function clean(key, o) {
       start: num(o.start ?? 0, -310, 310),
       axle: num(o.axle, 0, 680),
       offset: num(o.offset ?? 0, -500, 500),
+      // Only scales with a ratchet carry the field, so older drafts stay as they were.
+      ...(o.ratchet === true ? { ratchet: true } : {}),
     }
   }
   if (key === 'swings')
