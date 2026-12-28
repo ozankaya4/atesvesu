@@ -238,6 +238,32 @@ test('a jump glides on along a sloped ceiling that is cut into several pieces', 
     }
 })
 
+test('a jump that sets off right at the foot of a slope keeps its run-up', () => {
+  // Gentle and steep slopes, rising to both sides.
+  for (const rise of [30, 76, 100, 130])
+    for (const direction of [1, -1]) {
+      const ramp =
+        direction > 0
+          ? { left: 500, top: 640, width: 100, end: 640 - rise, ceiling: false }
+          : { left: 600, top: 640 - rise, width: 100, end: 640, ceiling: false }
+      const foot = direction > 0 ? 500 : 700
+      for (let ahead = -4; ahead <= 0; ahead += 0.25) {
+        const level = scene({ ramps: [ramp] })
+        const state = begin(level)
+        const [actor] = state.players
+        Object.assign(actor, { left: foot + ahead * direction, top: 640, horizontal: 2.25 * direction })
+        const keys = direction > 0 ? 2 : 1
+        for (let time = 0; time < 12; time++) {
+          advance(level, state, [keys | 4, 0])
+          const along = ((actor.left - foot) * direction) / ramp.width
+          assert.ok(actor.top <= 640 - Math.max(0, along) * rise + 0.02, 'inside the slope')
+        }
+        const gone = (actor.left - foot) * direction - ahead
+        assert.ok(gone > 24, 'stopped after ' + gone.toFixed(1) + ' px, slope ' + rise + ', from ' + ahead)
+      }
+    }
+})
+
 test('the thick side of a ramp is a wall and its slope cannot be entered from below', () => {
   const level = scene({ ramps: [{ left: 400, top: 580, width: 100, end: 640, ceiling: false }] })
   const state = begin(level)
