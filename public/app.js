@@ -479,18 +479,32 @@ function updateHud(game) {
     lastHud = clock + gems
   }
 }
+// Whether the page has already changed over to what comes after the game.
+function stepLocal(stamp, patience) {
+  const { game } = room
+  const { found, dead } = game
+  const next = advanceLocal(room, keyboard, stamp, patience)
+  if (next !== room || next.mode === 'won') {
+    showRoom(next)
+    return true
+  }
+  if (game.found !== found) tone([880, 1320], 0.085)
+  if (game.dead !== dead) tone([220, 147, 98], 0.15)
+  updateHud(game)
+}
+// A hidden tab draws nothing and its timers run about once a second, or once a minute after a while.
+// The game on one keyboard goes on there and makes up for the time between.
+function stepHidden() {
+  if (screen === 'play' && frame && room.local) stepLocal(performance.now(), 65000)
+}
+setInterval(() => document.hidden && stepHidden(), 250)
 function loop(stamp) {
   requestAnimationFrame(loop)
   if (screen !== 'play' || !frame) return
   const level = course(room.level),
     game = room.game
   if (room.local) {
-    const { found, dead } = game
-    const next = advanceLocal(room, keyboard, stamp)
-    if (next !== room || next.mode === 'won') return showRoom(next)
-    if (game.found !== found) tone([880, 1320], 0.085)
-    if (game.dead !== dead) tone([220, 147, 98], 0.15)
-    updateHud(game)
+    if (stepLocal(stamp)) return
   } else if (game.dead < 0 && !room.paused && stamp >= readyAt) {
     while (localAt + stepMs <= Math.min(stamp, frameAt + 100)) {
       predict(level, frame, role, localKeys)
@@ -756,12 +770,11 @@ for (const control of document.querySelectorAll('#pad button')) {
   }
   control.oncontextmenu = (event) => event.preventDefault()
 }
-window.addEventListener('blur', () => {
-  release()
-  if (screen === 'play' && room?.local && !room.paused) actions.pause()
-})
+// Keys let go of elsewhere are never reported here. The game itself goes on.
+window.addEventListener('blur', release)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) release()
+  else stepHidden()
 })
 window.addEventListener('storage', (event) => {
   if (event.key === 'av-scores') scores = cleanScores(load('scores', {}))

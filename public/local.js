@@ -51,11 +51,12 @@ export function startLocal(id, scores, now) {
 
 // The local game uses the same fixed step as an online room, independent
 // of the monitor refresh rate. No prediction or network transport is needed.
-export function advanceLocal(room, keyboard, now) {
+// Someone who has looked away longer gives the time that may be made up for as patience.
+export function advanceLocal(room, keyboard, now, patience = 100) {
   if (room.mode !== 'game' || room.paused) return room
   const { level, game } = room
   if (game.dead >= 0) return now >= room.retryAt ? startLocal(level, room.scores, now) : room
-  room.clock = Math.max(room.clock, now - 100)
+  room.clock = Math.max(room.clock, now - patience)
   while (room.clock + stepMs <= now) {
     room.clock += stepMs
     advance(course(level), game, keyboard.read())

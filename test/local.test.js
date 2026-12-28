@@ -37,6 +37,15 @@ test('a local death restarts both characters and pause freezes the game', () => 
   const retry = advanceLocal(room, keyboard, room.retryAt)
   assert.deepEqual(retry.game, startLocal(1, {}, 0).game)
 })
+test('a game nobody draws makes up for the time between two looks', () => {
+  const keyboard = new SharedKeyboard()
+  const drawn = startLocal(1, {}, 0)
+  advanceLocal(drawn, keyboard, 1000)
+  assert.ok(drawn.game.ticks <= 7)
+  const hidden = startLocal(1, {}, 0)
+  for (const now of [1000, 2000, 62000]) advanceLocal(hidden, keyboard, now, 65000)
+  assert.ok(Math.abs(hidden.game.ticks - 62 * 60) <= 1, String(hidden.game.ticks))
+})
 test('local progress respects locked levels and advances the shared map', () => {
   assert.equal(startLocal(2, {}, 0), null)
   const room = startLocal(1, {}, 0)

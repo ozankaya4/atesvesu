@@ -172,6 +172,40 @@ const scenarios = {
     await page.keyboard.press('KeyD')
     await page.locator('#notice .banner').waitFor({ state: 'detached' })
   },
+  'the shared keyboard game goes on in another window or tab': async () => {
+    const page = await open()
+    await click(page, 'local')
+    const clock = () => page.locator('#time').innerText()
+    await page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:01')
+    await page.keyboard.down('KeyD')
+    // Another window in front: the key is let go of unseen, the game stays.
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.waitForFunction(() => document.querySelector('#time').innerText === '00:02')
+    assert.equal(await page.locator('#dialog').getAttribute('open'), null)
+    // Another tab: the browser stops drawing.
+    await page.evaluate(() => {
+      window.requestAnimationFrame = (callback) => (window.waiting = callback) && 0
+      Object.defineProperty(document, 'hidden', { get: () => window.away !== false, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    const before = await clock()
+    await wait(2300)
+    const after = await clock()
+    assert.ok(Number(after.slice(3)) - Number(before.slice(3)) >= 2, before + ' to ' + after)
+    assert.equal(await page.locator('#dialog').getAttribute('open'), null)
+  },
+  'the pause menu does not tell how a level is solved': async () => {
+    const page = await open()
+    await click(page, 'local')
+    await page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:01')
+    const { hint } = levels[0]
+    assert.ok((await page.locator('#notice .banner').innerText()).includes(hint))
+    await page.keyboard.press('Escape')
+    const menu = page.locator('#dialog').filter({ hasText: 'Oyun duraklatıldı' })
+    await menu.waitFor()
+    const text = await menu.innerText()
+    assert.ok(text.includes('Devam Et') && !text.includes(hint), text)
+  },
   'the clock and buttons stay above the scene on a phone held sideways': async () => {
     for (const [width, height] of [
       [740, 340],
