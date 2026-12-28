@@ -156,23 +156,25 @@ test('the pair of design 16 survives a lever that Water runs back over, until th
   for (const index of [redCrate, greenCrate]) assert.equal(state.crates[index].top, 58)
 })
 
-test('wherever the crates of design 16 end up, putting the levers back brings all three home', () => {
+test('wherever the crates of design 16 end up, putting the levers back brings them all home', () => {
   let seed = 16
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
   for (let round = 0; round < 20; round++) {
-    const { level, state } = stage({ fire: [120 + 700 * random(), 350], water: [120 + 700 * random(), 350] })
+    // Half of the time around the ledge at the right.
+    const place = () => (round % 2 ? [120 + 700 * random(), 350] : [1078 + 74 * random(), 550])
+    const { level, state } = stage({ fire: place(), water: place() })
     const keys = [0, 0]
     for (let tick = 0; tick < 1500; tick++) {
       for (const role of [0, 1])
         if (random() < 0.03) keys[role] = (random() < 0.5 ? 1 : 2) | (random() < 0.3 ? 4 : 0)
-      if (tick % 60 === 0) state.latches ^= [red, green, blue][Math.floor(random() * 3)]
+      if (tick % 60 === 0) state.latches ^= [red, green, blue, purple][Math.floor(random() * 4)]
       advance(level, state, keys)
     }
     state.latches = 0
     for (const [role, actor] of state.players.entries())
       Object.assign(actor, { left: 500 + 60 * role, top: 450, horizontal: 0, velocity: 0, grounded: true })
     for (let tick = 0; tick < 300; tick++) advance(level, state, [0, 0])
-    for (const index of [blueCrate, redCrate, greenCrate])
+    for (const index of [blueCrate, redCrate, greenCrate, purpleCrate])
       assert.equal(state.crates[index].top, 58, 'round ' + round + ' crate ' + index)
   }
 })
@@ -311,9 +313,8 @@ test('crates of design 16 fall straight from their shafts, also past a hatch tha
         assert.ok(Math.abs(crate.left - middle) <= 2.01, 'pushed aside to ' + crate.left)
       }
       assert.ok(crate.grounded)
-      // Below a shut hatch only the step on the ledge stays. The others go back into their shafts.
-      const held = crate.top === 58 && (index !== purpleCrate || back < 60)
-      assert.ok(held || (crate.top === floor && index === purpleCrate), index + ' stays at ' + crate.top)
+      // Fallen or not, it lies in its shaft again when the hatch has shut.
+      assert.equal(crate.top, 58, index + ' stays at ' + crate.top)
       // A second push of the lever brings it down once more.
       state.latches = channel
       for (let tick = 0; tick < 300; tick++) advance(level, state, [0, 0])
@@ -367,6 +368,21 @@ test('a pair pushed against the left wall of design 16 goes back when both lever
   until(1, 2, (actor) => actor.left > 450)
   until(1, 0, () => state.crates[redCrate].top === 58)
   assert.equal(state.crates[blueCrate].top, 58)
+})
+
+test('the purple crate of design 16 can be sent back from wherever it was carried', () => {
+  // It lands on whoever stands on the ledge and may go over the edge with them.
+  for (const [top, from, to] of [
+    [550, 1090, 1141],
+    [588, 968, 1030],
+    [664, 880, 1177],
+  ])
+    for (let left = from; left <= to; left += 3) {
+      const crates = { [purpleCrate]: [left, top] }
+      const { state, until } = stage({ crates, latches: purple, water: [820, 664] })
+      until(1, 2, () => !(state.latches & purple))
+      until(1, 0, () => state.crates[purpleCrate].top === 58)
+    }
 })
 
 test('a crate against the block of design 16 comes back when someone pushes from the block', () => {

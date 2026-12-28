@@ -2080,7 +2080,7 @@ export const designs = [
       { left: 68, top: 58, channel: 4 },
       { left: 354, top: 58, channel: 3 },
       { left: 846, top: 58, channel: 2 },
-      { left: 1134, top: 58 },
+      { left: 1134, top: 58, channel: 1 },
     ],
     balls: [],
     exits: [
