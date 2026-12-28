@@ -107,12 +107,11 @@ function rolled(level, order, share, pause) {
   return state
 }
 
-test('the balls of design 7 fill every pit once the middle one lies on the red button', () => {
+test('the balls of design 7 fill every pit when the right one comes last', () => {
   const level = design(7)
   for (const order of [
     [0, 1, 2],
     [1, 0, 2],
-    [1, 2, 0],
   ])
     for (const share of [0.1, 0.5, 0.9])
       for (const pause of [330, 520]) {
@@ -120,9 +119,24 @@ test('the balls of design 7 fill every pit once the middle one lies on the red b
         const name = 'order ' + order + ' from ' + share + ' after ' + pause
         assert.deepEqual(gates.slice(0, 3), [1, 1, 1], name)
         assert.ok(balls[1].left > 640 && balls[1].top > 510, name)
-        const pits = [balls[0].left, balls[2].left].sort((one, other) => one - other)
-        assert.ok(pits[0] < 268 && pits[1] > 300 && pits[1] < 340, name)
+        assert.ok(balls[0].left > 300 && balls[0].left < 340 && balls[0].top > 575, name)
+        assert.ok(balls[2].left < 268 && balls[2].top > 575, name)
       }
+})
+
+test('the left ball of design 7 is too late once the right one lies in the green pit', () => {
+  const level = design(7)
+  const [, lid] = level.gates
+  for (const share of [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1])
+    for (const pause of [450, 520, 700]) {
+      const { gates, balls } = rolled(level, [1, 2, 0], share, pause)
+      const name = 'from ' + share + ' after ' + pause
+      // The right ball cannot hop over the upright green gate. The left one stays on it when it lies flat.
+      assert.ok(balls[2].left > 300 && balls[2].left < 340 && balls[2].top > 575, name)
+      assert.ok(Math.abs(balls[0].top - lid.top + lid.length) < 0.5 && balls[0].left > 288, name)
+      assert.ok(balls[1].left > 640 && balls[1].top > 510, name)
+      assert.deepEqual(gates.slice(0, 3), [1, 1, 0], name)
+    }
 })
 
 test('the right ball of design 7 falls onto the red button when it comes first', () => {
@@ -237,20 +251,44 @@ test('Fire has time to press jump on both sides of the poison of design 7', () =
   }
 })
 
-test('the outer balls of design 7 never jam when they reach the pits together', () => {
+test('the right ball of design 7 needs the green gate however fast it rolls', () => {
   const level = design(7)
-  for (let delay = 65; delay <= 115; delay++) {
+  for (let speed = 1.8; speed < 4.2; speed += 0.1)
+    for (const covered of [false, true]) {
+      const state = begin(level)
+      const [left, middle, right] = state.balls
+      state.gates[0] = 1
+      Object.assign(middle, { left: 677, top: 525 })
+      if (covered) {
+        state.gates[1] = 1
+        Object.assign(left, { left: 331, top: 588 })
+      }
+      Object.assign(right, { left: 425, top: 485.5, horizontal: -speed })
+      for (let time = 0; time < 500; time++) advance(level, state, [0, 0])
+      const name = 'at ' + speed.toFixed(1) + (covered ? ' over the gate' : ' against the gate')
+      assert.ok(right.top > 575 && (covered ? right.left < 268 : right.left > 300), name)
+    }
+})
+
+test('the outer balls of design 7 never share a pit when they arrive together', () => {
+  const level = design(7)
+  for (let delay = 0; delay <= 200; delay += 4) {
     const state = begin(level)
     Object.assign(state.players[0], { left: 640, top: 178 })
     for (let time = 0; time < 400; time++) advance(level, state, [state.balls[1].top < 190 ? 1 : 0, 0])
     Object.assign(state.players[1], { left: 209 + (delay % 13), top: 154, horizontal: 0 })
     Object.assign(state.players[0], { left: 999 + (delay % 7), top: 74, horizontal: 0 })
-    const full = () => state.gates[1] === 1 && state.gates[2] === 1
-    for (let time = 0; time < 1500 && !full(); time++) {
+    for (let time = 0; time < 1100; time++) {
       const first = time >= delay && state.balls[0].top < 156 ? 2 : 0
       const third = state.balls[2].top < 76 ? 2 : 0
       advance(level, state, [third, first])
     }
-    assert.ok(full(), 'left ball ' + delay + ' ticks later')
+    const name = 'left ball ' + delay + ' ticks later'
+    const { gates, balls } = state
+    const deep = [balls[0], balls[2]].filter(({ left, top }) => top > 575 && left > 300)
+    assert.equal(deep.length, 1, name)
+    assert.equal(gates[1], 1, name)
+    // Two seconds ahead of the right ball, the left one turns the gate in time.
+    if (delay < 10) assert.equal(gates[2], 1, name)
   }
 })
