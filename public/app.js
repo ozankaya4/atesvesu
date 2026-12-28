@@ -395,7 +395,7 @@ function showRoom(message) {
 function pauseMenu() {
   modalView(
     'pause',
-    `<h2>Oyun duraklatıldı</h2>${room.local ? view.keyboardPair(fireWasd) : ''}<p>${course(room.level).hint}</p>
+    `<h2>Oyun duraklatıldı</h2>${room.local ? view.keyboardPair(fireWasd) : ''}
     ${button('continue', 'Devam Et', 'play')}
     ${button('options', 'Ayarlar', 'settings', 'big alt')}
     <div class="row">${button('map', 'Bölümler', 'map', 'minor')}${button('askQuit', 'Ayrıl', 'house', 'minor')}</div>`,
