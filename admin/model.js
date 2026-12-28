@@ -87,8 +87,10 @@ function clean(key, o) {
       width: num(o.width, 70, 1180),
       limit: num(o.limit, 0.025, 0.65),
     }
-    // Only planks that start tilted carry the field, so older drafts stay as they were.
-    return o.start ? { ...plank, start: num(o.start, -0.65, 0.65) } : plank
+    // Only planks that start tilted or have a heavy end carry these fields, so older drafts stay as they were.
+    if (o.start) plank.start = num(o.start, -0.65, 0.65)
+    if (o.bias) plank.bias = num(o.bias, -600, 600)
+    return plank
   }
   const pos = { left: num(o.left), top }
   if (key === 'spawns') return { ...pos, face: o.face === -1 ? -1 : 1 }

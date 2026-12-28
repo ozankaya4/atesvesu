@@ -455,7 +455,8 @@ function inspect() {
       if (k === 'seesaws')
         panel +=
           field('limit', 'Açı sınırı (°)', (o.limit * 180) / Math.PI, 1.44, 37.24, 0.5, true) +
-          field('start', 'Başlangıç açısı (°)', ((o.start || 0) * 180) / Math.PI, -37.24, 37.24, 0.5, true)
+          field('start', 'Başlangıç açısı (°)', ((o.start || 0) * 180) / Math.PI, -37.24, 37.24, 0.5, true) +
+          field('bias', 'Ağır uç (− sol, + sağ)', o.bias || 0, -600, 600, 10, true)
       if (k === 'pools' || k === 'gems')
         panel += choice(
           'role',

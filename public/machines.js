@@ -557,7 +557,7 @@ export function moveMachines(level, state, gravity) {
     })
   })
   state.seesaws.forEach((beam, index) => {
-    const { center, top, width, limit } = level.seesaws[index]
+    const { center, top, width, limit, bias = 0 } = level.seesaws[index]
     const arm = width / 2
     const oldGrade = Math.tan(beam.angle)
     const previous = top - arm * oldGrade
@@ -572,7 +572,8 @@ export function moveMachines(level, state, gravity) {
     }
     let inertia = arm * arm * 0.38
     let impulse = 0
-    beam.torque = 0
+    // One end can be heavier, like a player who always stands that far from the middle.
+    beam.torque = bias
     for (const { x, mass, impact = 0 } of loadsOn(state, plank)) {
       impulse += (x - center) * impact
       beam.torque += (x - center) * mass

@@ -1214,7 +1214,9 @@ function motion(level, state, role, keys, tracks) {
   const beneath = ({ left, width: span }) => target + actorRadius > left && target - actorRadius < left + span
   const lifted =
     supports.some((deck) => next === deck.top) ||
-    tracks.some((track) => track.shift && covers(track, target) && next === along(track, target))
+    tracks.some(
+      (track) => (track.shift || track.pivot) && covers(track, target) && next === along(track, target),
+    )
   if (landed && next < player.top && lifted) {
     const undersides = [
       ...level.floors.filter(beneath).map((floor) => floor.top + floor.depth),
