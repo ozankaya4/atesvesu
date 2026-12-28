@@ -1949,7 +1949,7 @@ export const designs = [
     id: 15,
     kind: 'race',
     name: 'Ortada Buluşalım',
-    hint: 'Ortadaki boşluktan inin, herkes kendi havuzundan geçsin. Kapılar aşağıda ama taşlar zehrin üstünde: salıncaklara atlayın, ortada buluşup geri dönün. Tahtada oyalanan kayar.',
+    hint: 'Ortadaki boşluktan inin, herkes kendi havuzundan geçsin. Kapılarda buluşan yarışı bitirir: önünden sırayla geçin, önce salıncaklara atlayıp zehrin üstündeki taşları alın. Tahtada oyalanan kayar.',
     par: 32,
     floors: [
       { left: 0, top: 0, width: 1200, depth: 8 },
