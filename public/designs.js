@@ -4043,7 +4043,7 @@ export const designs = [
   {
     id: 28,
     kind: 'duo',
-    name: 'Nöbet Değişimi',
+    name: 'Ters Kapılar',
     hint: 'Kapılarınız yer değiştirmiş! Aşağıda kalan, düğmelere koşup yukarıdakine yol açsın; buluşunca nöbeti değişin. Rüzgârın içinden inmek için duvar dibine sokulun.',
     par: 125,
     floors: [
