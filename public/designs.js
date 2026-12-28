@@ -3901,7 +3901,7 @@ export const designs = [
       { left: 677, top: 588, width: 25, end: 610, ceiling: true },
       { left: 355, top: 641, width: 20, end: 620, ceiling: false },
       { left: 134, top: 641, width: 20, end: 620, ceiling: false },
-      { left: 521, top: 510, width: 26, end: 492, ceiling: false },
+      { left: 516, top: 510, width: 31, end: 492, ceiling: false },
       { left: 746, top: 543, width: 64, end: 589, ceiling: true },
       { left: 810, top: 589, width: 31, end: 564.4021739130435, ceiling: true },
       { left: 841, top: 564.4021739130435, width: 30, end: 540.5978260869565, ceiling: true },

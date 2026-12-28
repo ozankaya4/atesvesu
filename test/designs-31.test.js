@@ -100,6 +100,9 @@ test('design 31 can be finished with every gem', () => {
 test('the gate of design 31 opens the doors and closes the way above them', () => {
   assert.deepEqual(gateEdges(gate, 0), [588, 670])
   assert.deepEqual(gateEdges(gate, 1), [506, 588])
+  // Risen, it touches the tip of the island beside it, so nothing shines through.
+  const tip = level.ramps.find((ramp) => ramp.left === gate.left + 16 && ramp.end === 492)
+  assert.ok(tip && tip.top > 506)
   for (const role of [0, 1])
     for (const open of [false, true])
       for (const jumps of [false, true])
