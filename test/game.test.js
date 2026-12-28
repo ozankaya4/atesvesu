@@ -57,7 +57,8 @@ test('pressure releases when you leave but the lever stays latched', () => {
   for (const [spot, active] of [
     [level.pads[0], 1],
     [level.spawns[0], 0],
-    [level.pads[1], 1],
+    // The handle leans to the left, so its tip is where it can be pushed.
+    [{ ...level.pads[1], left: level.pads[1].left - 30 }, 1],
     [level.spawns[0], 1],
   ]) {
     Object.assign(state.players[0], spot, { face: 1 })
@@ -152,10 +153,18 @@ test('lever reacts once per push, keeps the gate open for a partner and reverses
   assert.equal(state.gates[0], 1)
   assert.equal(state.switches[0], -1)
   assert.equal(hero.shove, 0)
-  run(32, [1, 0])
+  // The way on leads over the handle and down behind its tip.
+  run(100, [1, 0])
+  assert.ok(hero.grounded && hero.top === lever.top && hero.left < lever.left - 40)
   run(8)
+  // From the foot the partner only climbs, the lever does not react.
   Object.assign(partner, { top: lever.top, left: lever.left + 70 })
-  run(36, [0, 1])
+  run(56, [0, 1])
+  assert.equal(state.active, 1)
+  assert.equal(state.leverTicks[0], leverDuration)
+  assert.ok(partner.top < lever.top)
+  for (let tick = 0; tick < 60 && state.drivers[0] < 0; tick++) run(1, [2, 0])
+  assert.equal(state.drivers[0], 0)
   assert.equal(state.active, 1)
   run(leverCatch + 7, [2, 0])
   assert.equal(state.active, 0)
@@ -220,7 +229,7 @@ test('both lever stops are stable and the handle recoils after hitting its stop'
   }
   const level = levels[0],
     state = begin(level)
-  Object.assign(state.players[0], level.pads[0], { face: -1 })
+  Object.assign(state.players[0], level.pads[0], { face: -1, left: level.pads[0].left + 30 })
   const angles = [state.switches[0]]
   for (let frame = 1; frame <= leverDuration + 10; frame++) {
     advance(level, state, [1, 0])

@@ -232,7 +232,11 @@ for (const level of levels)
         exits()
         break
       case 16:
-        pair((role, side) => rise(role, rowY(0), side(3.5), side(2), side(4), true))
+        // Land in front of the tip of the handle, push it over and climb on across it.
+        pair((role, side) => {
+          rise(role, rowY(0), side(3.5), side(2), side(3.25), true)
+          go(role, side(4))
+        })
         pair(inside)
         exits()
         break
@@ -241,6 +245,8 @@ for (const level of levels)
         go(0, 8, true)
         pair((role, side) => {
           outside(role, side)
+          // Come down between the poison and the handle. A longer jump would clear the lever as well.
+          go(role, side(7.1))
           go(role, side(8.9))
         })
         pair((role, side) => rise(role, rowY(2), side(10), 12, side(9.4), true))
@@ -266,6 +272,9 @@ for (const level of levels)
         if (level.id === 29) {
           pair((role, side) => go(role, side(5.7)))
           pair((role, side) => {
+            // Walking off the tip would end in the pool behind it, so jump from the upper end.
+            go(role, side(6.1))
+            go(role, side(9.1), true)
             inside(role, side)
             go(role, side(5))
           })

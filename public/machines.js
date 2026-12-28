@@ -5,6 +5,8 @@ export const actorHeight = 45
 export const actorRadius = 12
 export const platformDepth = 22
 export const ballRadius = 16
+export const leverDuration = 36
+export const leverStrike = 28
 const platformSpeed = 1.7
 const platformPull = 0.055
 export const along = (track, x, past = false) =>
@@ -320,13 +322,23 @@ export const basketTop = ({ top, offset = 0 }, side, travel) => (side ? top + of
 export function moveMachines(level, state, gravity) {
   const tracks = (level.slopes || []).map(({ left, top, width, end }) => {
     const grade = (end - top) / width
-    return { left, top, width, grade, previous: top, oldGrade: grade, fixed: true, ice: true }
+    return { left, top, width, grade, previous: top, oldGrade: grade, fixed: true, slick: true, ice: true }
   })
   for (const ramp of level.ramps || []) {
     const { left, top, width, end } = ramp
     const grade = (end - top) / width
     if (!ramp.ceiling)
-      tracks.push({ left, top, width, grade, previous: top, oldGrade: grade, fixed: true, stone: ramp })
+      tracks.push({
+        left,
+        top,
+        width,
+        grade,
+        previous: top,
+        oldGrade: grade,
+        fixed: true,
+        slick: !!grade,
+        stone: ramp,
+      })
   }
   for (const [index, shaft] of (level.platforms || []).entries())
     tracks.push(movePlatform(level, state, shaft, state.platforms[index]))
@@ -383,6 +395,54 @@ export function moveMachines(level, state, gravity) {
     tracks.push(plank)
   })
   return tracks
+}
+
+// A handle against its stop leans over like a short slope. Whoever comes from its foot walks up along it.
+const handleFoot = 14
+const handleTip = 26
+export const handleRise = 35
+// Whether stone leaves room for a body here. The middle of the foot carries the weight on a ramp.
+function roomFor(level, left, feet, step = 3) {
+  const head = feet - actorHeight
+  const beside = (from, span) => from < left + actorRadius && from + span > left - actorRadius
+  const between = (top, bottom) => top < feet - 0.01 && bottom > head + 0.01
+  if (left < 16 || left > 1200 - 16) return false
+  if (
+    level.floors.some(
+      (floor) => beside(floor.left, floor.width) && between(floor.top, floor.top + floor.depth),
+    )
+  )
+    return false
+  return !(level.ramps || []).some((ramp) => {
+    const { top, end } = ramp
+    if (!beside(ramp.left, ramp.width)) return false
+    if (ramp.ceiling) return between(Math.min(top, end), rampUnderside(ramp, left, actorRadius))
+    const base = Math.max(top, end)
+    if (base < feet - actorRadius) return between(Math.min(top, end), base)
+    return covers(ramp, left) && top + ((end - top) * (left - ramp.left)) / ramp.width < feet - step
+  })
+}
+// Under a low ceiling, or with a wall right behind the tip, nobody could get over the handle.
+// There everyone walks past it, so it can still be reached from its far side.
+export function climbable(level, { left, top }, lean) {
+  const spots = [0, 0.25, 0.5, 0.75, 1].map((part) => [part * (handleFoot + handleTip) - handleFoot, part])
+  return (
+    spots.every(([across, part]) => roomFor(level, left + lean * across, top - part * handleRise)) &&
+    roomFor(level, left + lean * (handleTip + 2), top, 10)
+  )
+}
+export function handles(level, state) {
+  return level.pads.flatMap((pad, index) => {
+    const lean = state.levers[index]
+    if (!pad.lever || state.leverTicks[index] < leverStrike || !climbable(level, pad, lean)) return []
+    const left = pad.left - (lean > 0 ? handleFoot : handleTip)
+    const width = handleFoot + handleTip
+    const top = lean > 0 ? pad.top : pad.top - handleRise
+    const grade = (-lean * handleRise) / width
+    return [
+      { left, top, width, grade, previous: top, oldGrade: grade, fixed: true, slick: true, foot: pad.top },
+    ]
+  })
 }
 
 // Sweep against the moving surface, including the change in height due to

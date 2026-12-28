@@ -7,6 +7,10 @@ import {
   along,
   ride,
   ceilings,
+  handles,
+  climbable,
+  leverDuration,
+  leverStrike,
   crown,
   ballRadius,
   rampUnderside,
@@ -23,14 +27,12 @@ export const leftKey = 1,
 // Distances are in canvas pixels. Both modes advance at 60 Hz.
 export const speed = 2.25
 export const jumpSpeed = 3.93
-export { actorHeight, actorRadius }
+export { actorHeight, actorRadius, leverDuration, leverStrike }
 export const closeAfter = 37
 export const finishDuration = closeAfter + 17
 export const gateLength = 138
 // A gate in a low doorway has its own length.
 export const gateSpan = (gate) => gate.length ?? gateLength
-export const leverDuration = 36
-export const leverStrike = 28
 export const leverCatch = 21
 export const plateEdge = 38
 export const plateFace = 16
@@ -46,6 +48,9 @@ const gravity = 0.07
 // The part of a player's extra speed that a pushed ball takes over in one tick.
 const ballShare = 0.5
 const edgeSlide = 24
+// Feet this close to the foot of a handle, or lower, are lifted onto it instead of passing below.
+const handleStep = 2
+const handleLift = 14.1
 const approach = (value, goal, amount) => value + clamp(goal - value, -amount, amount)
 export const elapsed = (state) => state.finishedAt || state.ticks
 export const stepMs = 1000 / 60
@@ -127,11 +132,13 @@ export function leverAngle(tick) {
 
 // The player can back off until the handle crosses the catch. From there
 // the counterweight takes over, so the handle always returns to an end stop.
-function throwLever(state, pad, index) {
+function throwLever(level, state, pad, index) {
   let tick = state.leverTicks[index]
   const idle = tick === leverDuration
   if (tick < leverCatch || idle) {
     const push = idle ? -state.levers[index] : state.levers[index]
+    // From the foot of the handle the way leads up over it, so only its far side can be pushed.
+    const nearest = idle ? (climbable(level, pad, -push) ? handleStep : -6) : -40
     const driver = state.players.findIndex((body, role) => {
       const gap = (pad.left - body.left) * push
       return (
@@ -139,7 +146,7 @@ function throwLever(state, pad, index) {
         body.grounded &&
         Math.abs(body.top - pad.top) < 3 &&
         gap <= 60 &&
-        gap >= (idle ? -6 : -40) &&
+        gap >= nearest &&
         directionOf(body.keys) === push &&
         !(body.keys & jumpKey && !body.held)
       )
@@ -179,7 +186,7 @@ function switches(level, state) {
   let pressed = 0
   for (const [index, pad] of level.pads.entries()) {
     if (pad.lever) {
-      throwLever(state, pad, index)
+      throwLever(level, state, pad, index)
       continue
     }
     const loaded =
@@ -221,6 +228,13 @@ function switches(level, state) {
 }
 
 const handleReach = (tick) => 32 * Math.sin(0.85 * leverAngle(tick))
+// Until the handle has come to lie in front of the feet, it bars the way on for everyone behind it.
+function holdBehind(level, state, pad, index, body) {
+  const lean = state.levers[index]
+  if (state.leverTicks[index] >= leverStrike || Math.abs(body.top - pad.top) >= 3) return
+  const room = (pad.left - body.left) * lean
+  if (room >= 0 && body.horizontal * lean > room && climbable(level, pad, lean)) body.horizontal = room * lean
+}
 function resistance(level, state, role, direction) {
   const body = state.players[role]
   body.strain = approach(body.strain, 0, 0.14)
@@ -268,6 +282,7 @@ function resistance(level, state, role, direction) {
       if (state.loads[index] < plateBottom) body.horizontal = clamp(body.horizontal, -1.06, 1.06)
     }
   }
+  for (const [index, pad] of level.pads.entries()) if (pad.lever) holdBehind(level, state, pad, index, body)
 }
 
 // Whether a floor meets either end of a ramp, also when it runs on underneath.
@@ -367,9 +382,19 @@ function moveCrates(level, state, tracks) {
     const track = tracks.find((t) => drags(level, t, x, 0) && Math.abs(along(t, x, true) - feet) < 0.01)
     const grade = track?.oldGrade || 0
     let push = 0
+    // Whoever still climbs a ramp falls a little behind. The crate waits for them instead of sticking.
+    let followed = false
     for (const actor of state.players) {
       const dir = directionOf(actor.keys)
       const gap = (x - actor.left) * dir
+      if (actor.grounded && dir * box.horizontal > 0 && gap > 0 && gap < 44)
+        followed ||= tracks.some(
+          (ramp) =>
+            ramp.stone &&
+            ramp.slick &&
+            covers(ramp, actor.left) &&
+            Math.abs(actor.top - along(ramp, actor.left, true)) < 0.01,
+        )
       if (
         !dir ||
         !actor.grounded ||
@@ -383,14 +408,16 @@ function moveCrates(level, state, tracks) {
       push += dir
     }
     if (box.grounded) {
-      const slide = track?.ice || (track?.pivot && Math.abs(grade) > 0.15)
-      const friction = push ? 0.042 : slide ? 0.007 : 0.22
+      const slide = track?.slick || (track?.pivot && Math.abs(grade) > 0.15)
+      const slope = slide ? (gravity * grade) / (1 + grade * grade) : 0
+      const loose = slide ? Math.min(0.007, Math.abs(slope) / 2) : 0.007
+      const friction = push ? 0.042 : slide || followed ? loose : 0.22
       box.horizontal = approach(
         box.horizontal,
         speed * 0.58 * Math.sign(push),
         friction * Math.max(1, Math.abs(push)),
       )
-      if (slide) box.horizontal = clamp(box.horizontal + (gravity * grade) / (1 + grade * grade), -3, 3)
+      if (slide) box.horizontal = clamp(box.horizontal + slope, -3, 3)
     }
     const carry = (box.grounded && track?.shift?.(x)) || 0
     let target = clamp(x + box.horizontal + carry, 23, width - 23)
@@ -617,6 +644,11 @@ function rising(level, state, tracks) {
   return [...liftDecks(level, state.ticks), ...baskets].filter((deck) => deck.top < deck.previous)
 }
 
+// Whether these feet stand so little below a handle that it lifts them.
+function stepsOnto(handle, { top, grounded }, position) {
+  const lift = top - along(handle, position)
+  return grounded && covers(handle, position) && top <= handle.foot + 0.01 && lift > 0 && lift <= handleLift
+}
 const slipOff = (offset) =>
   (Math.sign(offset) * 1.4 * Math.max(0, Math.abs(offset) - actorRadius)) / ballRadius
 // Farther out than this, a ball is too steep to stand on.
@@ -643,24 +675,28 @@ function motion(level, state, role, keys, tracks) {
   const foot = actorRadius - 0.01
   const riding =
     ground &&
-    tracks.find(
+    (tracks.find(
       (t) => drags(level, t, player.left, foot) && Math.abs(player.top - along(t, player.left, true)) < 0.01,
-    )
+    ) ||
+      tracks.find((t) => t.foot && stepsOnto(t, player, player.left)))
   const tilt = riding?.oldGrade || 0
-  const icy = riding?.ice
+  const slippery = riding?.slick
   // Feet slide along in front of a heavy ball instead of stopping it dead.
   const rolledOver = state.balls.some((ball) => {
     const offset = player.left - ball.left
     const reach = playerClearance(ball, player.top)
     return reach && Math.abs(offset) < reach + 1 && ball.horizontal * Math.sign(offset) > 0.3
   })
-  if (icy) {
+  if (slippery) {
     const downhill = (gravity * tilt) / (1 + tilt * tilt)
     const uphill = direction * tilt < 0
     const thrust = direction * (uphill ? 0.046 : 0.055)
+    // The steeper it is, the more of a run-up is lost.
+    const climb = speed * (1 - 0.6 * Math.min(1, Math.abs(tilt) / 0.7))
+    const ascent = -Math.sign(tilt)
     player.horizontal = clamp(player.horizontal + downhill + thrust, -speed * 1.3, speed * 1.3)
-    if (uphill && player.horizontal * direction > speed * 0.53)
-      player.horizontal = approach(player.horizontal, direction * speed * 0.53, 0.07)
+    if (player.horizontal * ascent > climb)
+      player.horizontal = approach(player.horizontal, ascent * climb, 0.1)
   } else {
     const turning = direction * player.horizontal < 0
     let acceleration = ground ? 0.047 + (0.035 * Math.abs(player.horizontal)) / speed : 0.058
@@ -1044,6 +1080,15 @@ function motion(level, state, role, keys, tracks) {
       landed = true
     }
   }
+  for (const handle of tracks)
+    if (
+      handle.foot &&
+      covers(handle, target) &&
+      [start, target].some((spot) => stepsOnto(handle, player, spot))
+    ) {
+      next = Math.min(next, Math.max(along(handle, target), player.top - 2.4))
+      landed = true
+    }
   // The upper end of a short gate carries players, as it does balls.
   for (const [index, gate] of level.gates.entries())
     if (gate.length && state.gates[index] < 1) catchOn(gate.left - 16, 32, gate.top - gate.length)
@@ -1121,7 +1166,8 @@ function motion(level, state, role, keys, tracks) {
   player.grade = landed
     ? tracks.find((t) => covers(t, target) && Math.abs(next - along(t, target)) < 0.01)?.grade || 0
     : 0
-  player.sliding = !!icy && !direction && landed
+  // Holding the key against the slide does not make the legs run downhill either.
+  player.sliding = !!slippery && landed && (!direction || direction * player.horizontal < 0)
   if (ground && landed && !player.sliding) player.distance += Math.abs(target - start - carry)
   // Contact stays on the surface plane. Depth follows the feet as they wade in and out.
   player.pool = landed
@@ -1164,8 +1210,9 @@ export function advance(level, state, inputs) {
   moveCrates(level, state, tracks)
   if (state.balls.length)
     moveBalls(level, state, surroundings(level, state, tracks, before), gravity, width, height)
+  const walkable = [...tracks, ...handles(level, state)]
   for (const [role, player] of state.players.entries()) {
-    motion(level, state, role, inputs[role], tracks)
+    motion(level, state, role, inputs[role], walkable)
     if (player.top > height + 45 || (player.pool >= 0 && level.pools[player.pool].role !== role)) {
       state.dead = role
       return

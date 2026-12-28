@@ -393,15 +393,22 @@ test('a player starts a ball slowly, then runs behind it, in both directions', (
   }
 })
 test('a pushed ball climbs a ramp, and presses nobody into a wall', () => {
-  const level = scene({
-    floors: [ground, { left: 700, top: 540, width: 500, depth: 100 }],
-    ramps: [{ left: 600, top: 640, width: 100, end: 540, ceiling: false }],
-    balls: [{ left: 560, top: 640 }],
-  })
-  const { state, ball, players } = start(level)
-  place(players[0], 500)
-  run(level, state, 420, [2, 0])
-  assert.ok(ball.left > 800 && ball.top === 540, 'reached ' + ball.left + ',' + ball.top)
+  // The feet slip on a slope. One as steep as those in the levels takes no run-up, 45 degrees do.
+  for (const [from, rise] of [
+    [500, 85],
+    [400, 100],
+  ]) {
+    const crest = 640 - rise
+    const level = scene({
+      floors: [ground, { left: 700, top: crest, width: 500, depth: rise }],
+      ramps: [{ left: 600, top: 640, width: 100, end: crest, ceiling: false }],
+      balls: [{ left: 560, top: 640 }],
+    })
+    const { state, ball, players } = start(level)
+    place(players[0], from)
+    run(level, state, 420, [2, 0])
+    assert.ok(ball.left > 800 && ball.top === crest, 'reached ' + ball.left + ',' + ball.top)
+  }
   const corner = scene({ balls: [{ left: 80, top: 640 }] })
   const trapped = start(corner)
   place(trapped.players[0], 16)

@@ -120,33 +120,35 @@ const steps = [
   { left: 0, top: 580, width: 300, depth: 60 },
 ]
 const descent = { left: 300, top: 580, width: 70, end: 640, ceiling: false }
-test('a stone ramp is walked both ways at full speed without sliding or hopping', () => {
+test('a stone ramp is walked both ways without hopping, climbing is slow and nobody rests on it', () => {
   const level = scene({ floors: steps, ramps: [descent] })
   const state = begin(level)
   const walker = Object.assign(state.players[0], { left: 230, top: 580 })
   run(level, state, 90, [2, 0], () => assert.ok(walker.grounded))
   assert.equal(walker.top, 640)
   assert.equal(walker.horizontal, speed)
-  run(level, state, 130, [1, 0], () => assert.ok(walker.grounded))
+  let climbing = 0
+  run(level, state, 130, [1, 0], () => {
+    assert.ok(walker.grounded)
+    if (walker.top < 640 && walker.top > 580) climbing++
+  })
   assert.equal(walker.top, 580)
+  assert.ok(climbing > (1.4 * descent.width) / speed, 'climbed in ' + climbing)
   Object.assign(walker, { left: 335, top: 610, horizontal: 0 })
-  run(level, state, 120)
-  assert.equal(walker.left, 335)
-  assert.ok(Math.abs(walker.top - 610) < 0.01)
+  run(level, state, 120, [0, 0], () => assert.ok(walker.grounded))
+  assert.equal(walker.top, 640)
+  assert.ok(walker.left >= 370 && walker.horizontal === 0)
 })
-test('a crate can be pushed down and back up a stone ramp and rests on it', () => {
+test('a crate slides down a stone ramp by itself and can be pushed back up', () => {
   const level = scene({ floors: steps, ramps: [descent], crates: [{ left: 240, top: 580 }] })
   const state = begin(level)
   const [crate] = state.crates
   const pusher = Object.assign(state.players[0], { left: 190, top: 580 })
   for (let tick = 0; crate.left < 320 && tick < 200; tick++) advance(level, state, [2, 0])
-  run(level, state, 40)
-  const rest = crate.left
-  assert.ok(rest > 300 && rest < 370)
-  run(level, state, 60)
-  assert.equal(crate.left, rest)
-  run(level, state, 200, [2, 0])
+  assert.ok(crate.top > 580 && crate.top < 640)
+  run(level, state, 100)
   assert.equal(crate.top, 640)
+  assert.ok(crate.left >= 370 && crate.horizontal === 0)
   Object.assign(pusher, { left: crate.left + 60, top: 640, horizontal: 0 })
   run(level, state, 420, [1, 0])
   assert.equal(crate.top, 580)
@@ -256,7 +258,7 @@ test('a ramp leads onto the upper floor even when the lower floor runs on beneat
   })
   const state = begin(level)
   const walker = Object.assign(state.players[0], { left: 480 })
-  run(level, state, 70, [1, 0], () => assert.ok(walker.grounded))
+  run(level, state, 110, [1, 0], () => assert.ok(walker.grounded))
   assert.equal(walker.top, 580)
 })
 test('a jump under a ceiling does not end inside a rising platform', () => {

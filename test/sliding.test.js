@@ -218,7 +218,7 @@ test('a slope that leads up under a closed platform ends for the head at its und
           ),
         )
     }
-    // Whoever waits there can go on as soon as the platform is gone.
+    // Whoever leans there can go on once the platform is gone, but slides back down without a key.
     const state = start(level, { left: place(480, 0), top: 630, grounded: true })
     const [walker] = state.players
     run(level, state, 150, [uphill, 0])
@@ -226,7 +226,8 @@ test('a slope that leads up under a closed platform ends for the head at its und
     state.latches = 2
     run(level, state, 160)
     assert.equal(state.platforms[0].offset, hatch.travel)
-    run(level, state, 60, [uphill, 0])
+    assert.equal(walker.top, 640)
+    run(level, state, 200, [uphill, 0])
     assert.equal(walker.top, 540)
   }
 })
