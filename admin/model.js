@@ -108,10 +108,12 @@ function clean(key, o) {
   if (key === 'gates' || key === 'pads') {
     check(Number.isInteger(o.channel))
     const signal = { ...pos, channel: num(o.channel, 0, channels - 1) }
-    if (key === 'gates')
-      return (o.length ?? gateLength) === gateLength
-        ? signal
-        : { ...signal, length: num(o.length, 40, gateLength) }
+    if (key === 'gates') {
+      if ((o.length ?? gateLength) !== gateLength) signal.length = num(o.length, 40, gateLength)
+      // Only a gate that closes the space above its doorway carries the field, so older drafts stay as they were.
+      if (o.rises === true) signal.rises = true
+      return signal
+    }
     return { ...signal, lever: o.lever === true, rest: o.lever === true ? (o.rest === -1 ? -1 : 1) : 0 }
   }
   if (key === 'pools' || key === 'gems') {
@@ -315,6 +317,8 @@ export function validate(l) {
       if (key === 'lifts' && y < 151) add('Asansör için üstte 151 piksel bırak.', obj)
       if (key === 'gates' && !l.pads.some((p) => p.channel === obj.channel))
         add('Geçide aynı renkte bir kol veya düğme bağla.', obj)
+      if (key === 'gates' && obj.rises && y < 2 * (obj.length ?? gateLength))
+        add('Geçit yükselince alanın dışına çıkıyor.', obj)
       if (
         key === 'pads' &&
         ![...l.gates, ...(l.platforms || []), ...(l.fans || [])].some(

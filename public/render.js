@@ -371,6 +371,20 @@ function gateRoom(level, gate) {
     .filter((room) => room > 40)
   return Math.min(gateSpan(gate), ...rooms)
 }
+// The free spaces, from top to bottom, in which a rising gate shows above its doorway.
+function openingsAbove(level, gate, room, crest) {
+  const stones = level.floors
+    .filter((floor) => gate.left > floor.left && gate.left < floor.left + floor.width)
+    .sort((one, other) => one.top - other.top)
+  const openings = []
+  let from = crest
+  for (const { top, depth } of stones) {
+    if (top > from) openings.push([from, Math.min(top, gate.top - room)])
+    from = Math.max(from, top + depth)
+  }
+  if (from < gate.top - room) openings.push([from, gate.top - room])
+  return openings.filter(([upper, lower]) => lower > upper)
+}
 // A gate without stone above it keeps its frame inside its own opening.
 function gateFrame(level, gate) {
   const upper = gate.top - gateRoom(level, gate)
@@ -1049,6 +1063,10 @@ function mechanisms(level, state) {
     brush.beginPath()
     const room = gateRoom(level, gate)
     brush.rect(left - 20, top - room, 40, room)
+    // A gate that rises stays whole. Behind the stone it passes nobody sees it.
+    if (gate.rises)
+      for (const [upper, lower] of openingsAbove(level, gate, room, top - span - offset))
+        brush.rect(left - 20, upper, 40, lower - upper)
     brush.clip()
     const frame = gateFrame(level, gate)
     // Nothing holds this frame up once the gate is open, so it goes together with it.
@@ -1063,9 +1081,13 @@ function mechanisms(level, state) {
     }
     for (let segment = 0; segment < span / 23; segment++) {
       const row = top - 23 - segment * 23 - offset
-      if (row + 23 < top - room) break
+      if (!gate.rises && row + 23 < top - room) break
       box(left - 15, row, 30, 22, fade(row, 22, '#98835e', '#4c5146', '#202923'), 3, '#0a1715')
       box(left - 10, row + 4, 20, 3, metal[channel], 1)
+    }
+    if (gate.rises && offset) {
+      box(left - 15, top - span - offset, 30, 4, '#fff5b5', 1)
+      box(left - 15, top - span - offset + 4, 30, 2, metal[channel], 1)
     }
     if (offset > 0 && offset < room) {
       light(left, top - offset, 30, metal[channel] + '90')

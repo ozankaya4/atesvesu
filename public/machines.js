@@ -8,6 +8,16 @@ export const ballRadius = 16
 export const leverDuration = 36
 export const leverStrike = 28
 export const leverCatch = 21
+export const gateLength = 138
+// A gate in a low doorway has its own length.
+export const gateSpan = (gate) => gate.length ?? gateLength
+// The upper and the lower edge of a gate. An ordinary one goes up out of sight. One that rises stays whole
+// and closes the space above its doorway.
+export function gateEdges(gate, amount) {
+  const lower = gate.top - amount * gateSpan(gate)
+  return [(gate.rises ? lower : gate.top) - gateSpan(gate), lower]
+}
+export const gateStands = (gate, amount) => gate.rises || amount < 1
 const platformSpeed = 1.7
 const platformPull = 0.055
 export const along = (track, x, past = false) =>
@@ -106,7 +116,7 @@ export const ceilings = (level) => (level.ramps || []).filter((ramp) => ramp.cei
 export const deckAt = ({ left, top, sideways }, offset) =>
   sideways ? { left: left + offset, top } : { left, top: top + offset }
 
-function bodiesOf(state) {
+export function bodiesOf(state) {
   return [
     ...state.players.map((actor) => ({
       left: actor.left,
@@ -299,8 +309,7 @@ export function barriers(level, state, height, body) {
   }
   for (const box of state.crates) if (box !== body) add(box.left - 23, box.left + 23, box.top - 46, box.top)
   for (const [index, gate] of level.gates.entries()) {
-    const span = gate.length ?? 138
-    add(gate.left - 16, gate.left + 16, gate.top - span, gate.top - state.gates[index] * span)
+    add(gate.left - 16, gate.left + 16, ...gateEdges(gate, state.gates[index]))
   }
   return spans
 }

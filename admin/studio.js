@@ -447,7 +447,18 @@ function inspect() {
           ],
           Number(o.channel !== undefined),
         )
-      if (k === 'gates') panel += field('length', 'Yükseklik', o.length ?? gateLength, 40, gateLength)
+      if (k === 'gates')
+        panel +=
+          field('length', 'Yükseklik', o.length ?? gateLength, 40, gateLength) +
+          choice(
+            'rises',
+            'Açılınca',
+            [
+              [0, 'Yukarıda kaybolur'],
+              [1, 'Yukarıyı kapatır'],
+            ],
+            Number(!!o.rises),
+          )
       if (k === 'platforms') {
         const reach = travelLimit(o)
         panel +=
@@ -582,6 +593,9 @@ function bindFields(entry) {
         } else if (key === 'returns') {
           if (value) owner.channel = 0
           else delete owner.channel
+        } else if (key === 'rises') {
+          if (value) owner.rises = true
+          else delete owner.rises
         } else if (key === 'sideways') {
           if (value) owner.sideways = true
           else delete owner.sideways
@@ -869,6 +883,12 @@ function outline(e, color, active) {
     ctx.setLineDash([4 / scale, 4 / scale])
     const goal = deckAt(e.o, e.o.travel)
     ctx.strokeRect(goal.left, goal.top, w, h)
+    ctx.setLineDash([])
+  }
+  if (active && selection.length === 1 && e.k === 'gates' && e.o.rises) {
+    const length = e.o.length ?? gateLength
+    ctx.setLineDash([4 / scale, 4 / scale])
+    ctx.strokeRect(e.o.left - 16, e.o.top - 2 * length, 32, length)
     ctx.setLineDash([])
   }
   if (active && selection.length === 1 && e.k === 'pulleys') {
