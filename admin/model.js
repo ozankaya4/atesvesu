@@ -22,7 +22,7 @@ export const collections = [
 export const platformDepth = 22
 export const ballRadius = 16
 export const gateLength = 138
-export const channels = 6
+export const channels = 7
 const max = {
   floors: 160,
   slopes: 32,
