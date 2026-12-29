@@ -5,84 +5,156 @@ import { validate } from '../admin/model.js'
 import { begin, advance } from '../public/physics.js'
 import { design, player } from './play.js'
 
+const [left, right, jump] = [1, 2, 4]
 const yellow = 1
 const purple = 2
+const green = 4
 const lidTop = 583
 
 test('design 29 can be finished with every gem', () => {
   const level = design(29)
   assert.deepEqual(validate(level), [])
-  const { state, press, wait, until, finish } = player(level)
+  const { state, tick, finish } = player(level)
   const [fire, water] = state.players
   const [lid] = state.platforms
+  // Both play at the same time. A step is the keys to hold and what has to come true before the next step.
+  function together(...plans) {
+    const reached = [0, 0]
+    for (let time = 0; time < 2400; time++) {
+      const keys = plans.map((plan, role) => {
+        while (plan[reached[role]]?.[1](state.players[role])) reached[role]++
+        return plan[reached[role]]?.[0] || 0
+      })
+      if (plans.every((plan, role) => reached[role] >= plan.length)) return
+      tick(keys)
+    }
+    assert.fail('stuck at step ' + reached + ' ' + [fire, water].map(({ left, top }) => left + ',' + top))
+  }
+  const landed = (actor) => actor.grounded
+  const past = (left) => (actor) => actor.left > left
+  const before = (left) => (actor) => actor.left < left
+  const below = (top) => (actor) => actor.grounded && actor.top > top
   // Runs to the take-off, jumps there and keeps the direction held until the feet are down again.
-  function hop(role, direction, from) {
-    const steer = direction > 0 ? 2 : 1
-    until(role, steer, (actor) => actor.grounded && (actor.left - from) * direction >= 0)
-    for (let time = 0; time < 6; time++) press(role, steer | 4)
-    until(role, steer, (actor) => actor.grounded)
+  function hop(direction, from) {
+    const steer = direction > 0 ? right : left
+    let held = 0
+    return [
+      [steer, (actor) => actor.grounded && (actor.left - from) * direction >= 0],
+      [steer | jump, () => held++ >= 6],
+      [steer, landed],
+    ]
   }
-  // From the water at the bottom over the shelf at the wall up to the purple button.
-  function toPurple() {
-    hop(1, -1, 150)
-    hop(1, 1, 16)
-    hop(1, 1, 68)
-    until(1, 2, (actor) => actor.left > 158)
-    wait(60)
-    assert.ok(state.active & purple)
-  }
-  function fromPurple() {
-    until(1, 1, (actor) => actor.top > 520 && actor.grounded)
-    until(1, 2, (actor) => actor.left > 470)
-    hop(1, 1, 575)
-  }
-  // Water goes down on the left, through the pool that Fire cannot cross.
-  until(1, 1, (actor) => actor.left < 18 || actor.top > 250)
-  until(1, 2, (actor) => actor.left > 300)
-  until(1, 1, (actor) => actor.top > 600 && actor.grounded)
-  until(1, 2, (actor) => actor.left > 170)
-  toPurple()
-  assert.ok(lid.offset > 50)
-  // Fire crosses the poison and the three pools and wades down through the lava.
-  for (const from of [375, 565, 680, 930]) hop(0, 1, from)
-  until(0, 2, (actor) => actor.top > 220 && actor.grounded)
-  hop(0, -1, 1148)
-  hop(0, -1, 972)
-  until(0, 1, (actor) => actor.top > 300 && actor.grounded)
-  until(0, 2, (actor) => actor.top > 380 && actor.grounded)
-  until(0, 1, (actor) => actor.top > 500 && actor.grounded)
-  hop(0, -1, 700)
-  until(0, 1, (actor) => actor.top > 650 && actor.grounded)
-  until(0, 1, () => state.found)
-  until(0, 2, (actor) => actor.left > 524)
-  // The green button opens the chamber for Water, although the lid shuts above Fire.
-  fromPurple()
+  // From the water at the bottom over the shelf at the wall up to the purple button, and down again.
+  const toPurple = () => [
+    ...hop(-1, 150),
+    ...hop(1, 16),
+    ...hop(1, 68),
+    [right, past(158)],
+    [0, () => lid.offset === 56],
+  ]
+  const fromPurple = [
+    [left, below(520)],
+    [right, past(170)],
+  ]
+  const overTheTop = () => [...hop(1, 375), ...hop(1, 565), ...hop(1, 680)]
+  // Past the end of the ledge on the right, and then steering back in the air.
+  const besideTheLava = [
+    [left, before(832)],
+    [right, below(300)],
+    [right, past(885)],
+    [left, landed],
+  ]
+  // Over the wall, down behind it with the key let go, and with a run-up over the poison.
+  const overThePoison = () => [...hop(1, 575), [right, past(656)], [0, landed], ...hop(1, 715)]
+
+  // Water goes down on the left, through the pool that Fire cannot cross, and opens the lid for Fire.
+  together(
+    [
+      ...overTheTop(),
+      ...hop(1, 930),
+      [right, past(1172)],
+      [left, landed],
+      ...hop(-1, 1148),
+      ...hop(-1, 972),
+      ...besideTheLava,
+      [left, below(500)],
+      ...hop(-1, 725),
+      [left, below(650)],
+    ],
+    [
+      [left, (actor) => actor.left < 18 || actor.top > 250],
+      [right, past(300)],
+      [left, below(600)],
+      [right, past(170)],
+      ...toPurple(),
+    ],
+  )
+  // Fire stays on the green button while Water climbs back to the start and goes over the top to the lever.
+  together(
+    [
+      [left, () => state.found],
+      [right, past(524)],
+    ],
+    [
+      ...fromPurple,
+      ...hop(1, 175),
+      ...hop(1, 216),
+      ...hop(1, 335),
+      [right, past(410)],
+      ...hop(-1, 412),
+      [left, (actor) => actor.grounded && actor.left < 20],
+      ...hop(1, 14),
+      ...hop(1, 80),
+      ...overTheTop(),
+      [right, past(1125)],
+      [left, landed],
+      ...besideTheLava,
+      ...hop(-1, 812),
+      [left, before(540)],
+      ...hop(1, 540).slice(0, 2),
+      [right, past(575)],
+      [0, landed],
+      [right, past(655)],
+    ],
+  )
+  assert.ok(state.latches & yellow)
   assert.equal(lid.offset, 0)
-  until(1, 2, (actor) => actor.left > 770)
-  hop(1, -1, 775)
-  until(1, 1, (actor) => actor.left < 540)
-  hop(1, 1, 540)
-  until(1, 2, () => state.latches & yellow)
-  until(1, 1, (actor) => actor.top === 392 && actor.left < 570)
-  until(1, 2, (actor) => actor.left > 690)
-  until(1, 0, (actor) => actor.top === 563)
-  // Back to the purple button, so that Fire gets out again.
-  hop(1, -1, 700)
-  hop(1, -1, 520)
-  until(1, 1, (actor) => actor.left < 210)
-  toPurple()
-  until(0, 1, (actor) => actor.left < 500)
-  hop(0, 1, 496)
+  // Water jumps back over the lever and hurries to the purple button, so that Fire gets out again.
+  together(
+    [
+      [0, () => water.top > 500],
+      [left, before(500)],
+    ],
+    [
+      ...hop(-1, 661),
+      [left, (actor) => actor.top === 392],
+      [right, past(725)],
+      [left, landed],
+      ...hop(-1, 725),
+      ...hop(-1, 520),
+      [left, before(210)],
+      ...toPurple(),
+    ],
+  )
+  together(hop(1, 490), [])
   assert.equal(fire.top, lidTop)
-  hop(0, 1, 575)
-  until(0, 2, (actor) => actor.top >= 600 && actor.grounded)
-  hop(0, 1, 1025)
-  until(0, 2, (actor) => actor.top === 418)
-  hop(0, -1, 1175)
-  until(0, 1, (actor) => actor.left < 1056)
-  fromPurple()
-  until(1, 2, () => water.left > 1148 || state.finishedAt)
+  together(
+    [
+      ...overThePoison(),
+      ...hop(1, 1025),
+      [right, (actor) => actor.top === 418],
+      ...hop(-1, 1175),
+      [left, before(1056)],
+    ],
+    [
+      ...fromPurple,
+      [right, past(470)],
+      ...overThePoison(),
+      [right, () => water.left > 1148 || state.finishedAt],
+    ],
+  )
   finish()
+  assert.ok(state.finishedAt < level.par * 60, 'finished after ' + state.finishedAt)
 })
 
 const still = { horizontal: 0, velocity: 0, grounded: true }
@@ -138,15 +210,13 @@ test('every jump that design 29 asks for leaves room for the thumb', () => {
     [at(870, 108), 1, [1047, 1119, 106, 131]],
     [at(1165, 254), -1, [970, 1033, 231, 255]],
     [at(1025, 254), -1, [823, 879, 231, 233]],
-    // over the wall, the step and the lower poison, and back
+    // onto the wall, from its foot over the lower poison, and back over both
     [at(500, lidTop), 1, [596, 654, 544, 546]],
-    [at(598, 545), 1, [678, 812, 562, 564]],
-    [at(656, 601), 1, [678, 812, 562, 564]],
-    [at(720, 563), 1, [895, 1000, 600, 641]],
-    [at(940, 640), -1, [678, 812, 562, 564]],
-    [at(735, 563), -1, [596, 654, 544, 546]],
-    // up to the chamber, out of the cellar, to Fire's door and out of the cellar of Water's door
-    [at(795, 563), -1, [600, 712, 410, 486]],
+    [at(655, 600), 1, [899, 1000, 600, 641]],
+    [at(940, 640), -1, [640, 734, 588, 641]],
+    [at(715, 640), -1, [596, 654, 544, 546]],
+    // to the chamber, out of the cellar, to Fire's door and out of the cellar of Water's door
+    [at(840, 458), -1, [480, 712, 390, 486], green],
     [at(485, 668), 1, [479, 620, 582, 584], purple],
     [at(985, 608), 1, [1074, 1172, 417, 490], yellow],
     [at(1184, 418), -1, [990, 1118, 368, 370]],
@@ -159,6 +229,12 @@ test('every jump that design 29 asks for leaves room for the thumb', () => {
     [at(72, 455), 1, [95, 217, 370, 394]],
     [at(460, 392), 1, [560, 673, 322, 324]],
     [at(712, 346), 1, [830, 960, 320, 416]],
+    // from the bottom back up to the start: two ledges, the ramp below the hill, over the hill, off the spur
+    [at(130, 616), 1, [205, 249, 520, 560]],
+    [at(214, 552), 1, [250, 330, 420, 482]],
+    [at(270, 466), 1, [366, 440, 298, 343]],
+    [at(438, 298), -1, [100, 358, 243, 294]],
+    [at(70, 168), 1, [92, 200, 83, 101]],
   ]
   for (const role of [0, 1])
     for (const jump of role ? [...both, ...waterOnly] : both) {
@@ -190,7 +266,6 @@ const places = [
   at(1060, 562),
   at(985, 524),
   at(925, 640),
-  at(745, 563),
   at(690, 630),
   at(910, 414),
   at(640, 440),
@@ -212,49 +287,79 @@ test('from every place on the right of design 29 both players get back to the li
       }
 })
 
-test('nobody who runs on to the right over the wall of design 29 falls into the poison', () => {
+test('whoever turns round in time behind the wall or chamber of design 29 lands before the poison', () => {
   for (const role of [0, 1])
-    for (let from = 500; from <= 650; from += 5)
-      for (const jump of [0, 4]) {
-        if (from > 582 && from < 598) continue
-        const { level, state } = stage(only(role, at(from, from > 595 ? 545 : lidTop)))
+    for (const [from, latches, places] of [
+      [at(596, 545), 0, [655, 670, 685, 700, 715, 725]],
+      [at(625, 545), 0, [655, 670, 685, 700, 715, 725]],
+      [at(460, 392), yellow | green, [715, 725, 735, 745, 755]],
+      [at(570, 392), yellow | green, [715, 725, 735, 745, 755]],
+    ])
+      for (const place of places) {
+        const { level, state } = stage(only(role, from), latches)
         const actor = state.players[role]
-        for (let time = 0; time < 500 && state.dead < 0; time++)
-          press(level, state, role, 2 | (time < 6 ? jump : 0))
-        const where = [role, from, jump, actor.left, actor.top].join(' ')
-        // They stop at the wall, below the step or at the yellow gate.
-        assert.ok(state.dead < 0 && [596, 678, 1062].some((stop) => Math.abs(actor.left - stop) < 1), where)
-      }
-})
-
-test('whoever runs out of the chamber of design 29 lands on the step and can turn round there', () => {
-  for (const role of [0, 1])
-    for (let from = 456; from <= 575; from += 7)
-      for (const after of [0, 1, 2]) {
-        const { level, state } = stage(only(role, at(from, 392)), yellow | 4)
-        const actor = state.players[role]
-        let landed = 0
-        for (let time = 0; time < 500 && state.dead < 0; time++) {
-          landed ||= actor.grounded && actor.top === 563 && time
-          // With the key held the way goes on to the bank behind the poison.
-          press(level, state, role, landed && time > landed + 6 ? after : 2)
+        let turned = false
+        for (let time = 0; time < 400 && state.dead < 0; time++) {
+          turned ||= actor.left > place
+          press(level, state, role, turned ? left : right)
         }
-        assert.ok(landed && state.dead < 0, [role, from, after, actor.left, actor.top].join(' '))
+        const where = [role, from.left, place, actor.left, actor.top].join(' ')
+        assert.ok(turned && state.dead < 0 && Math.abs(actor.left - 654) < 1, where)
       }
 })
 
-test('Water of design 29 throws the lever with the key held and does not turn it back on the way out', () => {
-  for (const from of [460, 490, 520, 545, 565])
-    for (const hold of [40, 60, 300]) {
-      const { level, state } = stage(only(1, at(from, 392)))
+test('Water of design 29 climbs from the slope at the left wall onto the spur below the start', () => {
+  // Pressed against the wall, with a jump and the way to the right at the same time or later.
+  for (let late = 0; late <= 36; late += 4) {
+    const { level, state } = stage(only(1, at(16, 232)))
+    const water = state.players[1]
+    for (let time = 0; time < 30; time++) press(level, state, 1, left)
+    assert.ok(water.grounded && water.left < 20)
+    for (let time = 0; time < 9 || !water.grounded; time++)
+      press(level, state, 1, (time < late ? left : right) | (time < 6 ? jump : 0))
+    assert.ok(
+      water.left > 62 && water.left < 101 && water.top < 176,
+      late + ' ' + water.left + ',' + water.top,
+    )
+  }
+})
+
+test('Water of design 29 throws the lever going right and gets out by jumping back over it', () => {
+  // The key let go in the air, so that Water lands before the lever, or held, so that Water lands behind it.
+  for (const from of [510, 530, 550, 560])
+    for (const release of [575, 580, 585, 700]) {
+      const { level, state } = stage(only(1, at(from, 392)), green)
       const water = state.players[1]
-      for (let time = 0; time < 400; time++) {
-        const pause = time >= hold && time < hold + 20
-        press(level, state, 1, (pause ? 0 : 2) | (time >= 20 && time < 26 ? 4 : 0))
+      const where = () => [from, release, water.left, water.top].join(' ')
+      const run = (keys, done) => {
+        for (let time = 0; time < 300 && !done(); time++) press(level, state, 1, keys(time))
+        assert.ok(done() && state.dead < 0, where())
       }
-      assert.ok(state.latches & yellow, from + ' ' + hold + ' ' + water.left)
-      for (let time = 0; time < 200; time++) press(level, state, 1, 1)
-      assert.ok(state.latches & yellow && water.top === 392 && water.left < 500, from + ' ' + hold)
+      let released = false
+      run(
+        (time) => ((released ||= water.left > release) ? 0 : right) | (time < 6 ? jump : 0),
+        () => water.grounded && water.top === 323,
+      )
+      // The old side of the lever cannot be pushed any further to the left.
+      if (release === 700) {
+        assert.ok(water.left > 655, where())
+        run(
+          () => left,
+          () => water.left < 605,
+        )
+      }
+      assert.equal(state.latches & yellow, 0)
+      run(
+        () => right,
+        () => water.left > 655,
+      )
+      assert.ok(state.latches & yellow, where())
+      const thrown = structuredClone(state)
+      for (let time = 0; time < 200; time++) press(level, state, 1, left | (time < 6 ? jump : 0))
+      assert.ok(state.latches & yellow && water.top === 392 && water.left < 500, where())
+      // Whoever walks back instead of jumping turns the lever back.
+      for (let time = 0; time < 200; time++) press(level, thrown, 1, left)
+      assert.equal(thrown.latches & yellow, 0)
     }
 })
 
