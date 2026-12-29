@@ -102,7 +102,8 @@ function toast(message) {
   find('#toast').textContent = message
   toastTimer = setTimeout(() => (find('#toast').textContent = ''), 2900)
 }
-function tone(pitches, span = 0.09) {
+// Deep tones need more strength to be heard over the music.
+function tone(pitches, span = 0.09, strength = 1) {
   if (!sound || !audio || audio.state !== 'running') return
   pitches.forEach((pitch, index) => {
     const start = audio.currentTime + index * span
@@ -110,7 +111,7 @@ function tone(pitches, span = 0.09) {
       volume = audio.createGain()
     wave.type = 'sine'
     wave.frequency.value = pitch
-    volume.gain.setValueAtTime(0.085, start)
+    volume.gain.setValueAtTime(0.085 * strength, start)
     volume.gain.exponentialRampToValueAtTime(0.0001, start + span * 2.5)
     wave.connect(volume).connect(audio.destination)
     wave.start(start)
@@ -142,7 +143,7 @@ function motionCues(game, level, time) {
     if (!pool) continue
     const left = Math.max(pool.left + 8, Math.min(pool.left + pool.width - 8, actor.left))
     splashes.push({ left, top: pool.top, role: pool.role, born: time, out })
-    if (!out && game.dead < 0) tone(role ? [527, 830, 610] : [185, 236], 0.045)
+    if (!out && game.dead < 0) tone(role ? [527, 830, 610] : [185, 236], 0.045, role ? 1 : 2.2)
   }
   const puffs = effects ? effects.dust.filter((puff) => time - puff.born < 0.5) : []
   const falls = (game.balls || []).map((ball) => ({ left: ball.left, top: ball.top, speed: ball.velocity }))
@@ -150,7 +151,7 @@ function motionCues(game, level, time) {
     const lost = (effects?.falls[index]?.speed || 0) - Math.max(0, speed)
     if (lost < 2) continue
     puffs.push({ left, top, born: time, force: Math.min(1, lost / 6) })
-    tone([104, 62], 0.07)
+    tone([104, 62], 0.07, 1.4)
   }
   const strokes = game.leverTicks.slice()
   const loads = game.loads.slice()
@@ -160,13 +161,13 @@ function motionCues(game, level, time) {
   const doors = Number(fire.ready) + Number(water.ready)
   const closing = game.finishedAt && game.ticks - game.finishedAt >= closeAfter
   if (effects) {
-    if (bump > effects.bump) tone([153, 92], 0.047)
-    if (shove > effects.shove) tone([158, 124, 98], 0.087)
-    if (loads.some((t, i) => t > plateDwell && effects.loads[i] <= plateDwell)) tone([118, 99], 0.075)
+    if (bump > effects.bump) tone([153, 92], 0.047, 1.4)
+    if (shove > effects.shove) tone([158, 124, 98], 0.087, 1.4)
+    if (loads.some((t, i) => t > plateDwell && effects.loads[i] <= plateDwell)) tone([118, 99], 0.075, 1.65)
     const clicked = plateDwell + plateTravel - 1
-    if (loads.some((t, i) => t >= clicked && effects.loads[i] < clicked)) tone([142, 72], 0.081)
+    if (loads.some((t, i) => t >= clicked && effects.loads[i] < clicked)) tone([142, 72], 0.081, 1.65)
     if (strokes.some((tick, i) => tick >= leverStrike && effects.strokes[i] < leverStrike))
-      tone([145, 79, 56], 0.058)
+      tone([145, 79, 56], 0.058, 1.75)
     else if (game.active !== effects.active) tone([290, 410])
     if (doors > effects.doors) tone([440, 659, 880], 0.085)
     if (doors < effects.doors || (closing && !effects.closing)) tone([330, 196], 0.07)
@@ -392,7 +393,7 @@ function showRoom(message) {
     if (!frame.ticks) room.clock = readyAt
     updateHud(frame)
   } else updateFrame(room.game, 0)
-  if (room.game.dead >= 0) tone([220, 147, 98], 0.15)
+  if (room.game.dead >= 0) tone([220, 147, 98], 0.15, 1.7)
   if (room.paused) pauseMenu()
   // The server clears both inputs with every start.
   else if (carry && !room.local && localKeys) transmit()
@@ -494,7 +495,7 @@ function stepLocal(stamp, patience) {
     return true
   }
   if (game.found !== found) tone([880, 1320], 0.085)
-  if (game.dead !== dead) tone([220, 147, 98], 0.15)
+  if (game.dead !== dead) tone([220, 147, 98], 0.15, 1.7)
   updateHud(game)
 }
 // A hidden tab draws nothing and its timers run about once a second, or once a minute after a while.

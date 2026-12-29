@@ -2,7 +2,7 @@ import { rate } from './synth.js'
 import { pieces } from './pieces.js'
 
 // Below the sounds of the game, which tell the players something.
-const volume = 0.32
+export const volumes = { level: 0.23, rush: 0.16, finish: 0.25 }
 const fade = 0.7
 
 export const pieceFor = (level) => (level.kind === 'race' ? 'rush' : 'level')
@@ -42,14 +42,14 @@ export class Music {
     const loudness = this.context.createGain()
     source.buffer = recording
     source.loop = !!pieces[this.wanted].loop
-    loudness.gain.value = volume
+    loudness.gain.value = volumes[this.wanted]
     source.connect(loudness).connect(this.context.destination)
     source.start()
-    this.playing = { source, loudness }
+    this.playing = { source, loudness, volume: volumes[this.wanted] }
   }
   stop() {
     if (!this.playing) return
-    const { source, loudness } = this.playing
+    const { source, loudness, volume } = this.playing
     const now = this.context.currentTime
     loudness.gain.setValueAtTime(volume, now)
     loudness.gain.linearRampToValueAtTime(0, now + fade)
