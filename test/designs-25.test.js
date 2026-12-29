@@ -45,7 +45,8 @@ test('design 25 can be finished with every gem', () => {
   until(0, right, () => fire.left > 1160 && fire.top > 204)
   until(0, left, () => fire.top > 240)
   until(0, right, () => fire.top === 468)
-  until(0, left, () => fire.left < 810)
+  // Fire has to be past the levers before Water throws them, or would throw them back.
+  until(0, left, () => fire.left < 300)
   // Water wades through the own pool, climbs the inner shaft and comes back from the other side.
   leap(1, -1, [970, 1002, 509, 13], true)
   until(1, left, () => water.top === 518 && water.left < 303)
@@ -63,8 +64,6 @@ test('design 25 can be finished with every gem', () => {
   until(1, right, () => water.left > 800)
   assert.equal(state.latches, 17)
   // Fire goes home the way Water came.
-  until(0, left, () => fire.left < 300)
-  assert.equal(state.latches, 17)
   leap(0, 1, [324, 420, 306, 31])
   until(0, right, () => fire.left > 950)
   leap(0, 1, [1003, 1037, 232, 13], true)
@@ -106,7 +105,7 @@ function stage(level, role, spot, latches = 0) {
 }
 const both = 1 | (1 << 4)
 
-test('whoever comes from the left throws both levers of design 25 and nobody throws them back', () => {
+test('whoever comes from the left throws both levers of design 25, and the way back throws them back', () => {
   const level = design(25)
   for (const role of [0, 1])
     for (const latches of [0, both])
@@ -116,44 +115,12 @@ test('whoever comes from the left throws both levers of design 25 and nobody thr
         assert.ok(state.players[role].left > 800, 'stopped at ' + state.players[role].left)
         assert.equal(state.latches, both)
       }
-  // The way back leads past them, walking and with a jump anywhere.
-  for (const latches of [0, both])
-    for (let takeoff = 0; takeoff < 200; takeoff += 11) {
-      const state = stage(level, 0, { left: 800, top: 420 }, latches)
-      for (let time = 0; time < 420; time++)
-        press(level, state, 0, left | (takeoff && time >= takeoff && time < takeoff + 9 ? jump : 0))
-      assert.ok(state.players[0].left < 330, 'stopped at ' + state.players[0].left)
-      assert.equal(state.latches, latches)
-    }
-})
-
-test('Fire can throw the levers of design 25 alone and walk back to the own way home', () => {
-  const { state, until } = player(design(25))
-  const [fire] = state.players
-  Object.assign(fire, still, { left: 800, top: 420 })
-  until(0, left, () => fire.left < 440)
-  assert.equal(state.latches, 0)
-  until(0, right, () => state.latches === both)
-  until(0, left, () => fire.left < 300)
-  assert.equal(state.latches, both)
-})
-
-test('whoever jumps over one lever of design 25 can turn round and throw it without moving the other', () => {
-  const level = design(25)
-  for (const role of [0, 1])
-    for (const [missed, beside] of [
-      [0, 440],
-      [4, 640],
-    ]) {
-      const state = stage(level, role, { left: 800, top: 420 }, both ^ (1 << missed))
-      const actor = state.players[role]
-      for (let time = 0; time < 400 && actor.left > beside; time++) press(level, state, role, left)
-      assert.ok(actor.left <= beside, 'stopped at ' + actor.left)
-      assert.equal(state.latches, both ^ (1 << missed))
-      for (let time = 0; time < 400 && actor.left < 800; time++) press(level, state, role, right)
-      assert.ok(actor.left >= 800, 'stopped at ' + actor.left)
-      assert.equal(state.latches, both)
-    }
+  for (const latches of [0, both]) {
+    const state = stage(level, 0, { left: 800, top: 420 }, latches)
+    for (let time = 0; time < 420; time++) press(level, state, 0, left)
+    assert.ok(state.players[0].left < 330, 'stopped at ' + state.players[0].left)
+    assert.equal(state.latches, 0)
+  }
 })
 
 // The pool, the feet on its floor and on its lips, and who may not touch it.

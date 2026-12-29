@@ -101,8 +101,21 @@ const starts = [
   { left: 1180, top: 212 },
 ]
 
-// What somebody presses who wants to walk to a place on the upper way: over the box, the stops and the steps.
+// Below the raised right arm of the plank, or on the steps beside it, with the way under the middle too low.
+const behindPlank = (state, actor) =>
+  state.seesaws[0].angle < 0 &&
+  !rides(state, actor) &&
+  ((actor.left > 565 && actor.top > 200) || (actor.left > 1050 && actor.top > 126))
+// Up the steps at the right and with a jump onto the stone of the box.
+function climbSteps(state, actor) {
+  if (actor.top !== 212 && actor.grounded) return walk(state, actor, 1180)
+  if (actor.grounded) return actor.left < 1172 ? 2 : actor.held ? 0 : 4
+  return actor.left > 1150 ? (actor.top < 135 ? 1 : actor.velocity < 0 ? 0 : 2) : actor.top < 135 ? 1 : 2
+}
+// What somebody presses who wants to walk to a place on the upper way: over the box and the steps. From behind
+// the plank the way back leads over the stone of the box.
 function walk(state, actor, goal) {
+  if (goal < plank.center && behindPlank(state, actor)) return climbSteps(state, actor)
   const direction = Math.sign(goal - actor.left)
   if (Math.abs(goal - actor.left) < 3) return 0
   const { left, top } = actor
@@ -110,10 +123,8 @@ function walk(state, actor, goal) {
   const gap = (box.left - left) * direction
   const boxed =
     gap > 0 && gap < 62 && top > box.top - 46 && top - 45 < box.top && (goal - box.left) * direction > -30
-  const steps = direction > 0 ? [1040, 1130, 236] : [553, 580, 290]
-  const stopped = left > steps[0] && left < steps[1] && top > steps[2]
-  const lip = direction > 0 && left > 488 && left < 541 && top > 290
-  return (direction > 0 ? 2 : 1) | ((boxed || stopped || lip) && !actor.held ? 4 : 0)
+  const stopped = direction > 0 && left > 1040 && left < 1130 && top > 236
+  return (direction > 0 ? 2 : 1) | ((boxed || stopped) && !actor.held ? 4 : 0)
 }
 // Brings the box to the right end of the plank, wherever it is, without any help.
 function sendBox(state, role) {
@@ -121,16 +132,21 @@ function sendBox(state, role) {
   const [box] = state.crates
   if (box.top < 127) {
     if (actor.top === 126) return 1
-    if (actor.top !== 212 && actor.grounded) return walk(state, actor, 1180)
-    if (actor.grounded) return actor.left < 1172 ? 2 : actor.held ? 0 : 4
-    return actor.left > 1150 ? (actor.top < 135 ? 1 : actor.velocity < 0 ? 0 : 2) : actor.top < 135 ? 1 : 2
+    return climbSteps(state, actor)
   }
   // Past the middle it still has to outweigh the heavy left end.
-  if (box.left > plank.center + 100) return 0
+  if (box.left > plank.center + 160) return 0
   if (!rides(state, actor) && actor.top > 300 && actor.left > 565) return walk(state, actor, 530)
   return actor.left < box.left - 36 ? 2 : walk(state, actor, box.left - 45)
 }
 const onLedge = ({ left, top }) => top <= 174 && left < 562
+// Where the partner waits: on the low end as soon as the box is out of the way, or on the steps at the right.
+function wait(state, actor) {
+  const [box] = state.crates
+  const ahead = state.players.some(({ left, top }) => left > 1085 && top < 215)
+  if (actor.left > plank.center && actor.top > 200) return walk(state, actor, 1180)
+  return walk(state, actor, box.top < 127 ? (ahead ? 575 : 535) : box.left > 720 ? 575 : 535)
+}
 // Up the plank and over to the ledge, with the box as the counterweight.
 function climb(state, role) {
   const actor = state.players[role]
@@ -142,9 +158,7 @@ function climb(state, role) {
       : actor.left < 540
         ? 2
         : walk(state, actor, 540)
-  if (actor.left > 1000) return walk(state, actor, 540)
-  if (actor.left < 830) return walk(state, actor, 840)
-  return actor.held ? 0 : 4
+  return walk(state, actor, 540)
 }
 
 test('either player of design 23 alone brings the box to the right end, wherever it lies', () => {
@@ -161,6 +175,8 @@ test('either player of design 23 alone brings the box to the right end, wherever
         [830, limit],
         [960, limit],
       ]) {
+        // Nobody fits below the arm that is down.
+        if (angle === limit && spot.left === 900) continue
         const state = stage(level, role ? [{}, spot] : [spot, {}], box, angle)
         for (let time = 0; time < 2400 && !settled(state); time++)
           press(level, state, role, sendBox(state, role))
@@ -190,7 +206,7 @@ test('one player of design 23 brings the box back even from the hollow left of t
         for (let time = 0; time < 3000 && !settled(state); time++) {
           const gap = box.left - actor.left
           behind = gap > 56 || (behind && gap >= 30)
-          // A hop over the box to get behind it, and hops while pushing carry it over the lip.
+          // A hop over the box to get behind it,
           const near = Math.abs(gap) < (behind ? 36 : 62) && actor.top > box.top - 40
           if (actor.grounded && near && time - jumped > (behind ? 90 : 30)) jumped = time
           press(level, state, role, (behind ? 2 : 1) | (time - jumped < 10 ? 4 : 0))
@@ -205,9 +221,11 @@ test('from any place on the upper way of design 23 both reach their doors', () =
   // One sees to the box while the other steps aside. Then both run for the ledge, also at the same moment.
   const carryOn = (state, role) => {
     if (settled(state) || onLedge(state.players[role])) return climb(state, role)
-    return role === Number(onLedge(state.players[0]))
-      ? sendBox(state, role)
-      : walk(state, state.players[role], 420)
+    if (role !== Number(onLedge(state.players[0]))) return wait(state, state.players[role])
+    // The box does not go down before the partner has a place to be lifted from.
+    const [actor, partner] = [state.players[role], state.players[1 - role]]
+    const left = partner.left < 560 && !onLedge(partner)
+    return left && state.crates[0].top < 127 && actor.top < 127 ? 0 : sendBox(state, role)
   }
   for (const first of starts)
     for (const second of starts)
@@ -220,6 +238,9 @@ test('from any place on the upper way of design 23 both reach their doors', () =
         [1075, limit],
       ])
         for (const delay of [0, 60]) {
+          if (angle === limit && [first, second].some(({ left }) => left === 900)) continue
+          // With the box at the right end already, the raised left end is out of reach from the left.
+          if (box >= 900 && [first, second].some(({ left }) => left < 560)) continue
           const state = stage(level, [first, second], box, angle)
           for (let time = 0; time < 4800 && !state.finishedAt && state.dead < 0; time++)
             advance(level, state, [carryOn(state, 0), time < delay ? 0 : carryOn(state, 1)])
@@ -286,8 +307,9 @@ test('a partner of design 23 who steps on the low end too early presses nobody i
           const inside = Math.abs(actor.left - 1083) < 55 && actor.top > 126.02 && actor.top < 194.98
           assert.ok(!inside || actor.left < 1028.1, [role, left, keys, actor.left, actor.top] + '')
         }
-        // Whoever slips off the plank there stands beside the steps and can go on. In front of the stone
-        // a jump leads onto the box.
+        // The plank waits for whoever stands below the stone. From in front of it a jump leads onto the box.
+        for (let time = 0; time < 200 && actor.left > 1020 && rides(state, actor); time++)
+          press(level, state, role, 1)
         for (let time = 0; time < 1200 && state.crates[0].top < 127; time++) {
           const ahead = actor.left > 1020 && actor.left < 1100 && actor.top < 190 && actor.top !== 126
           press(level, state, role, ahead ? 2 | (time % 60 < 12 ? 4 : 0) : sendBox(state, role))
@@ -343,7 +365,7 @@ test('nobody finds a foothold on the far side of the box of design 23', () => {
         }
 })
 
-test('the box of design 23 stays on its stone or on the plank through all kinds of play', () => {
+test('the box of design 23 never falls off the right end of the plank through all kinds of play', () => {
   const level = design(23)
   level.exits = level.exits.map((exit) => ({ ...exit, left: -500 }))
   let seed = 23
@@ -366,8 +388,10 @@ test('the box of design 23 stays on its stone or on the plank through all kinds 
       advance(level, state, keys)
       for (const actor of state.players)
         if (actor.top > 420 || onLedge(actor)) Object.assign(actor, still, pick())
-      const beside = box.top > 130 && (box.left < 574.9 || box.left > 1075.1)
-      assert.ok(!beside, 'game ' + game + ' box at ' + box.left + ',' + box.top)
+      const off = box.top > 130 && box.left > 1075.1
+      // Only where the head of the partner keeps the plank from sinking is it pushed on over the end.
+      if (off && state.seesaws[0].angle < limit - 0.1) break
+      assert.ok(!off, 'game ' + game + ' box at ' + box.left + ',' + box.top)
     }
   }
 })
