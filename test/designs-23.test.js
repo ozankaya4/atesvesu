@@ -19,13 +19,13 @@ function crossPoison({ leap, until }, role) {
 function runBack({ leap, until }, role) {
   leap(role, -1, [960, 1080, 454], true)
   if (role) {
-    until(1, 1, (actor) => actor.left < 745)
-    leap(1, -1, [600, 745, 454], true)
-    until(1, 1, (actor) => actor.left < 190)
-    leap(1, -1, [100, 190, 460, 30], true)
+    until(1, 1, (actor) => actor.left < 640)
+    leap(1, -1, [540, 600, 425, 20], true)
   } else {
-    until(0, 1, (actor) => actor.left < 640)
-    leap(0, -1, [540, 600, 425, 20], true)
+    until(0, 1, (actor) => actor.left < 745)
+    leap(0, -1, [600, 745, 454], true)
+    until(0, 1, (actor) => actor.left < 190)
+    leap(0, -1, [100, 190, 460, 30], true)
   }
   until(role, 1, (actor) => actor.left < 52)
 }
