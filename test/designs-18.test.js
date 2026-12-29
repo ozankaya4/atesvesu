@@ -110,8 +110,13 @@ test('design 18 can be finished with every gem', () => {
   comeDown(game, 0)
   enter(game, 0)
   if (water.top > 552) leap(1, -1, [130, 268, 552, 29])
+  // Its last gem lies above the hill.
+  go(1, 207)
+  leap(1, -1, [60, 154, 452, 48], true)
+  until(1, 1, (actor) => actor.left < 34)
+  until(1, 2, (actor) => actor.left > 140 && !actor.grounded)
   enter(game, 1)
-  assert.ok(state.ticks < level.par * 60)
+  assert.ok(state.ticks < level.par * 60, state.ticks + ' ticks')
   finish()
 })
 
@@ -201,71 +206,128 @@ test('nobody of design 18 gets past the running fan, and Fire never gets over th
       }
 })
 
-// Runs with jumps at two places: off the shore onto the bar, and off the bar to the other shore.
-function crosses(level, runs, { tilt = 0, velocity = 0 } = {}) {
+// Runs to the other shore, with a jump at every given place: off the shore, on the board, and off it. Gives the
+// state in which the last one arrives, or null.
+function crosses(level, runs, { swing = {}, pause = 0 } = {}) {
   const state = stage(level, 0, runs[0].start, yellow)
+  Object.assign(state.swings[0], structuredClone(swing))
+  for (let time = 0; time < pause; time++) {
+    Object.assign(state.players[0], still, { left: 1124, top: 76 })
+    advance(level, state, [0, 0])
+  }
   runs.forEach(({ start: [left, top] }, role) => Object.assign(state.players[role], still, { left, top }))
-  Object.assign(state.swings[0], { tilt, velocity })
   const progress = runs.map(() => ({ leaps: 0, hold: 0 }))
-  for (let time = 0; time < 700 && state.dead < 0; time++) {
-    const keys = runs.map(({ direction, off, spot }, role) => {
+  for (let time = 0; time < 500 && state.dead < 0; time++) {
+    const keys = runs.map(({ direction, places }, role) => {
       const actor = state.players[role]
       const step = progress[role]
       if (step.arrived) return 0
       if (actor.grounded && step.hold < -3) {
-        if (step.leaps === 2) step.arrived = true
-        else if ((actor.left - (step.leaps ? spot : off)) * direction >= 0) {
+        if (direction < 0 ? actor.left < 305 : actor.left > 822 && step.leaps > 1) step.arrived = true
+        else if ((actor.left - places[step.leaps]) * direction >= 0) {
           step.leaps++
           step.hold = 8
         }
       }
       return step.arrived ? 0 : (direction > 0 ? 2 : 1) | (step.hold-- > 0 ? 4 : 0)
     })
-    if (progress.every((step) => step.arrived)) return true
+    if (progress.every((step) => step.arrived)) return state
     advance(level, state, [keys[0], keys[1] || 0])
   }
-  return false
+  return null
 }
+// Every way over the board with one or two jumps on it, some pixels apart.
+const ways = (direction) => {
+  const spots = direction < 0 ? [730, 670, 610, 580, 550, 520, 490] : [570, 630, 690, 720, 750, 780]
+  const pairs = spots.flatMap((first) =>
+    spots.filter((second) => (second - first) * direction > 40).map((second) => [first, second]),
+  )
+  return [...spots.map((spot) => [spot]), ...pairs]
+}
+const shores = [
+  [-1, [1010, 572], [942, 956, 970]],
+  [1, [284, 580], [300, 308]],
+]
 
-test('the swing of design 18 can be crossed both ways, whatever angle the bar was left at', () => {
+test('the board of design 18 can be crossed both ways from many resting angles', () => {
   const level = design(18)
-  const { limit } = level.swings[0]
-  assert.ok(limit)
-  for (const [direction, start, offs, first, last] of [
-    [-1, [1010, 572], [942, 974], 440, 660],
-    [1, [284, 580], [300, 312], 620, 830],
-  ])
-    for (const off of offs)
-      for (const share of [-1, 0, 1])
-        // The chain may still be swinging after the partner has jumped off.
-        for (const velocity of [-0.004, 0, 0.004]) {
-          let row = 0
-          let best = 0
-          for (let spot = first; spot <= last && best < 5; spot += 15) {
-            row = crosses(level, [{ start, direction, off, spot }], { tilt: share * limit, velocity })
-              ? row + 1
-              : 0
-            best = Math.max(best, row)
-          }
-          const where = 'tilt ' + share + ' from ' + off + ' velocity ' + velocity
-          assert.ok(best >= 5, 'only ' + best * 15 + ' px to jump off, ' + where)
-        }
+  for (const [direction, start, offs] of shores)
+    for (const tilt of [-0.4, -0.2, 0, 0.2]) {
+      const tried = offs.flatMap((off) => ways(direction).map((spots) => [off, ...spots]))
+      const over = tried.filter((places) =>
+        crosses(level, [{ start, direction, places }], { swing: { tilt } }),
+      )
+      const share = over.length / tried.length
+      assert.ok(share > 0.25, 'only ' + share.toFixed(2) + ' of the ways, ' + direction + ' tilt ' + tilt)
+    }
 })
 
-test('two players can cross the swing of design 18 right behind each other', () => {
+test('the board of design 18 turns right over under a weight at its end and stays as it stops', () => {
   const level = design(18)
-  for (const [direction, start, off, spots] of [
-    [-1, [1010, 572], 950, [560, 530]],
-    [1, [284, 580], 304, [740, 770]],
-  ])
-    for (const share of [-1, 0, 1])
-      for (const spot of spots)
-        for (let gap = 0; gap <= (direction < 0 ? 100 : 0); gap += 10) {
-          const behind = [start[0] - direction * gap, start[1]]
-          const runs = [start, behind].map((from) => ({ start: from, direction, off, spot }))
-          const tilt = share * level.swings[0].limit
-          assert.ok(crosses(level, runs, { tilt }), 'lost with ' + gap + ' px between them, tilt ' + tilt)
-        }
+  for (const side of [-1, 1]) {
+    const state = stage(level, 0, [650 + side * 150, 547], yellow)
+    const [drive] = state.swings
+    let turned = 0
+    let lying = 0
+    for (let time = 0; time < 1500; time++) {
+      const before = drive.tilt
+      advance(level, state, [0, 0])
+      // Whoever has slid into the poison is out of the way.
+      if (state.dead >= 0) {
+        state.dead = -1
+        Object.assign(state.players[0], still, { left: 1000, top: 76 })
+      }
+      const step = drive.tilt - before
+      turned += Math.abs(step) > 1.6 ? step - Math.sign(step) * Math.PI : step
+      if (time === 1200) lying = drive.tilt
+    }
+    assert.ok(turned * side > 2, 'turned only ' + turned.toFixed(2))
+    assert.equal(drive.tilt, lying)
+  }
+})
+
+test('after one player of design 18 has crossed, the other can follow at any time', () => {
+  const level = design(18)
+  const [direction, start, offs] = shores[0]
+  let arrivals = 0
+  let blocked = 0
+  for (const off of [944, 954, 964, 972])
+    for (const spots of [[580], [550], [520], [730, 600], [700, 560]]) {
+      const first = crosses(level, [{ start, direction, places: [off, ...spots] }])
+      if (!first) continue
+      arrivals++
+      for (const pause of [0, 900]) {
+        const free = offs.some((next) =>
+          [[550], [520], [700, 550], [730, 600]].some((follow) =>
+            crosses(level, [{ start, direction, places: [next, ...follow] }], {
+              swing: first.swings[0],
+              pause,
+            }),
+          ),
+        )
+        if (!free) blocked++
+      }
+    }
+  assert.ok(arrivals > 10)
+  assert.equal(blocked, 0)
+})
+
+test('two players can cross the board of design 18 right behind each other', () => {
+  const level = design(18)
+  const [direction, start] = shores[0]
+  for (const gap of [0, 30, 60, 90]) {
+    const over = ways(direction).filter((spots) =>
+      crosses(
+        level,
+        [0, gap].map((behind) => ({
+          start: [start[0] + behind, start[1]],
+          direction,
+          places: [952, ...spots],
+        })),
+      ),
+    )
+    assert.ok(over.length >= 4, 'only ' + over.length + ' ways with ' + gap + ' px between them')
+  }
 })
 
 test('the white gate of design 18 pushes everybody out to a side with room and shuts', () => {

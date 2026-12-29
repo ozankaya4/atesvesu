@@ -485,7 +485,10 @@ export function sidewind(level, state, body, feet, tall) {
 // A chain with a bar that is pinned to its end by the middle. The chain swings to and fro, and the
 // bar turns freely round the pin: any weight beside the middle tips it over, farther and farther.
 // Positive angles swing the chain to the right. A positive tilt lowers the right end of the bar.
-const barMass = 1.8
+// A bar of the usual length weighs 1.8 players. A longer one weighs more, so that a step beside the middle does
+// not throw it over at once, and once it turns it runs on for longer.
+const longer = ({ width }) => Math.max(1, width / 115)
+const massOf = (chain) => 1.8 * longer(chain)
 const swingLimit = 0.62
 const spinLimit = 0.06
 // A bar steeper than this gives no foothold.
@@ -525,6 +528,7 @@ function moveSwing(level, state, index, gravity) {
   const drive = state.swings[index]
   const { width } = chain
   const drop = chain.drop + boardHalf
+  const barMass = massOf(chain)
   // A server that is still running the previous release sends no tilt.
   drive.tilt ??= drive.spin = 0
   const before = swingBar(chain, drive.angle, drive.tilt)
@@ -562,7 +566,8 @@ function moveSwing(level, state, index, gravity) {
     0.03,
   )
   drive.spin = clamp((drive.spin + (torque + turn) / inertia) * 0.998, -spinLimit, spinLimit)
-  drive.spin -= clamp(drive.spin, -pinDrag, pinDrag)
+  const drag = pinDrag / Math.sqrt(longer(chain))
+  drive.spin -= clamp(drive.spin, -drag, drag)
   const { tilt } = drive
   stopAtEnds(drive, 'angle', swingLimit)
   drive.tilt += drive.spin
@@ -621,8 +626,8 @@ export function meetBoards(level, state, body, { radius, tall, fits }) {
     const { angle, tilt } = drive
     const pin = swingPin(chain, angle)
     const reach = chain.width / 2 - boardHalf
-    if (Math.abs(body.left - pin.left) > chain.width / 2 + radius || Math.abs(body.top - pin.top) > 140)
-      continue
+    const across = Math.abs(body.left - pin.left)
+    if (across > chain.width / 2 + radius || Math.abs(body.top - pin.top) > chain.width / 2 + 83) continue
     const bar = swingBar(chain, angle, tilt)
     if (footing(tilt) && covers(bar, body.left) && body.top <= along(bar, body.left) + 0.01) continue
     const spine = [
@@ -641,6 +646,7 @@ export function meetBoards(level, state, body, { radius, tall, fits }) {
     const arm = [spot[0] + boardHalf * normal[0] - pin.left, spot[1] + boardHalf * normal[1] - pin.top]
     const length = chain.drop + boardHalf
     const swing = [Math.cos(angle), -Math.sin(angle)]
+    const barMass = massOf(chain)
     const inertia = (barMass * chain.width ** 2) / 12
     const lever = arm[0] * normal[1] - arm[1] * normal[0]
     const pull = swing[0] * normal[0] + swing[1] * normal[1]
