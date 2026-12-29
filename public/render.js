@@ -419,7 +419,7 @@ function openingsAbove(level, gate, room, crest) {
   if (from < gate.top - room) openings.push([from, gate.top - room])
   return openings.filter(([upper, lower]) => lower > upper)
 }
-// The face of the slope a sinking gate stands on, which may consist of several ramps in a row.
+// The face of the slope a gate stands on, which may consist of several ramps in a row.
 // The foot of the gate reaches into the stone there. Undefined on level ground.
 function slopeUnder(level, gate) {
   const ramps = (level.ramps || []).filter((ramp) => !ramp.ceiling)
@@ -1134,6 +1134,14 @@ function gateSegment(left, row, channel) {
   box(left - 15, row, 30, 22, fade(row, 22, '#98835e', '#4c5146', '#202923'), 3, '#0a1715')
   box(left - 10, row + 4, 20, 3, metal[channel], 1)
 }
+// The space over a slope, up to the given height, as a path to clip to.
+function aboveSlope(face, left, crest) {
+  brush.moveTo(left - 20, crest)
+  brush.lineTo(left + 20, crest)
+  for (let position = left + 20; position >= left - 20; position -= 2)
+    brush.lineTo(position, Math.max(crest, face(position)))
+  brush.closePath()
+}
 // It stays whole on its way down. The stone it passes hides it.
 function sinkingGate(level, gate, amount) {
   const { left, top, channel } = gate
@@ -1141,14 +1149,8 @@ function sinkingGate(level, gate, amount) {
   brush.save()
   brush.beginPath()
   const face = slopeUnder(level, gate)
-  if (face) {
-    const crest = upper - 1
-    brush.moveTo(left - 20, crest)
-    brush.lineTo(left + 20, crest)
-    for (let position = left + 20; position >= left - 20; position -= 2)
-      brush.lineTo(position, Math.max(crest, face(position)))
-    brush.closePath()
-  } else brush.rect(left - 20, upper - 1, 40, Math.max(0, top - upper + 1))
+  if (face) aboveSlope(face, left, upper - 1)
+  else brush.rect(left - 20, upper - 1, 40, Math.max(0, top - upper + 1))
   for (const [from, to] of openingsBelow(level, gate)) brush.rect(left - 20, from, 40, to - from)
   brush.clip()
   for (let row = lower - 23; row > upper - 23; row -= 23) gateSegment(left, row, channel)
@@ -1198,7 +1200,9 @@ function mechanisms(level, state) {
     brush.save()
     brush.beginPath()
     const room = gateRoom(level, gate)
-    brush.rect(left - 20, top - room, 40, room)
+    const face = gate.rises && slopeUnder(level, gate)
+    if (face) aboveSlope(face, left, top - room)
+    else brush.rect(left - 20, top - room, 40, room)
     // A gate that rises stays whole. Behind the stone it passes nobody sees it.
     if (gate.rises)
       for (const [upper, lower] of openingsAbove(level, gate, room, top - span - offset))
