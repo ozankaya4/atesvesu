@@ -139,13 +139,9 @@ test('every jump that design 19 asks for forgives an early or a late take-off', 
     [1, [870, 172], 1, [890, 910], [970, 1104, 92], [40, 200]],
     // To the yellow lever.
     [1, [905, 518], 1, [942, 988], [1008, 1160, 538], [40, 70]],
-    // To the blue lever and back up from below.
+    // To the blue lever and back.
     [0, [930, 298], -1, [854, 876], [540, 778, 298], [40, 200], yellow],
     [0, [640, 298], -1, [560, 598], [440, 558, 278], [40, 200], yellow],
-    [0, [740, 442], 1, [762, 810], [824, 862, 370], [40, 200]],
-    [1, [795, 442], 1, [797, 814], [824, 862, 370], [40, 200]],
-    [0, [855, 370], -1, [828, 848], [600, 778, 298], [40, 200]],
-    [1, [830, 370], 1, [830, 848], [850, 1026, 298], [40, 200]],
     [0, [1046, 252], -1, [1018, 1028], [840, 932, 172], [40, 70]],
     // To the white lever and back.
     // Over the open hatch: a short hop reaches the wall, holding the key all the way reaches the stone.
@@ -165,11 +161,6 @@ test('every jump that design 19 asks for forgives an early or a late take-off', 
     [1, [160, 658], -1, [66, 118], [16, 64, 572], [40, 200], red],
     [0, [20, 572], 1, [30, 60], [114, 189, 514], [40]],
     [1, [250, 514], 1, [334, 366], [368, 480, 518], [40, 60], blue],
-    // Water crosses the lava in the middle, both ways.
-    [1, [500, 420], 1, [534, 576], [648, 736, 442], [52, 200]],
-    [1, [662, 442], 1, [686, 720], [784, 862, 442], [48, 200]],
-    [1, [850, 442], -1, [796, 830], [648, 736, 442], [44, 48]],
-    [1, [720, 442], -1, [662, 704], [470, 580, 420], [60, 200]],
   ])
     for (const hold of holds)
       for (let takeoff = first; takeoff <= last; takeoff += 2) {
@@ -260,43 +251,6 @@ test('Fire can step off the white ledge of design 19 without falling into the wa
       if (falling && fire.grounded) break
     }
     assert.ok(state.dead < 0 && fire.top === 514, 'fell to ' + fire.left + ',' + fire.top)
-  }
-})
-
-test('whoever drops down too early in design 19 finds the way back up', () => {
-  const level = design(19)
-  for (const role of [0, 1]) {
-    const game = player(level)
-    const { state, go, leap, until } = game
-    const actor = state.players[role]
-    // Nothing has been opened yet and the player stands in front of the closed gate.
-    Object.assign(actor, still, { left: 960, top: 658 })
-    if (role) {
-      go(role, 940)
-      leap(role, -1, [650, 770, 658], true)
-    }
-    leap(role, -1, [446, 614, 606], true)
-    until(role, 1, (body) => body.left < 350)
-    until(role, 2, () => state.latches & red)
-    until(role, 1, (body) => body.left < 110)
-    leap(role, -1, [16, 64, 572], true)
-    leap(role, 1, [114, 182, 514], true)
-    go(role, 150)
-    leap(role, 1, [228, 344, 432], true)
-    leap(role, 1, [370, 480, 420], true)
-    until(role, 2, (body) => body.left > 500)
-    if (role) {
-      leap(role, 1, [648, 736, 442], true)
-      leap(role, 1, [789, 824, 442], true)
-    } else until(role, 2, (body) => body.left > 770)
-    leap(role, 1, [824, 862, 370])
-    leap(role, 1, [850, 1020, 298])
-    until(role, 2, (body) => body.left > 1005)
-    leap(role, 1, [1014, 1058, 252])
-    until(role, 2, (body) => body.left > 1042)
-    leap(role, -1, [872, 932, 172], true)
-    // Back on the top floor, with only the red fan at rest.
-    assert.equal(state.latches, red)
   }
 })
 

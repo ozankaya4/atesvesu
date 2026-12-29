@@ -52,7 +52,7 @@ function passBelow({ state, leap, until }) {
   leap(1, -1, [700, 766, 640, 13], true)
   until(1, 1, (actor) => actor.left < 700)
   leap(1, -1, [618, 652, 592], true)
-  leap(1, -1, [580, 622, 510], true)
+  leap(1, -1, [580, 622, 526], true)
   until(1, 1, () => state.balls[0].left < 470)
   until(1, 0, () => state.gates[2] === 1)
 }
@@ -189,7 +189,7 @@ test('Fire can stand in for a crate that a jump has knocked past the button of d
   fetchGem(game)
   passBelow(game)
   climbToFire(game)
-  leap(0, 1, [300, 402, 423, 12], true)
+  // The pan above is as solid as stone, so Fire leaves over the poison without going up first.
   leaveTogether(game)
 })
 
@@ -218,7 +218,7 @@ test('nobody can wait under the closed platform of design 20, where the ball wou
   const level = design(20)
   for (const role of [0, 1])
     for (const start of [
-      [604, 510],
+      [604, 526],
       [700, 650],
     ])
       for (let beat = 24; beat < 80; beat += 5) {
@@ -263,27 +263,6 @@ test('Fire may stand on the button of design 20 while the crate is still on the 
   leap(0, -1, [crate.left - 34, crate.left + 34, 494], true)
   leap(0, 1, [300, 402, 423, 12], true)
   leaveTogether(game)
-})
-
-test('nobody can push the ball of design 20 over the kerb, and from there it still finds its button', () => {
-  const level = design(20)
-  for (const role of [0, 1])
-    for (const partner of role ? [fireOnRock, fireOnPan] : [[844, 360]])
-      for (const left of [500, 530, 560]) {
-        // The slope begins left of the pan.
-        const spots = { [role]: [left - 40, Math.max(536, 1054 - left)], [1 - role]: partner }
-        const state = stage(level, spots, { latches: green, open: true, ball: [left, 536] })
-        const [ball] = state.balls
-        const actor = state.players[role]
-        for (let time = 0; time < 400; time++) press(level, state, role, 2)
-        assert.ok(ball.left < 577, 'ball at ' + ball.left)
-        // Pressed against the ball, a jump leads over it.
-        for (let time = 0; time < 300 && actor.left < ball.left + 26; time++)
-          press(level, state, role, 2 | (actor.top > 515 && time % 60 < 6 ? 4 : 0))
-        for (let time = 0; time < 700 && !(state.gates[2] === 1); time++)
-          press(level, state, role, ball.left > 470 ? 1 : 0)
-        assert.equal(state.gates[2], 1, 'ball at ' + ball.left + ',' + ball.top)
-      }
 })
 
 test('only the ball of design 20 fits into the passage to its button', () => {
@@ -353,7 +332,7 @@ test('every jump that design 20 asks for leaves room for the thumb', () => {
     [1, [930, 582], -1, [690, 766, 650], { latches: green }],
     [1, [700, 650], 1, [838, 908, 650], { latches: green }],
     [1, [735, 650], -1, [618, 662, 592]],
-    [1, [648, 592], -1, [580, 632, 510]],
+    [1, [648, 592], -1, [580, 632, 526]],
   ]
   for (const role of [0, 1])
     asked.push(

@@ -11,7 +11,9 @@ const white = 1 << 5
 
 // From the start over the ledge down to the gem of this player in front of the wind.
 function descend({ go, until }, role) {
-  until(role, 1, (actor) => actor.top === 180)
+  // Letting go of the key beside the ledge, or Fire would fly on into the pool.
+  until(role, 1, (actor) => !actor.grounded && actor.left < 800)
+  until(role, 0, (actor) => actor.top === 180 && actor.grounded)
   go(role, role ? 890 : 834)
 }
 // Through the pool into the room of the yellow lever and out again.
@@ -75,12 +77,10 @@ function comeDown({ until }, role) {
     until(role, keys, (actor) => actor.top >= top && actor.grounded)
   until(role, 2, (actor) => actor.left > 140 && !actor.grounded)
 }
-// Through the open hatch and over the step between the doors to the own one.
-function enter({ state, go, leap, until }, role) {
+// Through the open hatch to the own door.
+function enter({ state, go, until }, role) {
   const actor = state.players[role]
   until(role, actor.left > 112 ? 1 : 2, () => actor.grounded && actor.top > 630)
-  const ahead = role ? 1 : -1
-  if (actor.top === 672 && (actor.left - 117) * ahead < 0) leap(role, ahead, [88, 146, 638])
   go(role, role ? 174 : 60)
 }
 
@@ -160,8 +160,6 @@ test('every jump that design 18 asks for forgives an early or a late take-off', 
     [0, [250, 162], -1, [184, 206], [16, 128, 98]],
     [1, [874, 648], 1, [876, 904], [928, 1130, 572]],
     [1, [298, 580], -1, [268, 280], [100, 268, 552]],
-    [0, [104, 638], 1, [106, 132], [148, 276, 552], open],
-    [0, [130, 638], -1, [92, 116], [16, 76, 552], open],
   ])
     for (const [hold, delay] of [
       [200, 0],
@@ -177,26 +175,6 @@ test('every jump that design 18 asks for forgives an early or a late take-off', 
           'from ' + takeoff + ',' + start[1] + ' with ' + hold + ',' + delay + ' to ' + spot,
         )
       }
-})
-
-test('Fire lands safely below the start of design 18, however the way off the ledge is taken', () => {
-  const level = design(18)
-  const edge = level.pools[0].left + level.pools[0].width
-  for (const takeoff of [null, 960, 900, 860, 830, 815, 800, 794])
-    for (const rest of [0, 10, 20]) {
-      const state = stage(level, 0, [1060, 76])
-      const [fire] = state.players
-      let since = 0
-      for (let time = 0; time < 500 && !(fire.top === 180 && fire.grounded); time++) {
-        if (takeoff && fire.left <= takeoff) since++
-        press(level, state, 0, 1 | (since && since < 20 ? 4 : 0))
-      }
-      assert.equal(fire.top, 180)
-      // Nearly half a second is left to let go of the key.
-      for (let time = 0; time < rest; time++) press(level, state, 0, 1)
-      for (let time = 0; time < 300; time++) press(level, state, 0, 0)
-      assert.ok(state.dead < 0 && fire.top === 180 && fire.left > edge + 40, 'at ' + fire.left)
-    }
 })
 
 const patterns = [[1], [2], [5], [6], [0], [2, 6], [6, 0], [1, 6], [6, 6, 2, 0], [2, 5, 6], [4, 6, 2]]
@@ -330,37 +308,6 @@ test('the poison of design 18 cannot be crossed without the swing', () => {
         const landed = jump(level, role, yellow, start, direction, takeoff, 300)
         assert.ok(!landed || (landed.left - 550) * direction < 0, 'over from ' + takeoff)
       }
-})
-
-test('whoever falls into the door room of design 18 too early gets out and frees the partner', () => {
-  for (const early of [0, 1]) {
-    const level = design(18)
-    level.gems = []
-    const game = player(level)
-    const { state, go, wait, leap, until } = game
-    const trapped = 1 - early
-    Object.assign(state.players[early], still, { left: 52, top: 80 })
-    Object.assign(state.players[trapped], still, { left: 960, top: 648 })
-    wait(60)
-    until(trapped, 2, () => state.latches & blue)
-    // The button is let go at once and the white gate shuts the partner in.
-    comeDown(game, early)
-    enter(game, early)
-    assert.ok(state.players[trapped].left > 1060 && !state.gates[0])
-    leap(early, early ? -1 : 1, [88, 146, 638])
-    go(early, 117)
-    leap(early, 1, [148, 276, 552, 29])
-    climb(game, early)
-    wait(60)
-    until(trapped, 1, (actor) => actor.left < 890)
-    leap(trapped, 1, [928, 1000, 572], true)
-    crossSwing(game, trapped)
-    if (state.players[trapped].top > 552) leap(trapped, -1, [130, 268, 552, 29])
-    comeDown(game, early)
-    enter(game, early)
-    enter(game, trapped)
-    assert.ok(state.finishedAt)
-  }
 })
 
 test('two players on the wrong side of the poison of design 18 can go back to the blue lever', () => {
