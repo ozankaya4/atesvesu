@@ -532,10 +532,11 @@ function base(level) {
     } else
       brick(left, top, width, depth, buried, (position) => !stoneAt(level, position, top + depth + 9, floor))
   }
-  for (const ramp of level.ramps || []) rampStone(level, ramp)
-  for (const face of rampFaces(level)) rampFace(face)
+  // The rail of a hatch runs behind the slopes at the edges of its opening.
   for (const shaft of level.platforms || [])
     if (shaft.sideways) shaft.pool === undefined ? platformGroove(shaft) : basinPosts(shaft)
+  for (const ramp of level.ramps || []) rampStone(level, ramp)
+  for (const face of rampFaces(level)) rampFace(face)
   for (const fan of level.fans || [])
     atFan(fan, (shape) => {
       if (fan.facing) casing(shape, fan.channel)
