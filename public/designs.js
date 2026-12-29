@@ -3353,7 +3353,7 @@ export const designs = [
     id: 24,
     kind: 'duo',
     name: 'Yedi Kat',
-    par: 150,
+    par: 170,
     floors: [
       { left: 0, top: 90, width: 459, depth: 22 },
       { left: 738, top: 90, width: 462, depth: 22 },
@@ -3410,8 +3410,8 @@ export const designs = [
     gates: [
       { left: 600, top: 375, channel: 4, length: 73 },
       { left: 600, top: 470, channel: 2, length: 73 },
-      { left: 471, top: 660, channel: 1, length: 73 },
-      { left: 600, top: 660, channel: 1, length: 73 },
+      { left: 471, top: 660, channel: 1, length: 73, slides: 129 },
+      { left: 600, top: 660, channel: 1, length: 73, slides: 129 },
     ],
     pads: [
       { left: 900, top: 90, channel: 1, lever: false, rest: 0 },

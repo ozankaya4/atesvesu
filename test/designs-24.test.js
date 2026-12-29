@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validate } from '../admin/model.js'
+import { gateLeft } from '../public/machines.js'
 import { begin, advance } from '../public/physics.js'
 import { design, player } from './play.js'
 
@@ -41,21 +42,46 @@ function moves(game) {
   return { ...game, climb, drop }
 }
 
-// The purple lever, the green one and the white one. Then both climb over the start room.
+// Fire works the purple lever. The two blocks slide with it, and the space between them takes Water from
+// under the opening on one side of the column to the one on the other side.
 function openTheBottom({ state, until, climb, drop, go }) {
+  const [fire, water] = state.players
+  // The lever is thrown from its left side and back from its right one.
+  const slide = (right) => {
+    if (right) until(0, 2, () => state.latches & purple)
+    else {
+      until(0, 2, () => fire.left > 1180)
+      until(0, 1, () => !(state.latches & purple))
+    }
+    until(0, 0, () => state.gates[2] === Number(right) && state.gates[3] === Number(right))
+  }
   drop(0, 1, seventh)
+  slide(true)
   drop(1, 1, seventh)
-  until(0, 2, () => state.latches & purple)
+  assert.ok(water.left > 616 && water.left < 713)
+  slide(false)
+  assert.ok(water.left > 487 && water.left < 584 && water.top === seventh)
+  climb(1, 'shaft')
+  until(1, 1, () => state.latches & white)
+  // The way to the green lever is free once the blocks stand on the right again.
+  go(0, 1080)
+  slide(true)
+  drop(1, 2, seventh)
   until(1, 1, () => state.latches & green)
   go(1, 540)
   climb(1, 'shaft')
-  until(1, 1, () => state.latches & white)
+  slide(false)
+  drop(1, 2, seventh)
+  assert.ok(water.left > 487)
+  go(0, 1080)
+  slide(true)
+  assert.ok(water.left > 616 && water.left < 713)
+  climb(1, 'start')
+  climb(1, 'white')
+  slide(false)
   climb(0, 'start')
   climb(0, 'white')
   go(0, 519)
-  until(1, 2, (actor) => actor.top === seventh && actor.left > 630)
-  climb(1, 'start')
-  climb(1, 'white')
 }
 // One holds the red button and then the blue one, the other gets through to the second red button.
 function sendAhead({ state, go, climb, wait }, ahead, behind) {
@@ -406,5 +432,63 @@ test('both ways over the column of design 24 leave time for the two jumps', () =
           if (!spots.length && actor.grounded && Math.abs(actor.left - 600) > 145) break
         }
         assert.equal(actor.top, first, [direction, early, late].join(' '))
+      }
+})
+
+test('the two blocks of design 24 slide together, the left one to where the right one stood', () => {
+  const { state, tick } = stage({ 0: [1000, seventh], 1: [860, sixth] })
+  const { gates } = design(24)
+  const places = () => [2, 3].map((index) => gateLeft(gates[index], state.gates[index]))
+  assert.deepEqual(places(), [471, 600])
+  while (!(state.latches & purple)) tick(0, 2)
+  for (let time = 0; time < 120; time++) {
+    tick(0, 0)
+    const [left, right] = places()
+    assert.ok(Math.abs(right - left - 129) < 0.001)
+  }
+  assert.deepEqual(places(), [600, 729])
+})
+
+test('nobody gets past the blocks of design 24 alone, and the chamber takes everyone along', () => {
+  // From either room, whatever the keys and however the partner throws the lever, nobody changes sides
+  // unless they stood between the blocks.
+  for (const role of [0, 1])
+    for (const [spot, thrown] of [
+      [400, 0],
+      [660, 0],
+      [560, purple],
+      [780, purple],
+    ])
+      for (let seed = 1; seed <= 12; seed++) {
+        const { level, state } = stage({ [role]: [spot, seventh], [1 - role]: [1000, sixth] }, thrown)
+        const actor = state.players[role]
+        const between = thrown ? 0 : 1
+        const side = Math.sign(spot - gateLeft(level.gates[2 + between], state.gates[2 + between]))
+        let random = seed * 7919
+        let keys = 0
+        for (let time = 0; time < 500; time++) {
+          random = (random * 16807) % 2147483647
+          if (time % 12 === 0) keys = [1, 2, 5, 6, 0, side > 0 ? 1 : 2][random % 6]
+          if (time % 90 === 20) state.latches ^= purple
+          advance(level, state, role ? [0, keys] : [keys, 0])
+          if (actor.top < 588) break
+          const block = gateLeft(level.gates[2 + between], state.gates[2 + between])
+          assert.ok((actor.left - block) * side >= 28 - 0.7, [role, spot, seed, time, actor.left].join(' '))
+        }
+      }
+  for (const role of [0, 1])
+    for (let spot = 499; spot <= 572; spot += 6)
+      for (const keys of [0, 1, 2]) {
+        const { level, state } = stage({ [role]: [spot, seventh], [1 - role]: [1000, sixth] })
+        const actor = state.players[role]
+        for (const [latches, from, to] of [
+          [purple, 616, 713],
+          [0, 487, 584],
+        ]) {
+          state.latches = latches
+          for (let time = 0; time < 160; time++) advance(level, state, role ? [0, keys] : [keys, 0])
+          assert.equal(actor.top, seventh)
+          assert.ok(actor.left >= from + 11.9 && actor.left <= to - 11.9, [spot, keys, actor.left].join(' '))
+        }
       }
 })

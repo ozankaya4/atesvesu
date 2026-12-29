@@ -106,7 +106,7 @@ async function open({ delay = 0, script, watch, faults = [], ...options } = {}) 
       const response = await route.fetch()
       const body = (await response.text()).replace(
         /export function render\(level, state, .*\{/,
-        '$&;(window.drawn ||= []).push([performance.now(), ...state.players.map(({ left, top }) => ({ left, top }))])',
+        '$&;(window.drawn ||= []).push([performance.now(), ...state.players.map(({ left, top }) => ({ left, top })), [...state.gates]])',
       )
       await route.fulfill({ response, body })
     })
@@ -479,6 +479,57 @@ const scenarios = {
     assert.ok(Math.max(...drawn.map(top)) - Math.min(...drawn.map(top)) > 60)
     assert.deepEqual(leaps, [])
   },
+  'a block that pushes a player over a slow line is drawn right beside them': async () => {
+    const record = { ticks: 600, rank: 'A' }
+    const scores = Object.fromEntries(levels.slice(0, 23).map(({ id }) => [id, record]))
+    const script = `localStorage.setItem('av-drawn', '${levels.length}'); localStorage.setItem('av-scores', '${JSON.stringify(scores)}')`
+    const [fire, water] = await Promise.all([0, 1].map(() => open({ delay: 50, watch: true, script })))
+    await click(fire, 'map')
+    await click(fire, 'stone24')
+    await click(fire, 'invite24')
+    await click(fire, 'role0')
+    await click(fire, 'create')
+    await water.goto(await fire.locator('#link').inputValue())
+    await Promise.all([fire, water].map((page) => visible(page, '#game')))
+    await wait(1500)
+    const [, , left, right] = levels[23].gates
+    // What this page draws: Fire, Water and how far the blocks are.
+    const holds = (page, role, test) =>
+      page.waitForFunction(
+        ([index, body]) => {
+          const last = window.drawn.at(-1)
+          return last && new Function('actor', 'gates', 'return ' + body)(last[index], last[3])
+        },
+        [role + 1, test],
+      )
+    // Down to the lever and over it. The blocks go to the right.
+    await fire.keyboard.down('KeyA')
+    await holds(fire, 0, 'actor.top === 660')
+    await fire.keyboard.up('KeyA')
+    await fire.keyboard.down('KeyD')
+    await holds(fire, 0, 'gates[2] === 1 && actor.left > 1175')
+    await fire.keyboard.up('KeyD')
+    // Water drops in between them.
+    await water.keyboard.down('KeyA')
+    await holds(water, 1, 'actor.top > 600')
+    await water.keyboard.up('KeyA')
+    await holds(water, 1, 'actor.top === 660')
+    await water.evaluate(() => (window.drawn = []))
+    await fire.keyboard.down('KeyA')
+    await holds(water, 1, 'gates[2] === 0')
+    await fire.keyboard.up('KeyA')
+    const frames = await water.evaluate(() => window.drawn)
+    const gaps = frames.map(([, , actor, gates]) => [
+      actor.left - left.left - left.slides * gates[2],
+      right.left + right.slides * gates[3] - actor.left,
+    ])
+    assert.ok(Math.min(...gaps.flat()) > 28 - 1, 'inside a block: ' + Math.min(...gaps.flat()))
+    // From the moment it moves Water, the right block stays at the shoulder until the end.
+    const rest = frames[0][2].left
+    const pushed = gaps.filter((gap, index) => frames[index][2].left < rest - 1).map(([, behind]) => behind)
+    assert.ok(pushed.length > 2 && frames.at(-1)[2].left < 573, pushed.length + ' frames')
+    assert.ok(Math.max(...pushed) < 32, 'a gap of ' + Math.max(...pushed))
+  },
   'a touch screen explains the shared keyboard and still lets one in': async () => {
     const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
     await playHere(page)
@@ -596,7 +647,7 @@ const scenarios = {
 }
 let failed = 0
 // The scenarios are independent. Three at a time keeps their timing honest.
-const pending = Object.entries(scenarios)
+const pending = Object.entries(scenarios).filter(([name]) => name.includes(process.env.ONLY || ''))
 await Promise.all(
   Array.from({ length: 3 }, async () => {
     while (pending.length) {
