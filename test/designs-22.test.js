@@ -129,7 +129,7 @@ test('every jump that design 22 asks for forgives an early or a late take-off', 
     [0, [832, 522], -1, -1, [810, 820], [600, 800, 480]],
     [1, [560, 292], 1, 1, [592, 634], [640, 752, 324]],
     [1, [410, 246], 1, 1, [442, 466], [488, 600, 177]],
-    [1, [650, 309], 1, 1, [664, 700], [720, 850, 312]],
+    [1, [650, 309], 1, 1, [660, 688], [720, 850, 295]],
     [1, [726, 253], 1, 1, [726, 754], [770, 900, 290]],
     [1, [1100, 672], 1, 1, [1112, 1140], [1141, 1190, 643]],
     [1, [1184, 616], -1, -1, [1162, 1184], [1040, 1114, 557]],
@@ -253,6 +253,26 @@ test('nobody passes to the right of the island above the button of design 22', (
             )
           }
         }
+})
+
+test('Water never gets caught between the island of design 22 and the diagonal above it', () => {
+  const level = design(22)
+  let rests = 0
+  for (let left = 560; left <= 700; left += 20)
+    for (const wait of [0, 10, 20, 30, 40, 60, 200])
+      for (const hold of [20, 45, 90, 160]) {
+        const state = begin(level)
+        const water = Object.assign(state.players[1], still, { left, top: 240 })
+        for (let time = 0; time < 160; time++)
+          advance(level, state, [0, (time < hold ? 2 : 0) | (time >= wait && time < wait + 8 ? 4 : 0)])
+        if (water.left < 640 || water.left > 760) continue
+        rests++
+        // The tip of the island stands a little higher, which takes a small jump.
+        for (let time = 0; time < 240 && water.left > 636; time++)
+          advance(level, state, [0, 1 | (time % 40 < 8 ? 4 : 0)])
+        assert.ok(water.left <= 640, [left, wait, hold, water.left, water.top].join())
+      }
+  assert.ok(rests > 50)
 })
 
 test('the ball of design 22 ends on the button however long somebody pushes it', () => {

@@ -3031,7 +3031,7 @@ export const designs = [
       { left: 172, top: 0, width: 14, depth: 78 },
       { left: 380, top: 406, width: 42, depth: 26 },
       { left: 676, top: 310, width: 26, depth: 40 },
-      { left: 702, top: 314, width: 48, depth: 36 },
+      { left: 702, top: 300, width: 48, depth: 50 },
       { left: 670, top: 470, width: 28, depth: 36 },
       { left: 284, top: 102, width: 38, depth: 80 },
       { left: 900, top: 450, width: 26, depth: 34 },
