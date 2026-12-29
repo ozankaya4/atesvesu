@@ -65,6 +65,12 @@ const gravity = 0.07
 // The part of a player's extra speed that a pushed ball takes over in one tick.
 const ballShare = 0.5
 const edgeSlide = 24
+// The same below a slanted edge: how far out, and how far for every pixel the platform rises.
+const wedgeSlide = 36
+const wedgePace = 1.35
+// No platform moves its rider faster than this. It goes on while the last 3 px are missing, so one step
+// has to be enough for those.
+const easeStep = 3.1
 const liftDepth = 18
 // Feet this close to the foot of a handle, or lower, are lifted onto it instead of passing below.
 const handleStep = 2
@@ -1144,11 +1150,9 @@ function rising(level, state, tracks) {
   return [...liftDecks(level, state.ticks), ...baskets].filter((deck) => deck.top < deck.previous)
 }
 
-// A slope that ends in mid-air holds the edge of a foot at its lower tip, just as a ledge does.
-function reachTip(level, track) {
-  const { stone, grade } = track
-  if (!stone || !grade) return track
-  const tip = grade > 0 ? stone.left + stone.width : stone.left
+// Where a slope ends in mid-air, as the edge of an opening does. Null if other stone goes on from its lower tip.
+function looseTip(level, stone) {
+  const tip = stone.end > stone.top ? stone.left + stone.width : stone.left
   const base = Math.max(stone.top, stone.end)
   const goesOn =
     level.floors.some(
@@ -1161,7 +1165,12 @@ function reachTip(level, track) {
         ((ramp.left === tip && Math.abs(ramp.top - base) < 0.01) ||
           (ramp.left + ramp.width === tip && Math.abs(ramp.end - base) < 0.01)),
     )
-  if (goesOn) return track
+  return goesOn ? null : { tip, base, side: Math.sign(stone.end - stone.top) }
+}
+// Such a slope holds the edge of a foot at its lower tip, just as a ledge does.
+function reachTip(level, track) {
+  const { stone, grade } = track
+  if (!stone || !grade || !looseTip(level, stone)) return track
   const width = track.width + actorRadius
   if (grade > 0) return { ...track, width }
   const top = track.top - grade * actorRadius
@@ -1300,6 +1309,13 @@ function motion(level, state, role, keys, tracks) {
         (falling ? ramp.left + ramp.width === left : ramp.left === left + span)
       )
     })
+  // The slope that these feet walk onto from level ground.
+  const stepsUp = () =>
+    tracks.find((track) => {
+      if (!track.stone || !covers(track, target)) return false
+      const rise = player.top - along(track, target)
+      return rise > 0 && rise <= 3
+    })
   function walls() {
     const above = player.grounded ? [] : guides()
     for (const floor of level.floors)
@@ -1319,8 +1335,10 @@ function motion(level, state, role, keys, tracks) {
       wall(lift.left, lift.left + lift.width, height, height + liftDepth)
     }
     // A slope can lift the head into a platform that has no side to run into.
-    if (!player.grounded || !riding?.fixed) return
-    const head = along(riding, target) - actorHeight
+    if (!player.grounded) return
+    const slope = riding ? riding.fixed && riding : stepsUp()
+    if (!slope) return
+    const head = along(slope, target) - actorHeight
     for (const track of tracks) {
       const underside = track.top + platformDepth
       if (track.solid && covers(track, target, foot) && player.top > track.top)
@@ -1376,15 +1394,26 @@ function motion(level, state, role, keys, tracks) {
     }
   if (!player.grounded && (level.ramps?.length || planks.length) && squeezed(target) && !squeezed(start))
     target = start
+  const closing =
+    !player.grounded &&
+    tracks.find(
+      (track) =>
+        track.solid &&
+        track.top < track.previous &&
+        covers(track, start, foot) &&
+        covers(track, target, foot) &&
+        player.top <= track.previous + 0.01,
+    )
   for (const ramp of level.ramps || []) {
     const { top, end } = ramp
     const right = ramp.left + ramp.width
     if (ramp.ceiling) {
       const { left } = ramp
       // A walker stops where the sloped ceiling gets too low. A jump glides along it instead.
-      const feet = riding ? along(riding, target) : player.top
+      // Nor does a jump glide on where the platform that comes up below leaves too little room.
+      const feet = closing ? closing.top : riding ? along(riding, target) : player.top
       if (
-        player.grounded &&
+        (player.grounded || closing) &&
         target + actorRadius > left &&
         target - actorRadius < right &&
         feet - actorHeight < rampUnderside(ramp, target, actorRadius) - 0.01 &&
@@ -1406,7 +1435,9 @@ function motion(level, state, role, keys, tracks) {
     else if (top > end && start >= to) target = Math.max(target, Math.min(start, to + actorRadius))
     else if (target > from && target < to && !(player.grounded && Math.abs(player.top - base) < 0.01)) {
       const height = (position) => along(surface, clamp(position, from, to))
-      const outside = start <= from || start >= to || player.top <= height(start) + 0.01
+      // Beside the lower tip the edge of the foot is already within reach, but the stone is still ahead.
+      const ahead = top < end ? target < start && start >= right : target > start && start <= ramp.left
+      const outside = start <= from || start >= to || ahead || player.top <= height(start) + 0.01
       // Whoever jumps at the foot of the slope is already higher at the end of this tick,
       // and on a plank the feet rise with every step, so they get past a wedge below its end.
       const rise = player.grounded ? 0 : Math.min(0, player.velocity + gravity)
@@ -1420,6 +1451,8 @@ function motion(level, state, role, keys, tracks) {
     ground &&
     supports.find((deck) => covers(deck, start, actorRadius) && Math.abs(player.top - deck.previous) < 0.01)
   if (support) {
+    // A platform waits for whoever comes too late to get out at a walk. A lift or basket goes on.
+    const hurry = support.solid && !support.basket ? easeStep : Infinity
     const undersides = [
       ...level.floors,
       ...ceilings(level).map((ramp) => {
@@ -1434,9 +1467,25 @@ function motion(level, state, role, keys, tracks) {
       const margin = actorRadius - Math.max(0, gap)
       if (start > floor.left + floor.width / 2) {
         if (right + actorRadius - start <= edgeSlide && support.left + support.width > right + actorRadius)
-          target = Math.max(target, right + margin)
+          target = Math.max(target, Math.min(right + margin, start + hurry))
       } else if (start - floor.left + actorRadius <= edgeSlide && support.left < floor.left - actorRadius)
-        target = Math.min(target, floor.left - margin)
+        target = Math.min(target, Math.max(floor.left - margin, start - hurry))
+    }
+    // The same below the slanted edge of an opening, which reaches farther out. Here the feet move on at an
+    // even pace from the start. Whoever comes too late for that holds the platform up.
+    for (const stone of level.ramps || []) {
+      if (stone.ceiling || stone.end === stone.top) continue
+      const edge = looseTip(level, stone)
+      if (!edge) continue
+      const { tip, base, side } = edge
+      const gap = support.top - actorHeight - base
+      const clear = tip + side * actorRadius
+      const missing = (clear - start) * side
+      const front = side > 0 ? support.left + support.width : support.left
+      if (gap < 0 || missing <= 0 || missing > wedgeSlide || (front - clear) * side <= 0) continue
+      const wanted = clear - side * Math.max(0, gap - 2) * wedgePace
+      const step = clamp((wanted - target) * side, 0, Math.max(0, easeStep - (target - start) * side))
+      target += side * step
     }
   }
   for (const [index, gate] of level.gates.entries())
@@ -1675,9 +1724,19 @@ function motion(level, state, role, keys, tracks) {
   }
   if (player.grounded && (riding?.drive || riding?.pivot) && covers(riding, target))
     next = Math.max(next, along(riding, target))
-  // The feet follow a sinking basket first, so that a ledge it passes during this tick still holds them.
-  if (ground && player.grounded && riding?.basket && covers(riding, target, actorRadius))
-    next = Math.max(next, along(riding, target))
+  // The feet follow a sinking basket or platform first, so that a ledge or slope it passes during this tick
+  // still holds them.
+  const sinking = riding?.basket
+    ? riding
+    : tracks.find(
+        (track) =>
+          track.solid &&
+          track.top > track.previous &&
+          covers(track, start, foot) &&
+          Math.abs(player.top - track.previous) < 0.01,
+      )
+  if (ground && player.grounded && sinking && covers(sinking, target, actorRadius))
+    next = Math.max(next, along(sinking, target))
   for (const floor of level.floors) {
     // At a join the centre of the foot transfers the weight, not the outer edge.
     if (

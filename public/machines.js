@@ -310,7 +310,9 @@ function obstructed(level, state, shaft, from, to) {
       ) ||
       (level.ramps || []).some(
         (ramp) =>
-          over(body, ramp.left, ramp.width) &&
+          (ramp.ceiling
+            ? over(body, ramp.left, ramp.width)
+            : over(body, ramp.left + slack, ramp.width - 2 * slack)) &&
           hits(ramp.ceiling ? rampUnderside(ramp, body.left, body.reach) : Math.max(ramp.top, ramp.end)),
       ) ||
       level.platforms.some((other, index) => {

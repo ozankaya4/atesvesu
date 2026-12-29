@@ -364,6 +364,152 @@ test('a rider under the edge of a ledge is eased out and still carried to the to
     assert.ok(rider.left >= 400 + actorRadius - 0.01)
   }
 })
+test('a rider under the slanted edge of an opening is eased out and still carried to the top', () => {
+  const level = opening({ top: 500, travel: -100 })
+  for (const left of [394, 400, 406, 450, 494, 500, 506]) {
+    const state = begin(level)
+    const [rider] = state.players
+    Object.assign(rider, { left, top: 500 })
+    run(level, state, 5)
+    state.latches = 2
+    let before = rider.left
+    run(level, state, 120, [0, 0], () => {
+      assert.ok(Math.abs(rider.left - before) < 4, 'thrown from ' + before + ' to ' + rider.left)
+      before = rider.left
+    })
+    assert.equal(state.platforms[0].offset, -100, 'held up from ' + left)
+    assert.equal(rider.top, 400, 'left behind from ' + left)
+  }
+})
+
+// A storey with an opening between two wedges, and a hatch that lies on their tips.
+const opening = (hatch) =>
+  scene({
+    floors: [
+      { left: 0, top: 640, width: 1200, depth: 40 },
+      { left: 200, top: 400, width: 170, depth: 22 },
+      { left: 530, top: 400, width: 170, depth: 22 },
+    ],
+    ramps: [
+      { left: 370, top: 400, width: 28, end: 422, ceiling: false },
+      { left: 502, top: 422, width: 28, end: 400, ceiling: false },
+    ],
+    pads: [{ left: 900, top: 640, channel: 1, lever: true, rest: 1 }],
+    platforms: [{ left: 381, top: 400, width: 138, channel: 1, travel: 100, ...hatch }],
+  })
+
+test('a sinking platform leaves its rider on the slanted edge it passes, and the slope leads down to it', () => {
+  const level = opening()
+  for (const left of [371, 376, 384, 392, 397, 503, 510, 520, 529]) {
+    const state = begin(level)
+    const [rider] = state.players
+    Object.assign(rider, { left, top: 400 })
+    run(level, state, 5)
+    state.latches = 2
+    run(level, state, 200, [0, 0], () => {
+      const wedge = level.ramps.find((ramp) => rider.left > ramp.left && rider.left < ramp.left + ramp.width)
+      if (!wedge || rider.top - actorHeight >= 422) return
+      const surface = wedge.top + ((wedge.end - wedge.top) * (rider.left - wedge.left)) / wedge.width
+      assert.ok(rider.top <= surface + 0.02, 'inside the edge at ' + rider.left + ',' + rider.top)
+    })
+    assert.equal(state.platforms[0].offset, 100)
+    assert.ok([400, 500].includes(rider.top) && rider.grounded, 'at ' + rider.left + ',' + rider.top)
+  }
+})
+
+test('nobody walks from a rising platform into the slanted edge above it', () => {
+  const level = opening({ top: 500, travel: -100 })
+  for (const keys of [1, 2])
+    for (let moment = 0; moment < 60; moment += 4) {
+      const state = begin(level)
+      const [rider] = state.players
+      Object.assign(rider, { left: 450, top: 500 })
+      run(level, state, 5)
+      state.latches = 2
+      run(level, state, moment)
+      run(level, state, 150, [keys, 0], () => {
+        const wedge = level.ramps.find(
+          (ramp) => rider.left > ramp.left && rider.left < ramp.left + ramp.width,
+        )
+        if (!wedge || rider.top - actorHeight >= 422) return
+        const surface = wedge.top + ((wedge.end - wedge.top) * (rider.left - wedge.left)) / wedge.width
+        assert.ok(rider.top <= surface + 3, 'inside the edge at ' + rider.left + ',' + rider.top)
+      })
+    }
+})
+
+test('a platform waits for a head below it, also when that head rises on a slope', () => {
+  const level = opening({ top: 470, travel: -70 })
+  level.floors.push({ left: 380, top: 600, width: 60, depth: 40 })
+  level.ramps.push({ left: 340, top: 575, width: 40, end: 600, ceiling: false })
+  const state = begin(level)
+  const [walker] = state.players
+  state.latches = 2
+  run(level, state, 120)
+  Object.assign(walker, { left: 388, top: 600, horizontal: 0, velocity: 0, grounded: true })
+  // The platform comes down as far as the head of someone who stands lower than the slope beside.
+  level.platforms[0].travel = -70
+  level.platforms[0].top = 580
+  state.latches = 0
+  run(level, state, 160)
+  const underside = () => 580 + state.platforms[0].offset + platformDepth
+  assert.ok(underside() <= walker.top - actorHeight + 0.02)
+  run(level, state, 80, [1, 0], () =>
+    assert.ok(
+      underside() <= walker.top - actorHeight + 0.02 || walker.left + actorRadius <= 381,
+      'through the head at ' + walker.left + ',' + walker.top,
+    ),
+  )
+})
+
+test('a rising platform keeps the rider who comes out from under a ledge late', () => {
+  const level = opening({ left: 517, top: 500, width: 135, travel: -100 })
+  level.ramps = []
+  level.floors.splice(1, 2, { left: 200, top: 400, width: 334, depth: 22 })
+  for (let left = 506; left <= 540; left += 2)
+    for (let moment = 0; moment <= 90; moment += 3) {
+      const state = begin(level)
+      const [rider] = state.players
+      Object.assign(rider, { left, top: 500 })
+      run(level, state, 5)
+      state.latches = 2
+      run(level, state, moment)
+      run(level, state, 24, [2, 0])
+      run(level, state, 120)
+      const where = 'from ' + left + ' at ' + moment + ' to ' + rider.left + ',' + rider.top
+      if (rider.left < 652) assert.equal(rider.top, 500 + state.platforms[0].offset, 'lost ' + where)
+    }
+})
+
+test('a jump under a sloped ceiling never ends below the platform that rises towards it', () => {
+  const level = scene({
+    floors: [{ left: 0, top: 640, width: 1200, depth: 40 }],
+    ramps: [{ left: 454, top: 320, width: 120, end: 423, ceiling: true }],
+    pads: [{ left: 900, top: 640, channel: 1, lever: true, rest: 1 }],
+    platforms: [{ left: 400, top: 500, width: 133, channel: 1, travel: -97 }],
+  })
+  for (const left of [420, 440, 460, 480])
+    for (let moment = 20; moment <= 70; moment += 5)
+      for (let pause = 1; pause <= 45; pause += 2) {
+        const state = begin(level)
+        const [rider] = state.players
+        Object.assign(rider, { left, top: 500 })
+        run(level, state, 5)
+        state.latches = 2
+        const deck = () => 500 + state.platforms[0].offset
+        let above = true
+        const check = () => {
+          if (rider.left < 545)
+            assert.ok(rider.top <= deck() + 0.02, [left, moment, pause] + ' at ' + rider.left)
+          else above = false
+        }
+        run(level, state, moment, [0, 0], check)
+        run(level, state, pause, [2, 0], check)
+        run(level, state, 1, [6, 0], check)
+        for (let tick = 0; tick < 60 && above; tick++) run(level, state, 1, [2, 0], check)
+      }
+})
+
 test('the edge of the foot holds on a moving platform and beside it on the ledge', () => {
   const ledge = { left: 530, top: 540, width: 200, depth: 22 }
   const level = scene({ floors: [scene().floors[0], ledge], pads: [pad], platforms: [shaft] })
