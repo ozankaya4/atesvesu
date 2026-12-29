@@ -15,6 +15,7 @@ import {
 } from './physics.js'
 import { ballRadius, basketTop, deckAt, poolsAt } from './machines.js'
 import { render, dust } from './render.js'
+import { Music, pieceFor } from './music.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
 const find = (selector) => document.querySelector(selector)
@@ -59,6 +60,7 @@ function install(level) {
 for (const level of published) install(level)
 let scores = cleanScores(load('scores', {})),
   sound = load('sound', true),
+  musical = load('music', true),
   wasd = load('wasd', true),
   fireWasd = load('fire-wasd', false)
 const drawn = load('drawn', 0)
@@ -67,6 +69,7 @@ if (Object.keys(scores).length && drawn < designs.length) {
   saveScores()
 }
 const keyboard = new SharedKeyboard()
+const music = new Music()
 let role = 0,
   selected = levels.find((level) => unlocked(level.id, scores) && !finished(scores[level.id]))?.id || 1
 let screen,
@@ -115,9 +118,17 @@ function tone(pitches, span = 0.09) {
   })
 }
 function enableAudio() {
-  if (!sound || !window.AudioContext) return
+  if ((!sound && !musical) || !window.AudioContext) return
   audio ??= new AudioContext()
-  if (audio.state === 'suspended') audio.resume().catch(() => {})
+  if (audio.state !== 'running') audio.resume().catch(() => {})
+  if (musical) music.connect(audio)
+}
+// The piece of the level ends as soon as both stand in their doors. The tune of the finish follows it.
+function followMusic() {
+  const game = room?.game
+  if (!musical) music.play(null)
+  else if (screen === 'won') music.play('finish')
+  else music.play(screen === 'play' && !game.finishedAt ? pieceFor(course(room.level)) : null)
 }
 function motionCues(game, level, time) {
   const deathAt = game.dead < 0 ? null : (effects?.deathAt ?? time)
@@ -197,9 +208,10 @@ function display(name, content = '') {
   notice.style.alignItems = ''
   lastCue = ''
   close()
+  followMusic()
 }
 function home() {
-  display('menu', view.menu(sound, editorEnabled))
+  display('menu', view.menu(sound || musical, editorEnabled))
 }
 function invitation() {
   display('invite', view.invitePanel(role, selected))
@@ -362,7 +374,7 @@ function showRoom(message) {
   if (room.mode === 'won') {
     scores = combine(cleanScores(load('scores', scores)), room.scores)
     saveScores()
-    tone([392, 494, 587, 784], 0.14)
+    if (!musical) tone([392, 494, 587, 784], 0.14)
     display('won', view.result(room))
     return
   }
@@ -535,6 +547,7 @@ function loop(stamp) {
     pose = { ...frame, players, switches, gates }
   }
   motionCues(game, level, stamp / 1000)
+  followMusic()
   render(level, pose, room.local ? null : role, stamp / 1000, effects)
   const cue =
     game.dead >= 0
@@ -553,7 +566,22 @@ function loop(stamp) {
 }
 
 function configure() {
-  modalView('options', view.options(wasd, sound, fireWasd, room ? (room.local ? 'local' : 'online') : 'menu'))
+  modalView(
+    'options',
+    view.options(wasd, sound, musical, fireWasd, room ? (room.local ? 'local' : 'online') : 'menu'),
+  )
+}
+function setSound(effects, melodies) {
+  const louder = effects && !sound
+  sound = effects
+  musical = melodies
+  save('sound', sound)
+  save('music', musical)
+  enableAudio()
+  if (louder) tone([587, 784])
+  followMusic()
+  if (modal === 'options') configure()
+  if (screen === 'menu') main.innerHTML = view.menu(sound || musical, editorEnabled)
 }
 const actions = {
   home,
@@ -579,16 +607,9 @@ const actions = {
   help: () => modalView('help', view.help()),
   editor: () => location.assign('/admin'),
   options: configure,
-  sound: () => {
-    sound = !sound
-    save('sound', sound)
-    if (sound) {
-      enableAudio()
-      tone([587, 784])
-    }
-    if (modal === 'options') configure()
-    if (screen === 'menu') main.innerHTML = view.menu(sound, editorEnabled)
-  },
+  sound: () => setSound(!sound, musical),
+  music: () => setSound(sound, !musical),
+  silence: () => (sound || musical ? setSound(false, false) : setSound(true, true)),
   wasd: () => {
     wasd = true
     save('wasd', true)
@@ -648,7 +669,7 @@ const actions = {
   },
 }
 document.addEventListener('fullscreenchange', () => {
-  if (screen === 'menu') main.innerHTML = view.menu(sound, editorEnabled)
+  if (screen === 'menu') main.innerHTML = view.menu(sound || musical, editorEnabled)
 })
 dialog.addEventListener('cancel', (event) => {
   event.preventDefault()
@@ -658,7 +679,7 @@ document.addEventListener('click', (event) => {
   if (event.target.id === 'link') event.target.select()
   const action = event.target.closest('button')?.dataset.action
   if (!action) return
-  if (action !== 'sound') tone([540], 0.045)
+  if (action !== 'sound' && action !== 'silence') tone([540], 0.045)
   if (actions[action]) {
     actions[action]()
     return

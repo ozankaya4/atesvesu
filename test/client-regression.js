@@ -4,6 +4,8 @@ import { once } from 'node:events'
 import { setTimeout as wait } from 'node:timers/promises'
 import { createGame } from '../server.js'
 import { levels } from '../public/levels.js'
+import { pieces } from '../public/pieces.js'
+import { read } from '../public/synth.js'
 
 const app = createGame()
 app.http.listen(0, '127.0.0.1')
@@ -25,6 +27,66 @@ function countTones() {
     }
     return wave
   }
+}
+// Note every piece of music that starts, by its length in seconds, and when it is told to stop.
+function noteMusic() {
+  window.heard = []
+  const original = AudioContext.prototype.createBufferSource
+  AudioContext.prototype.createBufferSource = function () {
+    const source = original.call(this)
+    const { start, stop } = source
+    let entry
+    source.start = function (...when) {
+      window.heard.push((entry = { seconds: source.buffer.duration, loop: source.loop, stopped: false }))
+      return start.apply(this, when)
+    }
+    source.stop = function (...when) {
+      entry.stopped = true
+      return stop.apply(this, when)
+    }
+    return source
+  }
+}
+const lengthOf = (piece) =>
+  (Math.max(...piece.parts.map((part) => read(part.notes).beats)) * 60) / piece.tempo
+// The looped pieces by name, each with whether it still plays.
+async function playlist(page) {
+  const heard = await page.evaluate(() => window.heard)
+  return heard.map(({ seconds, loop, stopped }) => {
+    const name = loop ? (Math.abs(seconds - lengthOf(pieces.level)) < 0.1 ? 'level' : 'rush') : 'finish'
+    if (loop) assert.ok(Math.abs(seconds - lengthOf(pieces[name])) < 0.1)
+    return name + (stopped ? ' stopped' : '')
+  })
+}
+async function hears(page, expected) {
+  for (let turn = 0; turn < 80; turn++) {
+    if (String(await playlist(page)) === String(expected)) return
+    await wait(100)
+  }
+  assert.deepEqual(await playlist(page), expected)
+}
+// A plain floor. Where the doors stand at the start, both finish by themselves.
+function plainLevel(kind, doors) {
+  const spot = (left) => ({ left, top: 640 })
+  return {
+    ...levels[0],
+    kind,
+    floors: [{ left: 0, top: 640, width: 1200, depth: 40 }],
+    pools: [],
+    pads: [],
+    gates: [],
+    lifts: [],
+    crates: [],
+    spawns: [80, 160].map((left) => ({ ...spot(left), face: 1 })),
+    exits: doors.map(spot),
+    gems: [{ left: 900, top: 600, role: 0 }],
+  }
+}
+async function openWith(level, options) {
+  const page = await open(options)
+  await page.route('**/campaign.json', (route) => route.fulfill({ json: [level] }))
+  await page.reload()
+  return page
 }
 async function open({ delay = 0, script, watch, faults = [], ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 760 }, ...options })
@@ -348,6 +410,57 @@ const scenarios = {
     await page.reload()
     await click(page, 'local')
     await page.locator('#notice').filter({ hasText: 'Eksik beyaz elmas' }).waitFor()
+  },
+  'a level has its music, a restart does not interrupt it, and the finish has a tune': async () => {
+    const faults = []
+    const page = await openWith(plainLevel('duo', [1000, 1100]), { script: noteMusic, faults })
+    await click(page, 'local')
+    await hears(page, ['level'])
+    await click(page, 'restart')
+    await click(page, 'pause')
+    await click(page, 'continue')
+    await wait(900)
+    await hears(page, ['level'])
+    await click(page, 'pause')
+    await click(page, 'map')
+    await hears(page, ['level stopped'])
+    const quick = await openWith(plainLevel('duo', [82, 162]), { script: noteMusic, faults })
+    await click(quick, 'local')
+    await visible(quick, '#main .panel')
+    await wait(500)
+    // The tune comes last. A finish within a second can be over before the piece of the level was ready.
+    assert.equal((await playlist(quick)).at(-1), 'finish')
+    assert.deepEqual(faults, [])
+  },
+  'a level against the clock has the fast music': async () => {
+    const page = await openWith(plainLevel('race', [1000, 1100]), { script: noteMusic })
+    await click(page, 'local')
+    await hears(page, ['rush'])
+  },
+  'music and sounds are switched off separately, and the menu silences both': async () => {
+    const page = await openWith(plainLevel('duo', [1000, 1100]), { script: noteMusic })
+    await click(page, 'local')
+    await hears(page, ['level'])
+    await click(page, 'pause')
+    await click(page, 'options')
+    await click(page, 'music')
+    await hears(page, ['level stopped'])
+    const stored = () =>
+      page.evaluate(() => [localStorage.getItem('av-sound'), localStorage.getItem('av-music')])
+    assert.deepEqual(await stored(), ['true', 'false'])
+    await click(page, 'music')
+    await hears(page, ['level stopped', 'level'])
+    await page.reload()
+    await click(page, 'silence')
+    assert.deepEqual(await stored(), ['false', 'false'])
+    await click(page, 'local')
+    await wait(2500)
+    assert.deepEqual(await playlist(page), [])
+    await page.reload()
+    await click(page, 'silence')
+    assert.deepEqual(await stored(), ['true', 'true'])
+    await click(page, 'local')
+    await hears(page, ['level'])
   },
   'a second visit downloads almost nothing': async () => {
     const page = await open()

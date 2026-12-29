@@ -11,12 +11,12 @@ export const round = (action, label, symbol) =>
 export const roleName = (role) => (role ? '<b class="water">Su</b>' : '<b class="fire">Ateş</b>')
 export const closeButton = button('close', 'Kapat', 'x', 'minor')
 export const kindNames = { duo: 'İşbirliği', gem: 'Beyaz elmas', race: 'Zamana karşı' }
-export function menu(sound, editorEnabled) {
+export function menu(audible, editorEnabled) {
   return `<div class="corner left menu-tools">
       ${round('help', 'Nasıl oynanır?', 'circle-help')}
       ${editorEnabled ? button('editor', 'Bölüm Editörü', 'lock-keyhole', 'tool') : ''}
     </div>
-    <div class="corner right">${round('sound', sound ? 'Sesi kapat' : 'Sesi aç', sound ? 'volume-2' : 'volume-x')}${document.fullscreenEnabled ? round('full', 'Tam ekran', document.fullscreenElement ? 'minimize' : 'maximize') : ''}</div>
+    <div class="corner right">${round('silence', audible ? 'Sesi kapat' : 'Sesi aç', audible ? 'volume-2' : 'volume-x')}${document.fullscreenEnabled ? round('full', 'Tam ekran', document.fullscreenElement ? 'minimize' : 'maximize') : ''}</div>
     <section class="menu">
     <h1><img class="brand" src="/art/logo.svg" alt="Ateş ve Su"></h1>
     <div class="caption">ORMAN TAPINAĞI</div>
@@ -41,7 +41,7 @@ export function keyboardPair(fireWasd) {
     <div>${roleName(1)}${keys(!fireWasd)}</div>
     </div>`
 }
-export function options(wasd, sound, fireWasd, mode) {
+export function options(wasd, sound, musical, fireWasd, mode) {
   const shared = `<section class="key-options"><h3>Aynı klavyede</h3>
     ${keyboardPair(fireWasd)}
     ${button('swap', 'Tuşları değiştir', 'shuffle', 'tool')}</section>`
@@ -55,6 +55,7 @@ export function options(wasd, sound, fireWasd, mode) {
     ${mode === 'online' ? '' : shared}
     ${mode === 'local' ? '' : online}
     ${button('sound', 'Ses efektleri <b>' + (sound ? 'Açık' : 'Kapalı') + '</b>', sound ? 'volume-2' : 'volume-x', 'tool wide')}
+    ${button('music', 'Müzik <b>' + (musical ? 'Açık' : 'Kapalı') + '</b>', musical ? 'music' : 'volume-x', 'tool wide')}
     ${button('close', 'Tamam', 'check')}`
 }
 export function keyboardNeeded(id) {
