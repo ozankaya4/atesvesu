@@ -232,6 +232,7 @@ export function createGame({
         snapshot(room)
       } else if (type === 'match') {
         client.scores = currentScores(packet)
+        client.wish = packet.level
         const partner = queue.values().next().value
         if (!partner) {
           queue.add(client)
@@ -241,8 +242,14 @@ export function createGame({
           const shared = Object.fromEntries(
             Object.entries(partner.scores).filter(([id]) => client.scores[id]),
           )
+          // The one who waited chose first. Older pages do not say what they chose, or do not know the level.
+          const known = Math.min(partner.drawn, client.drawn)
           const next =
-            levels.find((level) => !finished(shared[level.id]) && unlocked(level.id, shared))?.id || 1
+            [partner.wish, client.wish].find(
+              (id) => Number.isInteger(id) && id <= known && unlocked(id, shared),
+            ) ||
+            levels.find((level) => !finished(shared[level.id]) && unlocked(level.id, shared))?.id ||
+            1
           pair(make(partner, Math.random() < 0.5 ? 0 : 1, shared, next), client)
         }
       }

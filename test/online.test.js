@@ -146,6 +146,36 @@ test('old results of redrawn levels stay out of a room, whatever the page claims
   assert.deepEqual((await second.get('room')).scores[1], scores[1])
 })
 
+test('strangers play the level they chose, as far as both have come', async (context) => {
+  const player = await connect(context)
+  const record = { ticks: 1000, rank: 'A' }
+  const far = { 1: record, 2: record, 3: record }
+  const queue = async (level, scores) => {
+    const waiting = await player({ type: 'match', level, scores, drawn: designs.length })
+    await waiting.get('queued')
+    return waiting
+  }
+  const meet = async (level, scores) =>
+    (await (await player({ type: 'match', level, scores, drawn: designs.length })).get('room')).level
+  // The one who has waited chooses.
+  const first = await queue(2, far)
+  assert.equal(await meet(1, far), 2)
+  assert.equal((await first.get('room')).level, 2)
+  // A level that is still closed for one of them gives way to the other's choice.
+  await queue(3, far)
+  assert.equal(await meet(1, {}), 1)
+  // So does one that is missing from the page of either.
+  const further = { ...far, 4: record }
+  await queue(11, further)
+  const old = await player({ type: 'match', scores: further, drawn: 10 })
+  assert.equal((await old.get('room')).level, 5)
+  // Older pages and nonsense lead to the first level that both have not finished.
+  for (const level of [undefined, null, '3', 1.5, 33, -1]) {
+    await queue(level, far)
+    assert.equal(await meet(level, far), 4)
+  }
+})
+
 test('a page from before a level was drawn is sent home instead of into that level', async (context) => {
   const player = await connect(context)
   const last = designs.length
