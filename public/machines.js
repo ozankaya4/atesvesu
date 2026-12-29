@@ -682,10 +682,32 @@ export function meetBoards(level, state, body, { radius, tall, fits }) {
   }
 }
 
-function stopAtEnds(device, key, limit) {
+function stopAtEnds(device, key, limit, least = -limit) {
   const next = device[key] + device.velocity
-  device[key] = clamp(next, -limit, limit)
-  if (Math.abs(next) >= limit) device.velocity = 0
+  device[key] = clamp(next, least, limit)
+  if (next >= limit || next <= least) device.velocity = 0
+}
+
+// How far each basket can sink. Stone that stands under it holds it up, but neither the ground it settles
+// into nor a wall whose edge it brushes does.
+function pulleyEnds(level, pulley) {
+  const { centers, width, travel } = pulley
+  const [left, right] = centers.map((center, side) => {
+    const [highest, lowest] = (side ? [travel, -travel] : [-travel, travel]).map(
+      (end) => basketTop(pulley, side, end) + platformDepth,
+    )
+    const stones = level.floors
+      .filter(
+        (floor) =>
+          Math.min(center + width / 2, floor.left + floor.width) - Math.max(center - width / 2, floor.left) >
+            width / 4 &&
+          floor.top >= highest &&
+          floor.top < lowest - platformDepth,
+      )
+      .map((floor) => lowest - floor.top)
+    return travel - Math.max(0, ...stones)
+  })
+  return [left, -right]
 }
 
 // A basket on its way down comes to rest on whoever is below it, and one on its way up when it has
@@ -799,7 +821,7 @@ export function moveMachines(level, state, gravity) {
     if (bar) tracks.push(bar)
   })
   state.pulleys.forEach((drive, index) => {
-    const { centers, width, travel, ratchet } = level.pulleys[index]
+    const { centers, width, ratchet } = level.pulleys[index]
     const decks = centers.map((x, side) => {
       const previous = basketTop(level.pulleys[index], side, drive.travel)
       const shape = { left: x - width / 2, width, previous, top: previous, grade: 0, oldGrade: 0 }
@@ -814,7 +836,7 @@ export function moveMachines(level, state, gravity) {
       const slowest = ratchet ? drive.velocity : -2.8
       drive.velocity = clamp(drive.velocity + (gravity * (a - b)) / (a + b + 1), slowest, 2.8)
       const before = drive.travel
-      stopAtEnds(drive, 'travel', travel)
+      stopAtEnds(drive, 'travel', ...pulleyEnds(level, level.pulleys[index]))
       restOnHeads(level, state, decks, drive, before)
     }
     decks.forEach((deck, side) => {
