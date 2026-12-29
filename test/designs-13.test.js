@@ -28,6 +28,14 @@ function sinkThroughShaft({ leap, until }) {
   until(1, 2, (water) => water.top === 364)
   leap(1, -1, [578, 760, 536], true)
 }
+// To the stone on the right for the gem there and back up to the slab.
+function fetchFromRightStone({ state, leap, until }) {
+  leap(1, 1, [858, 942, 632, 12], true)
+  until(1, 2, () => state.found & (1 << 11))
+  leap(1, -1, [560, 780, 545, 15], true)
+  // Its end slopes down to the poison, so keep walking to where it is level.
+  until(1, 1, (water) => water.top === 536 && water.grounded)
+}
 function crossToTheLeft({ go, leap }) {
   leap(1, -1, [376, 444, 582], true)
   leap(1, -1, [240, 282, 531], true)
@@ -64,6 +72,13 @@ function fetchFromMiddle({ state, leap, until }) {
   until(0, 1, (fire) => fire.left < 544)
   until(0, 2, (fire) => fire.top === 536)
 }
+// To the stone on the left for the gem there and back up to the slab.
+function fetchFromLeftStone({ state, leap, until }) {
+  leap(0, -1, [370, 451, 582, 9], true)
+  until(0, 1, () => state.found & (1 << 10))
+  leap(0, 1, [545, 760, 545, 15], true)
+  until(0, 2, (fire) => fire.top === 536 && fire.grounded)
+}
 function crossToTheRight({ go, leap }) {
   leap(0, 1, [868, 932, 632], true)
   leap(0, 1, [1010, 1050, 555], true)
@@ -80,6 +95,9 @@ test('design 13 can be finished with every gem', () => {
   sinkThroughShaft(play)
   sinkAtTheWall(play)
   fetchFromMiddle(play)
+  // Each has a gem on the stone in front of the door of the other and has to come back from there.
+  fetchFromRightStone(play)
+  fetchFromLeftStone(play)
   // They pass each other on the slab, each on the way to the door on the other side.
   crossToTheLeft(play)
   crossToTheRight(play)
@@ -89,9 +107,10 @@ test('design 13 can be finished with every gem', () => {
 test('both players of design 13 can be on their way at the same time and stay below par', () => {
   const level = design(13)
   const water = player(level)
-  for (const part of [openShaft, sinkThroughShaft, crossToTheLeft]) part(water)
+  for (const part of [openShaft, sinkThroughShaft, fetchFromRightStone, crossToTheLeft]) part(water)
   const fire = player(level)
-  for (const part of [openGate, sinkAtTheWall, fetchFromMiddle, crossToTheRight]) part(fire)
+  for (const part of [openGate, sinkAtTheWall, fetchFromMiddle, fetchFromLeftStone, crossToTheRight])
+    part(fire)
   const state = begin(level)
   const longest = Math.max(fire.inputs.length, water.inputs.length)
   for (let time = 0; time < longest + finishDuration + 60 && !state.rank; time++)
@@ -144,6 +163,8 @@ test('every jump that design 13 asks for leaves room for the thumb', () => {
     ['slab to left stone', 1, [640, 536], 1, on(370, 451, 582, 9)],
     ['left stone to left triangle', 1, [434, 582], 1, on(236, 286, 531, 9)],
     ['left triangle to door', 1, [272, 531], 1, on(15, 117, 604)],
+    ['left stone back to slab', 0, [386, 582], 2, on(540, 780, 545, 15)],
+    ['right stone back to slab', 1, [926, 632], 1, on(540, 780, 545, 15)],
     ['slab to right stone', 0, [710, 536], 2, on(858, 942, 632, 12)],
     ['right stone to right triangle', 0, [880, 632], 2, on(1005, 1055, 555, 9)],
     ['right triangle to door', 0, [1018, 555], 2, on(1075, 1190, 485)],

@@ -19,41 +19,42 @@ const seenFrom = (role, left) => (role ? width - left : left)
 // 1 leads from the own wall towards the middle, -1 back.
 const steer = (role, way) => ((role ? -way : way) > 0 ? 2 : 1)
 
-// Over both slopes to the opening, through the own pool, over the tip and down the own shaft.
+// Over both slopes to the opening, then down the partner's side: over the pool, over the tip and down the shaft.
 function descend({ until }, role) {
+  const other = 1 - role
   const inward = steer(role, 1)
-  const outward = steer(role, -1)
+  // Below the opening everything is given as the partner meets it, whose wall lies straight ahead.
+  const outward = steer(other, -1)
+  const back = steer(other, 1)
   const beyond = (left) => (actor) => seenFrom(role, actor.left) >= left
-  const before = (left) => (actor) => seenFrom(role, actor.left) <= left
+  const before = (left) => (actor) => seenFrom(other, actor.left) <= left
   until(role, inward, beyond(276))
   until(role, inward | 4, beyond(300))
   until(role, inward, beyond(478))
   until(role, inward | 4, beyond(490))
-  until(role, inward, beyond(560))
-  until(role, outward, (actor) => actor.top === 302 && actor.grounded)
+  until(role, inward, (actor) => actor.top === 302 && actor.grounded)
   until(role, outward, before(470))
   until(role, outward | 4, before(395))
   until(role, outward, before(210))
   until(role, outward | 4, before(145))
   until(role, outward, (actor) => actor.grounded && actor.top > 380)
-  until(role, inward, (actor) => actor.top > 480)
+  until(role, back, (actor) => actor.top > 480)
   until(role, outward, (actor) => actor.top > 625)
-  until(role, inward, beyond(290))
+  until(role, back, (actor) => seenFrom(other, actor.left) >= 290)
 }
-const landing = (role, { middle, top }, half, slack) => [
-  seenFrom(role, middle) - half,
-  seenFrom(role, middle) + half,
-  top,
-  slack,
+// From the block of the partner over all three boards to the own one, given as the own side meets it.
+// Each own stone hangs over the half of its board that is nearer to the own door. The last number tells
+// which one must be taken by the time the jump lands.
+const passage = [
+  [-1, { middle: width - block.middle, top: block.top }, 25, 1],
+  [-1, { middle: 712, top: 526 }, 18, 24],
+  [-1, { middle: 596, top: 500 }, 18, 24, 687],
+  [-1, { middle: 480, top: 526 }, 18, 24, 571],
+  [-1, block, 34, 1, 455],
 ]
-// Out to the board in the middle and back again to the own door.
-function visitMiddle({ state, leap, until }, role) {
-  const inward = role ? -1 : 1
-  leap(role, inward, landing(role, block, 25, 1), true)
-  leap(role, inward, landing(role, boards[0], 22, 18))
-  leap(role, inward, landing(role, { middle: 588, top: 500 }, 16, 18))
-  leap(role, -inward, landing(role, boards[0], 22, 18))
-  leap(role, -inward, landing(role, { middle: 408, top: 582 }, 30, 1))
+// Over the passage to the own side and on to the own door.
+function crossOver({ state, press, until }, level, role) {
+  for (const keys of outing(level, state, role, 0, passage)) press(role, keys)
   until(role, steer(role, -1), (actor) => seenFrom(role, actor.left) < 110 || state.finishedAt)
 }
 
@@ -64,12 +65,13 @@ test('design 15 can be finished with every gem', () => {
   const { state, finish } = game
   descend(game, 0)
   descend(game, 1)
-  // The doors are right here, but six stones hang over the poison.
+  // Both are down now, but six stones hang over the poison, two above the steps and one beside each door.
   const missing = level.gems.filter((gem, index) => !(state.found & (1 << index)))
   assert.equal(missing.filter((gem) => gem.left > 442 && gem.left < 758 && gem.top > 400).length, 6)
-  visitMiddle(game, 0)
+  assert.equal(missing.length, 10)
+  crossOver(game, level, 0)
   assert.ok(!state.finishedAt)
-  visitMiddle(game, 1)
+  crossOver(game, level, 1)
   finish()
 })
 
@@ -122,27 +124,36 @@ test('every jump that design 15 asks for forgives an early or a late take-off', 
 test('every gem on the way down in design 15 can be taken from many take-off points', () => {
   const level = design(15)
   // Start, direction, first and last take-off, how long to steer on, and the gem.
-  for (const [name, start, direction, [first, last], hold, [left, top]] of [
+  const above = [
     ['above the valley', [330, 206], -1, [210, 330], 200, [240, 142]],
     ['beside the opening', [430, 156], 1, [404, 540], 200, [556, 156]],
-    ['above the pool', [590, 302], -1, [392, 512], 200, [380, 278]],
+  ]
+  // The pool here belongs to the partner, so only a jump over it counts.
+  const below = [
+    ['above the pool', [590, 302], -1, [431, 500], 200, [380, 278]],
     ['above the shaft, from the ledge', [250, 326], -1, [198, 222], 60, [84, 228]],
     ['above the shaft, from the slope', [250, 326], -1, [156, 192], 34, [84, 228]],
     ['in the shaft', [30, 420], 1, [36, 104], 200, [176, 446]],
     ['above the step', [230, 672], 1, [240, 312], 200, [330, 586]],
-  ])
-    for (const role of [0, 1]) {
-      const index = level.gems.findIndex(
-        (gem) => gem.left === seenFrom(role, left) && gem.top === top && gem.role === role,
-      )
-      assert.ok(index >= 0, 'no gem ' + name)
-      for (let takeoff = first; takeoff <= last; takeoff += 3) {
-        const way = role ? -direction : direction
-        const from = [seenFrom(role, start[0]), start[1]]
-        const landed = jump(level, role, from, way, seenFrom(role, takeoff), hold)
-        assert.ok(landed && landed.found & (1 << index), name + ' missed from ' + takeoff)
+  ]
+  for (const role of [0, 1])
+    // Above the opening the stones lie on the own side, below it on the side of the partner.
+    for (const [side, places] of [
+      [role, above],
+      [1 - role, below],
+    ])
+      for (const [name, start, direction, [first, last], hold, [left, top]] of places) {
+        const index = level.gems.findIndex(
+          (gem) => gem.left === seenFrom(side, left) && gem.top === top && gem.role === role,
+        )
+        assert.ok(index >= 0, 'no gem ' + name)
+        for (let takeoff = first; takeoff <= last; takeoff += 3) {
+          const way = side ? -direction : direction
+          const from = [seenFrom(side, start[0]), start[1]]
+          const landed = jump(level, role, from, way, seenFrom(side, takeoff), hold)
+          assert.ok(landed && landed.found & (1 << index), name + ' missed from ' + takeoff)
+        }
       }
-    }
 })
 
 test('whoever comes down the wrong side of design 15 can jump the pool there', () => {
@@ -234,18 +245,21 @@ test('the three swings of design 15 can be crossed both ways, whatever angle the
     }
 })
 
-// The keys of someone who goes out to the middle board, stays there for a moment and comes back.
+// Out to the middle board and back to the same block, given as the player's own side meets it.
+const roundTrip = [
+  [1, block, 25, 1],
+  [1, boards[0], 26, 24],
+  [1, { middle: 574, top: 500 }, 24, 24],
+  [-1, boards[0], 26, 24],
+  [-1, block, 34, 1],
+]
+// The keys of someone who hops along a route and stays on the middle board for a moment.
 // Every jump is rehearsed with the swings as they are, whoever has moved them.
-function* outing(level, state, role, stay) {
+function* outing(level, state, role, stay, route = roundTrip) {
   const actor = state.players[role]
-  for (const [way, { middle, top }, half, slack] of [
-    [1, block, 25, 1],
-    [1, boards[0], 26, 24],
-    [1, { middle: 574, top: 500 }, 24, 24],
-    [-1, boards[0], 26, 24],
-    [-1, block, 34, 1],
-  ]) {
+  for (const [way, { middle, top }, half, slack, stone] of route) {
     if (way > 0 && top === actor.top) continue
+    const wanted = level.gems.findIndex((gem) => gem.role === role && gem.left === seenFrom(role, stone))
     const lands = (hold) => {
       const copy = structuredClone(state)
       const rehearsed = copy.players[role]
@@ -255,7 +269,9 @@ function* outing(level, state, role, stay) {
         copy.dead = -1
         if (time > 20 && rehearsed.grounded)
           return (
-            Math.abs(seenFrom(role, rehearsed.left) - middle) < half && Math.abs(rehearsed.top - top) < slack
+            Math.abs(seenFrom(role, rehearsed.left) - middle) < half &&
+            Math.abs(rehearsed.top - top) < slack &&
+            (wanted < 0 || !!(copy.found & (1 << wanted)))
           )
       }
       return false
@@ -265,7 +281,7 @@ function* outing(level, state, role, stay) {
       yield actor.top === exitTop ? steer(role, way) : 0
     for (let time = 0; time <= 20 || !actor.grounded; time++)
       yield (time < hold ? steer(role, way) : 0) | (time ? 0 : 4)
-    if (middle === 574) for (let time = 0; time < stay; time++) yield 0
+    if (top === boards[1].top) for (let time = 0; time < stay; time++) yield 0
   }
 }
 test('both can be out on the swings of design 15 at the same time', () => {
@@ -304,14 +320,14 @@ for (const gap of [0, 15, 30, 90])
   test('two who pass the doors of design 15 ' + gap + ' ticks apart race on and earn the best rank', () => {
     const level = design(15)
     const { state, tick, finish } = player(level)
-    // The ways down never cross, so each is played alone first. One is a little behind the other.
+    // Nobody is in the way of the other on the way down, so each is played alone first. One is a little behind.
     const ways = [0, 1].map((role) => {
       const alone = player(level)
       descend(alone, role)
       return alone.inputs.map((keys) => keys[role])
     })
     ways[1].unshift(...Array(gap).fill(0))
-    const trips = [0, 1].map((role) => outing(level, state, role, 0))
+    const trips = [0, 1].map((role) => outing(level, state, role, 0, passage))
     for (let time = 0; time < level.par * 60 && !state.finishedAt; time++)
       tick(
         ways.map((way, role) => {
