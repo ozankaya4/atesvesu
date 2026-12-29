@@ -147,6 +147,36 @@ test('the left pan of design 20 never rises through a rider under the corner of 
       }
 })
 
+test('the lower gate of design 20 goes down into its slope, and comes up again past whoever stands there', () => {
+  const level = design(20)
+  const index = level.gates.findIndex((gate) => gate.left > 900 && gate.left < 940)
+  for (const role of [0, 1]) {
+    const other = role ? fireOnRock : waterAtStart
+    // Open, it leaves nothing that stops a walker in either direction.
+    for (const [start, keys, reached] of [
+      [[955, 574], 1, (left) => left < 860],
+      [[890, 606], 2, (left) => left > 940],
+    ]) {
+      const state = stage(level, { [role]: start, [1 - role]: other }, { latches: green })
+      let done = false
+      for (let time = 0; time < 200 && !done; time++) {
+        press(level, state, role, keys)
+        done = reached(state.players[role].left)
+      }
+      assert.ok(done, 'stuck at ' + state.players[role].left)
+    }
+    for (let left = 898; left <= 946; left += 3) {
+      const height = left < 938 ? 645 - ((left - 844) * 76) / 94 : 572
+      const state = stage(level, { [role]: [left, height], [1 - role]: other }, { latches: green })
+      state.players[role].grounded = false
+      for (let time = 0; time < 6; time++) advance(level, state, [0, 0])
+      state.latches = 0
+      for (let time = 0; time < 120 && state.gates[index]; time++) advance(level, state, [0, 0])
+      assert.equal(state.gates[index], 0, 'held open from ' + left)
+    }
+  }
+})
+
 test('nothing stands under the pans of design 20: without its counterweight the right one sinks to the ground', () => {
   const level = design(20)
   const state = stage(level, { 0: fireOnRock, 1: [537, 524] }, { latches: green })

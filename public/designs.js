@@ -2753,7 +2753,7 @@ export const designs = [
     pulleys: [{ top: 360, centers: [354, 537], width: 96, travel: 62, start: 62, axle: 257, offset: 226 }],
     gates: [
       { left: 986, top: 108, channel: 2, length: 74, sinks: true },
-      { left: 922, top: 588, channel: 2, length: 110 },
+      { left: 922, top: 610, channel: 2, length: 132, sinks: true },
       { left: 122, top: 454, channel: 5, length: 74 },
     ],
     pads: [
