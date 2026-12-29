@@ -123,9 +123,8 @@ check(5, 'Geçidin yönü tek bir ayarla seçilir', async () => {
     assert.deepEqual(kept, name === 'turns' ? ['turns', 'slant'] : name ? [name] : [])
   }
 })
-check(5, 'İpucu satır sonu, geçersiz ad ve kesirli süre', async () => {
-  await set('hint', 'Birinci\nİkinci')
-  assert.equal(await field('hint').inputValue(), 'Birinci İkinci')
+check(5, 'İpucu alanı yok, geçersiz ad ve kesirli süre', async () => {
+  assert.equal(await field('hint').count(), 0)
   for (const [name, value, pattern] of [
     ['name', 'Ateş <3 Su', /</],
     ['par', '42.5', /tam sayı/i],
@@ -139,7 +138,7 @@ check(5, 'İpucu satır sonu, geçersiz ad ve kesirli süre', async () => {
   }
   await saved()
   assert.equal(draft.par, 42)
-  assert.equal(draft.hint, 'Birinci İkinci')
+  assert.ok(!('hint' in draft))
 })
 check(17, 'Boş süre eski değeri bozmaz', async () => {
   await set('par', '')
@@ -685,19 +684,18 @@ check(15, 'Bildirim modal pencere üstünde okunur', async () => {
   await action('close')
   await toast.waitFor()
 })
-check(16, 'Kopyalama hedef adı ve süreyi, kaynağın ipucunu taşır', async () => {
+check(16, 'Kopyalama hedef adı ve süreyi korur, kaynağın sahnesini taşır', async () => {
   await action('file')
   await action('from')
   await action('source7')
   await control('accept').waitFor()
   const message = await page.locator('dialog').innerText()
   assert.match(message, /süre/)
-  assert.match(message, /ipucu/)
+  assert.doesNotMatch(message, /ipucu/i)
   await action('accept')
   await saved()
   assert.equal(draft.name, original.name)
   assert.equal(draft.par, original.par)
-  assert.equal(draft.hint, campaign[6].hint)
   assert.deepEqual(draft.gems, normalize(campaign[6], campaign[6]).gems)
 })
 check(22, 'Bozuk nesne anlaşılır Türkçe hata verir', async () => {

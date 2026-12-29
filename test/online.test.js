@@ -167,6 +167,10 @@ test('a page from before a level was drawn is sent home instead of into that lev
     [10, 10, undefined],
     [last, last, last],
   ])
-    for (const member of await enter(level, ...pages))
-      assert.equal((await member.get('room', ({ mode }) => mode === 'game')).layout.id, level)
+    for (const member of await enter(level, ...pages)) {
+      const { layout } = await member.get('room', ({ mode }) => mode === 'game')
+      assert.equal(layout.id, level)
+      // Pages of that time expect a text here, an empty one keeps them running.
+      assert.equal(layout.hint, '')
+    }
 })

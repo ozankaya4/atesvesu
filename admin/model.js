@@ -173,7 +173,6 @@ export function normalize(src, base) {
     id: base.id,
     kind: base.kind,
     name: label(src.name, 48),
-    hint: label(src.hint, 200),
     par: num(src.par, 1, 3600),
   }
   check(Number.isInteger(level.par))

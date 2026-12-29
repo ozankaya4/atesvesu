@@ -54,7 +54,7 @@ const published = await fetch('/campaign.json', { cache: 'no-store' })
 function install(level) {
   const text = (str) =>
     str.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-  levels[level.id - 1] = { ...level, name: text(level.name), hint: text(level.hint) }
+  levels[level.id - 1] = { ...level, name: text(level.name) }
 }
 for (const level of published) install(level)
 let scores = cleanScores(load('scores', {})),

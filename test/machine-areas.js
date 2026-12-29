@@ -7,7 +7,6 @@ const spawn = (left, top, face) => ({ left, top, face })
 export const machineAreas = [
   {
     name: 'Kaygan Yamaç',
-    hint: '',
     spawns: [spawn(74, 420, 1), spawn(1126, 420, -1)],
     floors: [ledge(0, 420, 245, 260), ledge(465, 610, 270, 70), ledge(955, 420, 245, 260)],
     slopes: [
@@ -22,7 +21,6 @@ export const machineAreas = [
   },
   {
     name: 'Tahterevalli',
-    hint: '',
     spawns: [spawn(95, 408, 1), spawn(1105, 408, -1)],
     floors: [
       ledge(0, 408, 315),
@@ -37,7 +35,6 @@ export const machineAreas = [
   },
   {
     name: 'Zincirli Terazi',
-    hint: '',
     spawns: [spawn(112, 584, 1), spawn(1132, 252, -1)],
     floors: [
       ledge(0, 584, 254, 96),

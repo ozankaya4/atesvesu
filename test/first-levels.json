@@ -2,7 +2,6 @@
   {
     "id": 1,
     "name": "İlk Adım",
-    "hint": "Kendi renginden geç, diğerinin ve yeşilin üzerinden atla.",
     "par": 42,
     "kind": "duo",
     "floors": [
@@ -43,7 +42,6 @@
   {
     "id": 2,
     "name": "İki Anahtar",
-    "hint": "Biriniz düğmede kalsın, diğeriniz karşıdaki kolu açsın.",
     "par": 48,
     "kind": "duo",
     "floors": [
@@ -89,7 +87,6 @@
   {
     "id": 3,
     "name": "Yarış Başlıyor",
-    "hint": "Aynı anda yola çıkın, en iyi sürenizi yakalayın.",
     "par": 10,
     "kind": "race",
     "floors": [
@@ -126,7 +123,6 @@
   {
     "id": 4,
     "name": "Yol Ayrımı",
-    "hint": "Sandığı itip düğmenin üstünde bırakın.",
     "par": 55,
     "kind": "duo",
     "floors": [
@@ -174,7 +170,6 @@
   {
     "id": 5,
     "name": "Dönen Sular",
-    "hint": "Hareketli taşı bekleyin, yükselince üst kata atlayın.",
     "par": 55,
     "kind": "duo",
     "floors": [
@@ -222,7 +217,6 @@
   {
     "id": 6,
     "name": "Çapraz Koşu",
-    "hint": "Aynı anda yola çıkın, en iyi sürenizi yakalayın.",
     "par": 11,
     "kind": "race",
     "floors": [
@@ -261,7 +255,6 @@
   {
     "id": 7,
     "name": "Kayıp İnci",
-    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
     "par": 40,
     "kind": "gem",
     "floors": [
@@ -301,7 +294,6 @@
   {
     "id": 8,
     "name": "Yankı",
-    "hint": "Diğer yoldaki geçidi kendi kolunuzla açın.",
     "par": 22,
     "kind": "duo",
     "floors": [
@@ -342,7 +334,6 @@
   {
     "id": 9,
     "name": "Taş Köprü",
-    "hint": "Ortadaki taşları kullanarak zehirli gölü geçin.",
     "par": 54,
     "kind": "duo",
     "floors": [
@@ -389,7 +380,6 @@
   {
     "id": 10,
     "name": "Ay Taşı",
-    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
     "par": 48,
     "kind": "gem",
     "floors": [
@@ -426,7 +416,6 @@
   {
     "id": 11,
     "name": "İkiz Kuleler",
-    "hint": "Biriniz düğmede kalsın, diğeriniz karşıdaki kolu açsın.",
     "par": 44,
     "kind": "duo",
     "floors": [
@@ -478,7 +467,6 @@
   {
     "id": 12,
     "name": "Ağır Kapı",
-    "hint": "Sandığı itip düğmenin üstünde bırakın.",
     "par": 54,
     "kind": "duo",
     "floors": [
@@ -528,7 +516,6 @@
   {
     "id": 13,
     "name": "Karşı Ağırlık",
-    "hint": "İki sandık da düğmede kalmalı.",
     "par": 23,
     "kind": "duo",
     "floors": [
@@ -570,7 +557,6 @@
   {
     "id": 14,
     "name": "Derin Kuyu",
-    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
     "par": 55,
     "kind": "gem",
     "floors": [
@@ -611,7 +597,6 @@
   {
     "id": 15,
     "name": "Boşluk",
-    "hint": "Aynı anda yola çıkın, en iyi sürenizi yakalayın.",
     "par": 12,
     "kind": "race",
     "floors": [
@@ -650,7 +635,6 @@
   {
     "id": 16,
     "name": "Gizli Bahçe",
-    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
     "par": 42,
     "kind": "gem",
     "floors": [
@@ -694,7 +678,6 @@
   {
     "id": 17,
     "name": "Sarmaşıklar",
-    "hint": "Biriniz düğmede kalsın, diğeriniz karşıdaki kolu açsın.",
     "par": 53,
     "kind": "duo",
     "floors": [
@@ -744,7 +727,6 @@
   {
     "id": 18,
     "name": "Sırayla",
-    "hint": "Üstteki düğmeyi basılı tutun, alt koldan yolu açın.",
     "par": 25,
     "kind": "duo",
     "floors": [
@@ -785,7 +767,6 @@
   {
     "id": 19,
     "name": "Kızıl Çark",
-    "hint": "Hareketli taşı bekleyin, yükselince üst kata atlayın.",
     "par": 60,
     "kind": "duo",
     "floors": [
@@ -836,7 +817,6 @@
   {
     "id": 20,
     "name": "Buz Sığınağı",
-    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
     "par": 58,
     "kind": "gem",
     "floors": [
@@ -879,7 +859,6 @@
   {
     "id": 21,
     "name": "Ters Akıntı",
-    "hint": "Aynı anda yola çıkın, en iyi sürenizi yakalayın.",
     "par": 12,
     "kind": "race",
     "floors": [
@@ -916,7 +895,6 @@
   {
     "id": 22,
     "name": "Alacakaranlık",
-    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
     "par": 50,
     "kind": "gem",
     "floors": [
@@ -960,7 +938,6 @@
   {
     "id": 23,
     "name": "İkiz Akıntı",
-    "hint": "Aynı anda yola çıkın, en iyi sürenizi yakalayın.",
     "par": 13,
     "kind": "race",
     "floors": [
@@ -999,7 +976,6 @@
   {
     "id": 24,
     "name": "Asma Geçit",
-    "hint": "Sandığı itip düğmenin üstünde bırakın.",
     "par": 56,
     "kind": "duo",
     "floors": [
@@ -1051,7 +1027,6 @@
   {
     "id": 25,
     "name": "Son Sürat",
-    "hint": "Aynı anda yola çıkın, en iyi sürenizi yakalayın.",
     "par": 12,
     "kind": "race",
     "floors": [
@@ -1090,7 +1065,6 @@
   {
     "id": 26,
     "name": "Karanlık Kristal",
-    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
     "par": 60,
     "kind": "gem",
     "floors": [
@@ -1136,7 +1110,6 @@
   {
     "id": 27,
     "name": "Üst Geçit",
-    "hint": "Alttaki sandığı yerleştirin, üstteki kolu açın.",
     "par": 29,
     "kind": "duo",
     "floors": [
@@ -1176,7 +1149,6 @@
   {
     "id": 28,
     "name": "Volkanın Kalbi",
-    "hint": "Biriniz düğmede kalsın, diğeriniz karşıdaki kolu açsın.",
     "par": 60,
     "kind": "duo",
     "floors": [
@@ -1225,7 +1197,6 @@
   {
     "id": 29,
     "name": "Gök Kubbe",
-    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
     "par": 58,
     "kind": "gem",
     "floors": [
@@ -1279,7 +1250,6 @@
   {
     "id": 30,
     "name": "Güneş Saati",
-    "hint": "Hareketli taşı bekleyin, yükselince üst kata atlayın.",
     "par": 64,
     "kind": "duo",
     "floors": [
@@ -1332,7 +1302,6 @@
   {
     "id": 31,
     "name": "Son Mühür",
-    "hint": "Üç mührü birlikte çözün.",
     "par": 65,
     "kind": "duo",
     "floors": [
@@ -1385,7 +1354,6 @@
   {
     "id": 32,
     "name": "Güneşin Tacı",
-    "hint": "Önce beyaz elmasları alın, sonra iki kapıya da ulaşın.",
     "par": 68,
     "kind": "gem",
     "floors": [

@@ -166,7 +166,7 @@ test('a swing with a limit tips no farther than that and still stays the way it 
 })
 test('the editor keeps the limit of a swing and leaves free swings as they were', () => {
   const cleaned = (limit) =>
-    normalize({ ...scene({ swings: [{ ...chain, limit }] }), name: 'a', hint: '' }, {}).swings[0]
+    normalize({ ...scene({ swings: [{ ...chain, limit }] }), name: 'a' }, {}).swings[0]
   assert.equal(cleaned(0.25).limit, 0.25)
   for (const none of [undefined, 0]) assert.deepEqual(cleaned(none), chain)
   for (const wrong of [-0.1, 0.8, 'x']) assert.throws(() => cleaned(wrong))
@@ -589,7 +589,6 @@ test('the editor keeps the fields of side fans and of switched fans, and checks 
   const level = {
     ...windy({ pads: [{ left: 700, top: 640, lever: true, channel: 5, rest: -1 }] }),
     name: 'Fan',
-    hint: '',
   }
   level.spawns = [30, 70].map((left) => ({ left, top: 640, face: 1 }))
   const messages = (fan) =>

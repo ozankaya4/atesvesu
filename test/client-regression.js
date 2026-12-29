@@ -212,16 +212,29 @@ const scenarios = {
     assert.ok(Number(after.slice(3)) - Number(before.slice(3)) >= 2, before + ' to ' + after)
     assert.equal(await page.locator('#dialog').getAttribute('open'), null)
   },
-  'the pause menu does not tell how a level is solved': async () => {
+  'neither the map nor the pause menu tells how a level is solved': async () => {
     const page = await open()
-    await click(page, 'local')
+    const dialog = page.locator('#dialog')
+    const lines = async () =>
+      (await dialog.innerText())
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+    const [{ name }] = levels
+    await click(page, 'map')
+    await click(page, 'stone1')
+    await dialog.waitFor()
+    const [title, goal, ...buttons] = await lines()
+    assert.equal(title, '1. ' + name)
+    assert.match(goal, /^İşbirliği · Hedef \d\d:\d\d$/)
+    assert.deepEqual(buttons, ['Arkadaşını Davet Et', 'Aynı Klavyede Oyna', 'Geri'])
+    assert.equal(await dialog.locator('p').count(), 0)
+    await click(page, 'local1')
     await page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:01')
-    const { hint } = levels[0]
     await page.keyboard.press('Escape')
-    const menu = page.locator('#dialog').filter({ hasText: 'Oyun duraklatıldı' })
-    await menu.waitFor()
-    const text = await menu.innerText()
-    assert.ok(text.includes('Devam Et') && !text.includes(hint), text)
+    await dialog.filter({ hasText: 'Oyun duraklatıldı' }).waitFor()
+    assert.ok((await lines()).includes('Devam Et'))
+    assert.equal(await dialog.locator('p').count(), 0)
   },
   'the clock and buttons stay above the scene on a phone held sideways': async () => {
     for (const [width, height] of [

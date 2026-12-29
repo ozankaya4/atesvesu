@@ -10,7 +10,7 @@ export const round = (action, label, symbol) =>
   `<button class="round" type="button" data-action="${action}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`
 export const roleName = (role) => (role ? '<b class="water">Su</b>' : '<b class="fire">Ateş</b>')
 export const closeButton = button('close', 'Kapat', 'x', 'minor')
-export const hintNames = { duo: 'İşbirliği', gem: 'Beyaz elmas', race: 'Zamana karşı' }
+export const kindNames = { duo: 'İşbirliği', gem: 'Beyaz elmas', race: 'Zamana karşı' }
 export function menu(sound, editorEnabled) {
   return `<div class="corner left menu-tools">
       ${round('help', 'Nasıl oynanır?', 'circle-help')}
@@ -133,15 +133,14 @@ export function tree(scores, inRoom, local) {
   return `<div class="corner left">${round(inRoom ? 'askQuit' : 'back', local ? 'Ana menü' : inRoom ? 'Odadan ayrıl' : 'Geri', inRoom ? 'house' : 'arrow-left')}</div>
     <div class="map-head"><h2>Bölümler</h2><b>${Object.values(scores).filter(finished).length} / 32</b></div>
     <div class="tree"><svg viewBox="0 0 1200 850" preserveAspectRatio="none"><g stroke-width="22">${paths.join('').replaceAll(/stroke="#[a-f\d]+"/g, 'stroke="#101710"')}</g><g stroke-width="13">${paths.join('')}</g></svg>${stones.join('')}</div>
-    <div class="legend">${Object.entries(hintNames)
+    <div class="legend">${Object.entries(kindNames)
       .map(([type, label]) => '<span>' + stone(type) + label + '</span>')
       .join('')}</div>`
 }
 export function levelDetails(id, record, inRoom, fromMenu) {
   const level = course(id)
   return `<h2>${id}. ${level.name}</h2>
-    <div class="row">${hintNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</div>
-    <p>${level.hint}</p>
+    <div class="row">${kindNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</div>
     ${finished(record) ? '<div class="meter">En iyi süre &nbsp; ' + formatTime(record.ticks) + ' · ' + record.rank + '</div>' : ''}
     ${button('select' + id, inRoom ? 'Başla' : fromMenu ? 'Arkadaşını Davet Et' : 'Bu Bölümü Seç', fromMenu ? 'users-round' : 'play')}
     ${fromMenu ? button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt') : ''}

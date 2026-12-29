@@ -12,7 +12,6 @@ const course = (details) =>
   normalize(
     {
       name: 'Deneme',
-      hint: '',
       par: 60,
       floors: [floor(0, 600, 1200, 80)],
       gems: [{ left: 60, top: 560, role: 2 }],

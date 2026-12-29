@@ -363,9 +363,7 @@ function inspect() {
       esc(level.name) +
       '"></label>' +
       field('par', 'Hedef süre (sn)', level.par, 1, 3600, 1, true) +
-      '<label class="full">İpucu<textarea data-field="hint" rows="4" maxlength="200">' +
-      esc(level.hint) +
-      '</textarea></label></div><div class="rule"></div><p>Nesneyi sahneye sürükle. Birlikte taşımak için Shift ile seç veya boş alanda çerçeve çiz. İstediğin noktadan denemek için sağ tıkla.</p>'
+      '</div><div class="rule"></div><p>Nesneyi sahneye sürükle. Birlikte taşımak için Shift ile seç veya boş alanda çerçeve çiz. İstediğin noktadan denemek için sağ tıkla.</p>'
   } else {
     const { o, k } = e
     panel =
@@ -603,8 +601,7 @@ function bindFields(entry) {
       if (!field.isConnected || showFieldError(field, error)) return
       const previous = snapshot()
       const key = field.dataset.field
-      if (key === 'hint') field.value = field.value.replace(/[ \t]*\n+[ \t]*/g, ' ')
-      if (key === 'hint' || key === 'name') owner[key] = field.value
+      if (key === 'name') owner[key] = field.value
       else {
         const value = Number(field.value)
         if (key === '0' || key === '1') owner.centers[Number(key)] = value
@@ -1390,7 +1387,6 @@ const fileActions = {
           level.floors = [{ left: 0, top: 640, width: 1200, depth: 40 }]
           level.spawns = [80, 160].map((left) => ({ left, top: 640, face: 1 }))
           level.exits = [1040, 1130].map((left) => ({ left, top: 640 }))
-          level.hint = 'İki kapıya birlikte ulaşın.'
         })
       },
     ),
@@ -1728,7 +1724,7 @@ async function act(id) {
       replace(
         { ...source, name: level.name, par: level.par },
         'Bölüm ' + index + ' kopyalansın mı?',
-        level.id + '. bölümün adı ve hedef süresi korunacak. Sahne ve ipucu seçilen bölümden alınacak.',
+        level.id + '. bölümün adı ve hedef süresi korunacak. Sahne seçilen bölümden alınacak.',
       )
     }
     if (what === 'revision') replace(await api('slot/' + level.id + '/' + index), 'Kayıt noktasına dön')

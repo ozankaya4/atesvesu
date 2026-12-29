@@ -124,7 +124,8 @@ export function createGame({
     const { mode, level, scores, invite, players, paused, until, game } = room
     tell(room, {
       type: 'room',
-      layout: room.layout,
+      // Pages opened before the hints were removed cannot show a level without one.
+      layout: room.layout && { hint: '', ...room.layout },
       mode,
       level,
       scores,

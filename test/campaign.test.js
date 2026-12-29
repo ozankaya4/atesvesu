@@ -23,6 +23,8 @@ test('all thirty-two levels of the campaign are drawn', () => {
       design.gems.some((gem) => gem.role === 2),
     )
     // Unlike published levels, these reach the page without escaping.
-    assert.ok(!/[&<>"]/.test(design.name + design.hint))
+    assert.ok(!/[&<>"]/.test(design.name))
+    // Nothing tells how a level is solved, not even an older file that still brings such a text along.
+    assert.ok(!('hint' in design) && !('hint' in normalize({ ...design, hint: 'Kolu çevir.' }, design)))
   }
 })

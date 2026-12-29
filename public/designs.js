@@ -4,7 +4,6 @@ export const designs = [
     id: 1,
     kind: 'duo',
     name: 'İlk Adım',
-    hint: 'Kol sol platformu, mor düğmeler sağ platformu indirir. Biriniz basılı tutarken öbürü binsin. Sol duvara kutuyla çıkın.',
     par: 90,
     floors: [
       { left: 0, top: 658, width: 1200, depth: 22 },
@@ -90,7 +89,6 @@ export const designs = [
     id: 2,
     kind: 'duo',
     name: 'Salıncaklar',
-    hint: 'Sarı düğmeler ortadaki geçidi, mor düğmeler yukarıdaki köprüyü açar. Sırayla basılı tutup birbirinizi geçirin. Zehri salıncaklardan atlayarak aşın.',
     par: 110,
     floors: [
       { left: 0, top: 661, width: 1200, depth: 22 },
@@ -171,7 +169,6 @@ export const designs = [
     id: 3,
     kind: 'race',
     name: 'Rüzgâr Kulesi',
-    hint: 'Fanın üstünde süzül, tepeye varınca yana kay. Tepeden ortaya inin, herkes kendi kapısına.',
     par: 80,
     floors: [
       { left: 0, top: 661, width: 1200, depth: 22 },
@@ -266,7 +263,6 @@ export const designs = [
     id: 4,
     kind: 'duo',
     name: 'Zincirin İki Ucu',
-    hint: 'Önce Ateş sepete binsin, sonra Su kutuyu öbür sepete itip üstüne çıksın. Ateş lavı geçince Su düğmeye bassın: geçit aşağı iner, kolun yolu açılır. Ateş kolu çevirmeden ortaya inmesin.',
     par: 120,
     floors: [
       { left: 946, top: 419, width: 16, depth: 52 },
@@ -365,7 +361,6 @@ export const designs = [
     id: 5,
     kind: 'duo',
     name: 'Kayan Köprüler',
-    hint: 'Kolun duvar tarafına geçip geri it: ortadaki platform öbür tarafa geçer. Zincire birlikte binin, yalnız kalan havuza iner. Alçalan zıplarsa sepetler yön değiştirir. Kapıların hizasında inin.',
     par: 100,
     floors: [
       { left: 0, top: 638, width: 311, depth: 42 },
@@ -461,7 +456,6 @@ export const designs = [
     id: 6,
     kind: 'race',
     name: 'Ayna Koşusu',
-    hint: 'Biriniz sola, biriniz sağa koşar. Yol en uçta kıvrılıp geri döner. Dişleri ve havuzları zıplayarak geçin.',
     par: 30,
     floors: [
       { left: 394, top: 150, width: 630, depth: 24 },
@@ -634,7 +628,6 @@ export const designs = [
     id: 7,
     kind: 'gem',
     name: 'Üç Top, Üç Yuva',
-    hint: "Üç topu da yuvarlayın: soldaki Su'nun, öbür ikisi Ateş'in. Sıra önemli: her top bir sonrakine yol açar. Ateş mavi düğmede beklerken Su taşı alsın.",
     par: 105,
     floors: [
       { left: 0, top: 666, width: 1200, depth: 14 },
@@ -858,7 +851,6 @@ export const designs = [
     id: 8,
     kind: 'duo',
     name: 'Kutuya Karşı Kutu',
-    hint: "Su beyaz düğmede beklesin, Ateş kutusunu kefeye itsin ve üstünde kalsın. Su'nun kutusu yükselince kırmızı düğmeye gitsin. Son kutu kapılara basamak olur.",
     par: 105,
     floors: [
       { left: 63, top: 115, width: 1065, depth: 28 },
@@ -963,7 +955,6 @@ export const designs = [
     id: 9,
     kind: 'duo',
     name: 'İki Kapaklı Kuyu',
-    hint: "Kolun duvar tarafına geçip geri itin: Ateş'in kolu kuyunun üst kapağını, Su'nun kolu alt kapağını açar. Sonra yukarı dönüp kuyudan birlikte inin.",
     par: 84,
     floors: [
       { left: 0, top: 668, width: 1200, depth: 12 },
@@ -1180,7 +1171,6 @@ export const designs = [
     id: 10,
     kind: 'gem',
     name: 'Sandık Sal, Top Anahtar',
-    hint: "Su sarı düğmeye bassın, Ateş platformla çıkıp sandığı indirsin. Sandık, Su'yu lavın üstünden taşır. Yukarıda Su topu düşürsün, Ateş onu zehrin üstünden mor düğmeye yollasın: elmasın yolu açılır.",
     par: 120,
     floors: [
       { left: 0, top: 640, width: 80, depth: 8 },
@@ -1292,7 +1282,6 @@ export const designs = [
     id: 11,
     kind: 'duo',
     name: 'Kapın Bende',
-    hint: 'Önce alttaki topu gönderin. Mor köprü tam açılınca üstteki top beyaz düğmeye gider. Aşağıda Su yeşil kolu Ateş için, Ateş kırmızı kolu Su için çevirsin.',
     par: 80,
     floors: [
       { left: 1064, top: 206, width: 98, depth: 243 },
@@ -1433,7 +1422,6 @@ export const designs = [
     id: 12,
     kind: 'duo',
     name: 'Rüzgârın Esiri',
-    hint: 'Su üstten sağa gider, rüzgâr onu duvarda tutar. Ateş ortadaki boşluktan inip kola ulaşsın, üstünden aşıp geri itsin. Fan durunca aşağıda buluşun, zehri taşlardan geçin.',
     par: 55,
     floors: [
       { left: 1012, top: 0, width: 19, depth: 8 },
@@ -1598,7 +1586,6 @@ export const designs = [
     id: 13,
     kind: 'duo',
     name: 'Çapraz Yollar',
-    hint: 'Su, havuzun ucundan inip mavi kolu itsin: sağdaki kuyu açılır. Ateş sarı kolu itsin: soldaki oda açılır. Sonra zehrin üstünde yer değiştirip karşı kapılara geçin.',
     par: 48,
     floors: [
       { left: 0, top: 652, width: 1200, depth: 28 },
@@ -1751,7 +1738,6 @@ export const designs = [
     id: 14,
     kind: 'gem',
     name: 'Mağaranın İki Yakası',
-    hint: "Su mor düğmede beklesin. Ateş açılan kapaktan insin, mavi kolu itsin ve düğme bırakılmadan çıksın. Mavi geçit Ateş'i yeşil kola götürür, yeşil geçit de Su'yu beyaz elmasa.",
     par: 95,
     floors: [
       { left: 0, top: 672, width: 1200, depth: 8 },
@@ -1944,7 +1930,6 @@ export const designs = [
     id: 15,
     kind: 'race',
     name: 'Ortada Buluşalım',
-    hint: 'Ortadaki boşluktan inin, herkes kendi havuzundan geçsin. Kapılar aşağıda ama taşlar zehrin üstünde: salıncaklara atlayın, ortada buluşup geri dönün. Tahtada oyalanan kayar.',
     par: 32,
     floors: [
       { left: 0, top: 0, width: 1200, depth: 8 },
@@ -2140,7 +2125,6 @@ export const designs = [
     id: 16,
     kind: 'gem',
     name: 'Üst Üste',
-    hint: 'Mor kol basamağı düşürür. Tek kutu sarı düğmeye yetmez: birini öteki kapağın altına itin, ikincisi üstüne düşsün. Kolu geri çevirince kutu yuvasına döner. Beyaz kol elmasın yolunu açar.',
     par: 85,
     floors: [
       { left: 0, top: 0, width: 43, depth: 58 },
@@ -2241,7 +2225,6 @@ export const designs = [
     id: 17,
     kind: 'duo',
     name: 'Ağır Basan',
-    hint: "Ateş çatıdan dolaşıp tahterevallinin sol ucunu indirsin, Su da kutuyu üstünden geçirip mavi düğmeye itsin: kapak açılır. Aşağıda kefedeki zıplasın, terazi yürür. Sonda Su, Ateş'i kapısına kaldırsın.",
     par: 125,
     floors: [
       { left: 0, top: 660, width: 1200, depth: 20 },
@@ -2358,7 +2341,6 @@ export const designs = [
     id: 18,
     kind: 'duo',
     name: 'Rüzgâr Dinince',
-    hint: 'Su, havuzdan geçip sarı kolu itsin: rüzgâr diner. Ateş salıncakla zehri aşıp beyaz düğmeye tırmansın ve beklesin. Su açılan geçitten girip mavi kolu itsin: kapıların üstü açılır.',
     par: 85,
     floors: [
       { left: 0, top: 672, width: 230, depth: 8 },
@@ -2514,7 +2496,6 @@ export const designs = [
     id: 19,
     kind: 'duo',
     name: 'Rüzgârı Sustur',
-    hint: "Su sağdaki kuyudan inip sarı kolu itsin: ortadaki rüzgâr diner. Ateş mavi kolla Su'nun kapağını, beyaz kolla kendi geçidini açsın. Su kırmızı kolla alttaki rüzgârı kesip yukarı çıksın.",
     par: 70,
     floors: [
       { left: 998, top: 92, width: 60, depth: 8 },
@@ -2626,7 +2607,6 @@ export const designs = [
     id: 20,
     kind: 'gem',
     name: 'Terazinin Altında',
-    hint: "Ateş yeşil kolu itsin, Su üstteki topu kuyuya yuvarlasın. Kutu mor düğmeye düşünce top serbest kalır. Su elması alsın, topu beyaz düğmeye itsin ve terazinin altından Ateş'e tırmansın.",
     par: 60,
     floors: [
       { left: 0, top: 0, width: 1200, depth: 8 },
@@ -2781,7 +2761,6 @@ export const designs = [
     id: 21,
     kind: 'race',
     name: 'Kelebek Kanatları',
-    hint: 'Su kendi havuzundan sola, Ateş sağa koşsun. Alttaki fanla yükselip dışa süzülün. Ortadaki büyük fan ikinizi yukarı taşır. Orada taraf değiştirin: herkesin kapısı karşı yanda.',
     par: 30,
     floors: [
       { left: 0, top: 0, width: 1200, depth: 10 },
@@ -2982,7 +2961,6 @@ export const designs = [
     id: 22,
     kind: 'gem',
     name: 'Yokuş Aşağı',
-    hint: 'Su sarı kolu itsin, fanlar dönsün. Ateş beyaz kolu itip solda rüzgârla topa çıksın. Top mavi düğmeye yuvarlanınca Ateş beyaz elması alsın. Su kapıya sağdan gelsin.',
     par: 105,
     floors: [
       { left: 0, top: 672, width: 1200, depth: 8 },
@@ -3238,7 +3216,6 @@ export const designs = [
     id: 23,
     kind: 'race',
     name: 'Mancınık',
-    hint: 'Zehrin üstünden sağa, orta yoldan sola, rüzgârla yukarı! Biriniz tahterevallinin alçak ucunda beklesin, öteki karşıya geçip kutuyu yüksek taştan aşağı itsin.',
     par: 55,
     floors: [
       { left: 582, top: 454, width: 20, depth: 8 },
@@ -3372,7 +3349,6 @@ export const designs = [
     id: 24,
     kind: 'duo',
     name: 'Havuzdaki Geçit',
-    hint: 'Havuzlar birer kapak: su beyaz kolla, lav kırmızı düğmeyle, zehir mor düğmeyle yana kayar. Biriniz düğmeyi tutarken öteki açılan yerden tırmansın, sonra yukarıdan arkadaşına yol açsın.',
     par: 150,
     floors: [
       { left: 0, top: 90, width: 459, depth: 22 },
@@ -3476,7 +3452,6 @@ export const designs = [
     id: 25,
     kind: 'race',
     name: 'Nöbet Değişimi',
-    hint: 'Ayrı yollardan dolaşıp ortada buluşun. Soldan gelen iki kolu da itsin: sarı köprü lavın, mavi köprü suyun üstüne iner. Eve dönüş, arkadaşının geldiği yoldan.',
     par: 95,
     floors: [
       { left: 190, top: 644, width: 459, depth: 36 },
@@ -3727,7 +3702,6 @@ export const designs = [
     id: 26,
     kind: 'gem',
     name: 'Yukarıdan Kumanda',
-    hint: 'Su yukarıda üç kolu çevirir, Ateş aşağıda yolunu arar. Beyaz kol bir yolu açarken bir başkasını kapatır. Ne zaman çevireceğinizi konuşun.',
     par: 100,
     floors: [
       { left: 0, top: 665, width: 1200, depth: 15 },
@@ -3843,7 +3817,6 @@ export const designs = [
     id: 27,
     kind: 'duo',
     name: 'Bir Sen, Bir Ben',
-    hint: 'Her kol ötekinin yolundaki rüzgârı açar ya da keser. Zincir, Ateş sağ sepetteyken Su kutunun yanına binince yürür. Mavi rüzgâr dinmeden Ateş kapısına geçemez.',
     par: 56,
     floors: [
       { left: 228, top: 304, width: 222, depth: 96 },
@@ -4035,7 +4008,6 @@ export const designs = [
     id: 28,
     kind: 'duo',
     name: 'Ters Kapılar',
-    hint: 'Kapılarınız yer değiştirmiş! Aşağıda kalan, düğmelere koşup yukarıdakine yol açsın; buluşunca nöbeti değişin. Rüzgârın içinden inmek için duvar dibine sokulun.',
     par: 125,
     floors: [
       { left: 260, top: 504, width: 443, depth: 176 },
@@ -4192,7 +4164,6 @@ export const designs = [
     id: 29,
     kind: 'gem',
     name: 'Unutmabeni',
-    hint: 'Su soldan, Ateş sağdan iner. Mor düğme mahzenin kapağını, yeşil düğme sarı kolun odasını açar. Mahzende bekleyeni çıkarmayı unutma!',
     par: 85,
     floors: [
       { left: 121, top: 84, width: 185, depth: 28 },
@@ -4360,7 +4331,6 @@ export const designs = [
     id: 30,
     kind: 'duo',
     name: 'Ben Basarım, Sen Geç',
-    hint: 'Su mor düğmeyle zehrin üstüne köprü indirsin, Ateş karşıdaki yeşil kolu itsin: sağın yolu açılır. Ateş soldaki mavi taşa binince Su mavi düğmeye bassın, Ateş beyaz kola yükselsin.',
     par: 85,
     floors: [
       { left: 508, top: 452, width: 32, depth: 8 },
@@ -4614,7 +4584,6 @@ export const designs = [
     id: 31,
     kind: 'duo',
     name: 'Kalkan Geçit',
-    hint: "Ateş üstteki mor düğmeden Su'yu indirsin, Su da alttakinden Ateş'i. Ateş topu soldaki kuyuya itsin. İkiniz de sola geçmeden kırmızıya basmayın: yeşil geçit kalkıp üst yolu kapatır.",
     par: 95,
     floors: [
       { left: 0, top: 670, width: 1200, depth: 10 },
@@ -4827,7 +4796,6 @@ export const designs = [
     id: 32,
     kind: 'gem',
     name: 'Son Kapı',
-    hint: 'Ateş soldaki boşluktan insin, Su sağdaki sarı düğmeyle ona yol açsın. Turuncu kol rüzgârı başlatır: elması alın. Aşağıda iki top çukurları kapatsın, sonuncuyu yeşil düğmeye itin.',
     par: 145,
     floors: [
       { left: 1168, top: 610, width: 32, depth: 8 },
