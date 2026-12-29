@@ -659,19 +659,28 @@ function gem({ left, top, role }, time) {
   )
   brush.restore()
 }
-function pool({ left, top, width, role }, time) {
-  const color = tone[role]
-  box(
-    left,
-    top - 3,
-    width,
-    20,
-    fade(top, 18, color, ['#ba2505', '#0063c0', '#358415'][role]),
-    [1, 1, 9, 9],
-    '#17251d',
-    3,
+// A pool at the foot of the level that the board of a swing dips into while it turns has no bottom in sight.
+const isDeep = (level, spot) =>
+  spot.top > 640 &&
+  !!level.swings?.some(
+    ({ center, top, drop, width }) =>
+      top + drop + width / 2 > spot.top && center > spot.left && center < spot.left + spot.width,
   )
+function pool({ left, top, width, role }, time, deep) {
+  const color = tone[role]
+  const dark = ['#ba2505', '#0063c0', '#358415'][role]
+  if (deep) box(left, top - 3, width, 683 - top, fade(top, 680 - top, color, dark), 1, '#17251d', 3)
+  else box(left, top - 3, width, 20, fade(top, 18, color, dark), [1, 1, 9, 9], '#17251d', 3)
   box(left, top - 18, width, 18, fade(top - 18, 18, color + '00', color + '55'))
+  ripples({ left, top, width, role }, time)
+}
+// Whatever has sunk into a deep pool shows through it only faintly.
+function overDeep({ left, top, width, role }, time) {
+  const dark = ['#ba2505', '#0063c0', '#358415'][role]
+  box(left + 1.5, top - 1, width - 3, 681 - top, fade(top, 20, tone[role] + 'b8', dark + 'f0'))
+  ripples({ left, top, width, role }, time)
+}
+function ripples({ left, top, width, role }, time) {
   brush.beginPath()
   for (let offset = 0; offset <= width; offset += 2)
     brush.lineTo(left + offset, top - 3 + 2 * Math.sin(offset / 8 + time * 4))
@@ -1557,7 +1566,7 @@ export function render(level, state, me, time, effects) {
     box(left, top, 2, 2, '#ffea8b99', 1)
   }
   const pools = poolsAt(level, state)
-  level.pools.forEach((spot) => pool(spot, time))
+  level.pools.forEach((spot) => pool(spot, time, isDeep(level, spot)))
   let next = level.pools.length
   for (const [index, shaft] of (level.platforms || []).entries())
     if (shaft.pool !== undefined) basin(shaft, state.platforms[index].offset, pools[next++], time)
@@ -1568,6 +1577,7 @@ export function render(level, state, me, time, effects) {
     ),
   )
   mechanisms(level, state)
+  for (const spot of level.pools) if (isDeep(level, spot)) overDeep(spot, time)
   for (const [index, pad] of level.pads.entries()) {
     if (pad.lever)
       lever(pad, state.switches[index], state.leverTicks[index], state.latches & (1 << pad.channel))
