@@ -419,6 +419,21 @@ function openingsAbove(level, gate, room, crest) {
   if (from < gate.top - room) openings.push([from, gate.top - room])
   return openings.filter(([upper, lower]) => lower > upper)
 }
+// The face of the slope a sinking gate stands on, which may consist of several ramps in a row.
+// The foot of the gate reaches into the stone there. Undefined on level ground.
+function slopeUnder(level, gate) {
+  const ramps = (level.ramps || []).filter((ramp) => !ramp.ceiling)
+  const over = (position) =>
+    ramps.find(({ left, width }) => position >= left && position <= left + width && lies(left, width))
+  const lies = (left, width) => left < gate.left + 20 && left + width > gate.left - 20
+  const face = (position) => {
+    const { left, top, width, end } = over(position) || over(gate.left)
+    return top + ((end - top) * (Math.max(left, Math.min(left + width, position)) - left)) / width
+  }
+  if (!over(gate.left)) return
+  const height = face(gate.left)
+  if (height < gate.top && height > gate.top - gateSpan(gate)) return face
+}
 // A gate without stone above it keeps its frame inside its own opening.
 function gateFrame(level, gate) {
   // A gate that sinks comes out of a slot in the floor.
@@ -549,7 +564,7 @@ function base(level) {
     brush.restore()
   }
   for (const gate of level.gates) {
-    if (gate.turns) continue
+    if (gate.turns || (gate.sinks && slopeUnder(level, gate))) continue
     const frame = gateFrame(level, gate)
     if (!frame.loose) gateLintel(gate, frame)
   }
@@ -1125,15 +1140,26 @@ function sinkingGate(level, gate, amount) {
   const [upper, lower] = gateEdges(gate, amount)
   brush.save()
   brush.beginPath()
-  brush.rect(left - 20, upper - 1, 40, Math.max(0, top - upper + 1))
+  const face = slopeUnder(level, gate)
+  if (face) {
+    const crest = upper - 1
+    brush.moveTo(left - 20, crest)
+    brush.lineTo(left + 20, crest)
+    for (let position = left + 20; position >= left - 20; position -= 2)
+      brush.lineTo(position, Math.max(crest, face(position)))
+    brush.closePath()
+  } else brush.rect(left - 20, upper - 1, 40, Math.max(0, top - upper + 1))
   for (const [from, to] of openingsBelow(level, gate)) brush.rect(left - 20, from, 40, to - from)
   brush.clip()
   for (let row = lower - 23; row > upper - 23; row -= 23) gateSegment(left, row, channel)
   if (amount) light(left, lower, 30, metal[channel] + '90')
-  brush.restore()
-  if (amount >= 1) return
-  box(left - 16, upper, 32, 7, '#665f3b', 3, '#221e19')
-  box(left - 13, upper + 2, 26, 3, metal[channel], 1)
+  // On level ground the cap comes to rest on the slot. On a slope it goes under with the rest.
+  if (!face) brush.restore()
+  if (amount < 1) {
+    box(left - 16, upper, 32, 7, '#665f3b', 3, '#221e19')
+    box(left - 13, upper + 2, 26, 3, metal[channel], 1)
+  }
+  if (face) brush.restore()
 }
 
 // A plank on a pin. It hangs down as a gate and turns up into a platform.
