@@ -48,6 +48,7 @@ test('a game nobody draws makes up for the time between two looks', () => {
 })
 test('local progress respects locked levels and advances the shared map', () => {
   assert.equal(startLocal(2, {}, 0), null)
+  assert.equal(startLocal(33, {}, 0), null)
   const room = startLocal(1, {}, 0)
   for (const [role, exit] of levels[0].exits.entries()) Object.assign(room.game.players[role], exit)
   const keyboard = new SharedKeyboard()

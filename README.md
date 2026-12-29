@@ -17,9 +17,9 @@
 - Kendi kapına vardığında kanatlar açılır. Elmas biçimli bölümlerde bütün beyaz elmasları toplayın. İkiniz de kendi kapınızın önünde durduğunuz anda süre durur ve kapılar arkanızdan kapanır. Önünden koşup geçmek bölümü bitirmez. En iyi derece için taşların tamamını hedef süre içinde toplayın.
 - Dördüncü taşı geçince beş yol açılır. Bölüm bitince iki tarayıcı da oda haritasındaki ilerlemeyi kendi kayıtlarıyla birleştirir. Yeni davet oda sahibinin kayıtlarını kullanır. En iyi süre ve derece ayrı ayrı saklanır.
 
-## Mekanik Atölyesi
+## Parçalar
 
-[Atölyeyi aç](https://atesvesu.ozankaya.net/?atolye) ve bir düzenek seç. Aynı klavyede oyna veya bir arkadaşına davet gönder. Atölyede kapı yok, toplanan taşlar bölüm haritasını etkilemez. Sağ üstten düzeneği sıfırlayabilirsin. Aynı odada başka bir deneme için duraklatıp Bölümler → Atölye yolunu izle.
+Bölümlerde ve editörde kullanılan parçalar şöyle davranır.
 
 - **Kaygan Yamaç** üzerinde yönü bırakınca kayarsın. Yukarı çıkarken zıplayabilirsin. Kutuları iki yandan itebilirsin. Düğmenin üstünde kalması için itmeyi bırak.
 - **Rampa** kaygan, eğimli taştır. Üzerinde kimse duramaz: bekleyen aşağı kayar, çıkan yavaşlar. Kutular da kayar ama iki yöne itilebilir. **Tavan rampası** bir zeminin altını eğimle doldurur.
@@ -62,7 +62,7 @@ npm test
 npx playwright install chromium
 npm run smoke
 node test/client-regression.js
-node test/workshop.js
+node test/shared-room.js
 node test/studio.js
 node test/studio-regression.js
 npm start

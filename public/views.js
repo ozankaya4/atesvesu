@@ -1,4 +1,4 @@
-import { course, workshops } from './levels.js'
+import { course } from './levels.js'
 import { nodes, unlocked, finished } from './tree.js'
 import { formatTime, elapsed } from './physics.js'
 
@@ -25,7 +25,7 @@ export function menu(sound, editorEnabled) {
       ${button('local', 'Aynı Klavyede Oyna', 'keyboard', 'big alt')}
       ${button('match', 'Rastgele Eşleş', 'shuffle', 'big alt')}
     </div>
-    <div class="row">${button('map', 'Bölümler', 'map', 'tool')}${button('workshop', 'Atölye', 'star', 'tool')}${button('options', 'Ayarlar', 'settings', 'tool')}</div>
+    <div class="row">${button('map', 'Bölümler', 'map', 'tool')}${button('options', 'Ayarlar', 'settings', 'tool')}</div>
     </section>`
 }
 export function keys(wasd) {
@@ -75,7 +75,7 @@ export function help() {
 export function invitePanel(role, id) {
   return `<section class="panel"><h2>Karakterini seç</h2>
     <div class="controls">${[0, 1].map((value) => button('role' + value, '<img alt="" src="/art/' + (value ? 'water' : 'fire') + '.svg">' + roleName(value), '', 'pick' + (role === value ? ' on' : ''))).join('')}</div>
-    ${button('map', (course(id).practice ? 'Atölye' : 'Bölüm ' + id) + ' · ' + course(id).name + icon('chevron-right'), 'map', 'box wide')}
+    ${button('map', 'Bölüm ' + id + ' · ' + course(id).name + icon('chevron-right'), 'map', 'box wide')}
     ${button('create', 'Davet Linki Oluştur', 'link')}
     ${button('home', 'Geri dön', 'arrow-left', 'minor')}
     </section>`
@@ -131,32 +131,21 @@ export function tree(scores, inRoom, local) {
     return `<button class="stone ${state}" data-action="stone${id}" title="${label}" aria-label="${label}" style="left:${left / 12}%;top:${top / 8.5}%" ${state === 'locked' ? 'disabled' : ''}>${stone(kind, state, id, scores[id]?.rank)}</button>`
   })
   return `<div class="corner left">${round(inRoom ? 'askQuit' : 'back', local ? 'Ana menü' : inRoom ? 'Odadan ayrıl' : 'Geri', inRoom ? 'house' : 'arrow-left')}</div>
-    <div class="corner right">${button('workshop', 'Atölye', 'star', 'tool')}</div>
     <div class="map-head"><h2>Bölümler</h2><b>${Object.values(scores).filter(finished).length} / 32</b></div>
     <div class="tree"><svg viewBox="0 0 1200 850" preserveAspectRatio="none"><g stroke-width="22">${paths.join('').replaceAll(/stroke="#[a-f\d]+"/g, 'stroke="#101710"')}</g><g stroke-width="13">${paths.join('')}</g></svg>${stones.join('')}</div>
     <div class="legend">${Object.entries(hintNames)
       .map(([type, label]) => '<span>' + stone(type) + label + '</span>')
       .join('')}</div>`
 }
-export function workshop() {
-  return `<h2>Mekanik Atölyesi</h2>
-    <p>Serbestçe deneyin. Bölüm ilerlemeniz değişmez.</p>
-    ${workshops.map((area) => button('stone' + area.id, area.name, 'chevron-right', 'big alt')).join('')}
-    ${button('close', 'Geri', 'arrow-left', 'minor')}`
-}
 export function levelDetails(id, record, inRoom, fromMenu) {
   const level = course(id)
-  return `${
-    level.practice
-      ? '<h2>' + level.name + '</h2>'
-      : `<h2>${id}. ${level.name}</h2>
-    <div class="row">${hintNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</div>`
-  }
+  return `<h2>${id}. ${level.name}</h2>
+    <div class="row">${hintNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</div>
     <p>${level.hint}</p>
     ${finished(record) ? '<div class="meter">En iyi süre &nbsp; ' + formatTime(record.ticks) + ' · ' + record.rank + '</div>' : ''}
     ${button('select' + id, inRoom ? 'Başla' : fromMenu ? 'Arkadaşını Davet Et' : 'Bu Bölümü Seç', fromMenu ? 'users-round' : 'play')}
     ${fromMenu ? button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt') : ''}
-    ${button(level.practice ? 'workshop' : 'close', 'Geri', 'arrow-left', 'minor')}`
+    ${button('close', 'Geri', 'arrow-left', 'minor')}`
 }
 export function result(room) {
   const { game, level, scores } = room

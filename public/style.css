@@ -886,14 +886,10 @@ body.map main {
     gap: 0.55em;
     font-size: clamp(12px, 3.55vw, 15px);
   }
-  .menu .tool,
-  .map .corner .tool {
+  .menu .tool {
     min-width: 0;
     padding-inline: 0.65em;
     gap: 0.3em;
-  }
-  .map .corner .tool .icon {
-    display: none;
   }
 }
 

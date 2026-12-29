@@ -27,7 +27,6 @@ const icons = [
   'arrow-right',
   'move-left',
   'move-right',
-  'star',
   'keyboard',
   'heart',
   'trophy',

@@ -36,7 +36,7 @@ export class SharedKeyboard {
 }
 
 export function startLocal(id, scores, now) {
-  if (!Number.isInteger(id) || (!course(id)?.practice && !unlocked(id, scores))) return null
+  if (!Number.isInteger(id) || !unlocked(id, scores)) return null
   return {
     local: true,
     mode: 'game',

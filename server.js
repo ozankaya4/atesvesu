@@ -147,7 +147,7 @@ export function createGame({
       }
   }
   function start(room, id) {
-    if (!Number.isInteger(id) || (!course(id)?.practice && !unlocked(id, room.scores))) return
+    if (!Number.isInteger(id) || !unlocked(id, room.scores)) return
     // An older page may lack the parts of a level drawn since. It offers to reload once it is back home.
     if (id <= designs.length && room.players.some((seat) => seat.drawn < id)) return end(room, 'expired')
     // Pin the course for both clients, even if a new revision is published mid-run.
@@ -223,7 +223,7 @@ export function createGame({
         if (
           ![0, 1].includes(packet.role) ||
           !Number.isInteger(packet.level) ||
-          (!course(packet.level)?.practice && !unlocked(packet.level, scores))
+          !unlocked(packet.level, scores)
         )
           return decline(client, 'locked')
         const room = make(client, packet.role, scores, packet.level)

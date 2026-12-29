@@ -2,13 +2,17 @@ import { chromium } from 'playwright'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { createGame } from '../server.js'
+import { levels } from '../public/levels.js'
+import { machineAreas } from './machine-areas.js'
 
-const app = process.env.GAME_URL ? null : createGame()
-if (app) {
-  app.http.listen(0, '127.0.0.1')
-  await once(app.http, 'listening')
-}
-const origin = process.env.GAME_URL || 'http://127.0.0.1:' + app.http.address().port
+// The first two levels of this server are the scales and the seesaw on their own.
+const [, balance, chain] = machineAreas
+levels[0] = { ...chain, id: 1 }
+levels[1] = { ...balance, id: 2 }
+const app = createGame()
+app.http.listen(0, '127.0.0.1')
+await once(app.http, 'listening')
+const origin = 'http://127.0.0.1:' + app.http.address().port
 const browser = await chromium.launch()
 const pages = [await browser.newPage(), await browser.newPage()]
 const frames = [new Map(), new Map()],
@@ -33,10 +37,23 @@ try {
       }),
     )
   }
+  await fire.addInitScript(() =>
+    localStorage.setItem('av-scores', JSON.stringify({ 1: { ticks: 600, rank: 'A' } })),
+  )
+  // The old address of the practice rooms opens the ordinary menu.
   await fire.goto(origin + '/?atolye')
-  await click(fire, 'stone35')
-  await click(fire, 'select35')
+  await fire.locator('[data-action="invite"]:visible').waitFor()
+  assert.equal(await fire.locator('dialog[open]').count(), 0)
+  assert.equal(await fire.getByText(/Atölye/).count(), 0)
+  await click(fire, 'map')
+  assert.equal(await fire.locator('.stone').count(), 32)
+  assert.equal(await fire.getByText(/Atölye/).count(), 0)
+  await click(fire, 'back')
+  await click(fire, 'invite')
   await click(fire, 'role0')
+  await click(fire, 'map')
+  await click(fire, 'stone1')
+  await click(fire, 'select1')
   await click(fire, 'create')
   await water.goto(await fire.locator('#link').inputValue())
   await Promise.all(pages.map((page) => page.waitForSelector('#game:visible', { timeout: 5000 })))
@@ -57,9 +74,8 @@ try {
   assert.equal(frames[0].get(237).pulleys[0].velocity, last.velocity)
   await click(fire, 'pause')
   await click(fire, 'map')
-  await click(water, 'workshop')
-  await click(water, 'stone34')
-  await click(water, 'select34')
+  await click(water, 'stone2')
+  await click(water, 'select2')
   await Promise.all(
     pages.map((p) =>
       p
@@ -73,9 +89,9 @@ try {
   await click(fire, 'quit')
   assert.deepEqual(faults, [])
   console.log(
-    'Two invited clients matched for 88 frames. The load changed from 1:2 to 1:1 at constant momentum. Shared area switch passed.',
+    'Two invited clients matched for 88 frames. The load changed from 1:2 to 1:1 at constant momentum. Shared level switch passed.',
   )
 } finally {
   await browser.close()
-  app?.close()
+  app.close()
 }

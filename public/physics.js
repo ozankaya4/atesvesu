@@ -1681,7 +1681,7 @@ export function advance(level, state, inputs) {
       if (Math.abs(player.left - gem.left) < 26 && Math.abs(player.top - 23 - gem.top) < 33)
         state.found |= 1 << index
     }
-    player.ready = !level.practice && near(player, level.exits[role], 30) && player.grounded
+    player.ready = near(player, level.exits[role], 30) && player.grounded
     player.door = approach(player.door, player.ready ? 1 : 0, 1 / 19)
   }
   // Whoever runs past the own door is on the way to somewhere else.

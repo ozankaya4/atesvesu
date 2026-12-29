@@ -1,28 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { advance, begin, predict, speed } from '../public/physics.js'
-import { workshops } from '../public/levels.js'
+import { machineAreas } from './machine-areas.js'
 import { levels } from './first-levels.js'
-import { startLocal } from '../public/local.js'
 import { normalize } from '../admin/model.js'
 
-const [ice, balance, chain] = workshops
+const [ice, balance, chain] = machineAreas
 const step = (level, state, frames, ...keys) => {
   for (let i = 0; i < frames; i++) advance(level, state, keys.length ? keys : [0, 0])
 }
 const close = (a, b) => assert.ok(Math.abs(a - b) < 0.001, a + ' vs ' + b)
 
-test('practice leaves all 32 campaign entries and existing scores alone', () => {
-  const scores = { 1: { ticks: 220, rank: 'B' } }
-  for (const area of workshops) {
-    const room = startLocal(area.id, scores, 0)
-    step(area, room.game, 200)
-    assert.equal(room.game.finishedAt, 0)
-    assert.deepEqual(room.scores, { 1: { ticks: 220, rank: 'B' } })
-  }
-  assert.equal(levels.length, 32)
-  assert.equal(startLocal(36, scores, 0), null)
-})
 test('opposing pushes balance, and both sides can push through the old stop', () => {
   const level = levels[3]
   for (const dir of [-1, 1]) {

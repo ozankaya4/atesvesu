@@ -68,6 +68,7 @@ test('invite roles, queue isolation, closed seats, reconnect, synced pause, lock
   back.send({ type: 'map' })
   assert.equal((await back.get('room')).mode, 'map')
   back.send({ type: 'level', id: 32 })
+  back.send({ type: 'level', id: 33 })
   back.send({ type: 'level', id: 1 })
   assert.equal((await back.get('room')).level, 1)
   guest.send({ type: 'leave' })
@@ -77,8 +78,11 @@ test('invite roles, queue isolation, closed seats, reconnect, synced pause, lock
 })
 test('cancellation invalidates links and filters locked levels', async (context) => {
   const player = await connect(context)
-  const invalid = await player({ type: 'create', role: 0, level: 32 })
-  assert.equal((await invalid.get('ended')).reason, 'locked')
+  // A page from before the practice rooms were removed can still ask for number 33 and up.
+  for (const level of [32, 33, 35]) {
+    const invalid = await player({ type: 'create', role: 0, level })
+    assert.equal((await invalid.get('ended')).reason, 'locked')
+  }
   const guest = await player({ type: 'create', role: 0, level: 1 })
   const { invite } = await guest.get('room')
   guest.send({ type: 'leave' })
@@ -162,7 +166,6 @@ test('a page from before a level was drawn is sent home instead of into that lev
   for (const [level, ...pages] of [
     [10, 10, undefined],
     [last, last, last],
-    [last + 1, 10, last],
   ])
     for (const member of await enter(level, ...pages))
       assert.equal((await member.get('room', ({ mode }) => mode === 'game')).layout.id, level)

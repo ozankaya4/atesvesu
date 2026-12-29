@@ -336,7 +336,7 @@ function showRoom(message) {
   // Keys and touches held through a restart belong to the next attempt as well.
   const carry = wasPlaying && screen === 'play' && !dialog.open && !room.paused && !message.paused
   room = message
-  if (room.layout && !room.layout.practice) install(room.layout)
+  if (room.layout) install(room.layout)
   selected = room.level
   find('#pad').hidden = !!room.local
   if (room.alone) {
@@ -369,7 +369,7 @@ function showRoom(message) {
   if (room.mode !== 'game') return
   if (!carry) release()
   display('play')
-  hud.innerHTML = `<div class="meter">${room.local ? icon('keyboard') : roleName(role) + ' ·'} ${course(room.level).practice ? '' : room.level + '. '}${course(room.level).name}</div>
+  hud.innerHTML = `<div class="meter">${room.local ? icon('keyboard') : roleName(role) + ' ·'} ${room.level}. ${course(room.level).name}</div>
   <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
   <div class="corner">${round('restart', 'Tekrar başlat', 'rotate-ccw')}${round('pause', 'Duraklat', 'pause')}</div>`
   lastHud = ''
@@ -518,11 +518,10 @@ function loop(stamp) {
     const beside = nearMachine(level, frame, players[other])
     // Change over gradually, before the feet reach the machine.
     coupled = Math.max(0, Math.min(1, coupled + (beside ? 0.08 : -0.08)))
-    if (!level.practice)
-      for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load']) {
-        const past = smooth(previous.players[other][key], game.players[other][key])
-        players[other][key] = past + (players[other][key] + (drift[key] || 0) - past) * coupled
-      }
+    for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load']) {
+      const past = smooth(previous.players[other][key], game.players[other][key])
+      players[other][key] = past + (players[other][key] + (drift[key] || 0) - past) * coupled
+    }
     for (const key of ['left', 'top']) drift[key] *= 0.85
     for (const i of [0, 1]) players[i].door = smooth(previous.players[i].door, game.players[i].door)
     const switches = game.switches.map((amount, i) => {
@@ -559,7 +558,6 @@ function configure() {
 const actions = {
   home,
   acceptInvite: () => join(invited),
-  workshop: () => modalView('workshop', view.workshop()),
   back: () => (mapSource === 'menu' ? home() : invitation()),
   invite: invitation,
   local: () =>
@@ -779,7 +777,6 @@ if (followInvite()) {
   connect({ type: 'resume', key, drawn: designs.length })
 } else {
   home()
-  if (location.search === '?atolye') actions.workshop()
 }
 
 // Keep an active run intact. Let players decide when to pick up a new release.
