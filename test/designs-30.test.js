@@ -9,13 +9,22 @@ const [purple, green, blue, white] = [1, 2, 4, 5]
 const gate = 1 << green
 const press = (level, state, role, keys) => advance(level, state, role ? [0, keys] : [keys, 0])
 
-test('design 30 can be finished with every gem', () => {
-  const level = design(30)
-  assert.deepEqual(validate(level), [])
-  const { state, go, wait, leap, until, finish } = player(level)
-  const [slab, lift] = state.platforms
-  const has = (index) => () => state.found & (1 << index)
-  // Water walks over the own pool and climbs to the purple button. The slab comes down onto the poison.
+const has = ({ state }, index) => state.found & (1 << index)
+
+// Both players at the same time. Each part is rehearsed alone from the present moment on.
+function together(level, play, fire, water) {
+  const [fireInputs, waterInputs] = [fire, water].map((part) => {
+    const rehearsal = player(level)
+    Object.assign(rehearsal.state, structuredClone(play.state))
+    part(rehearsal)
+    return rehearsal.inputs
+  })
+  for (let time = 0; time < Math.max(fireInputs.length, waterInputs.length); time++)
+    play.tick([fireInputs[time]?.[0] || 0, waterInputs[time]?.[1] || 0])
+}
+
+// Water walks over the own pool and climbs to the purple button. The slab comes down onto the poison.
+function waterToPurpleButton({ state, until, leap }) {
   until(1, 1, (actor) => actor.left < 512)
   leap(1, -1, [330, 408, 232, 50], true)
   until(1, 1, (actor) => actor.left < 28)
@@ -23,26 +32,34 @@ test('design 30 can be finished with every gem', () => {
   until(1, 2, (actor) => actor.left > 110)
   leap(1, -1, [0, 94, 60, 17], true)
   until(1, 1, (actor) => actor.left < 42)
-  until(1, 0, () => slab.offset === level.platforms[0].travel)
-  // Fire goes round over the right side, crosses the bridge and pushes the green lever.
+  until(1, 0, () => state.platforms[0].offset === 68)
+}
+// Fire goes round over the right side up to the poison.
+function fireToBridge({ until, leap }) {
   until(0, 2, (actor) => actor.left > 560)
   leap(0, 1, [624, 735, 200, 46], true)
   until(0, 2, (actor) => actor.left > 850)
   leap(0, -1, [692, 797, 68, 27], true)
-  until(0, 1, has(0))
+}
+// The green lever is pushed from the left, on the way back to the island.
+function fireToGreenLever({ state, until, go }) {
   until(0, 1, (actor) => actor.left < 345)
   until(0, 2, () => state.active & gate)
   until(0, 2, (actor) => actor.top === 309)
   go(0, 580)
-  // Water fetches the gem on the left and goes through the green gate to the blue button.
+}
+function waterToLeftGem(play) {
+  const { until, leap } = play
   until(1, 2, (actor) => actor.left > 350)
-  assert.equal(state.active, gate)
   leap(1, 1, [469, 690, 309, 23], true)
   until(1, 1, (actor) => actor.left < 530)
   leap(1, -1, [300, 403, 383, 23], true)
   until(1, 1, (actor) => actor.left < 340)
   leap(1, -1, [180, 285, 335, 45], true)
-  until(1, 1, has(3))
+  until(1, 1, () => has(play, 3))
+}
+function waterToBlueButton(play) {
+  const { until, leap } = play
   until(1, 2, (actor) => actor.left > 384)
   leap(1, 1, [469, 690, 309, 23], true)
   until(1, 2, (actor) => actor.left > 650)
@@ -51,63 +68,93 @@ test('design 30 can be finished with every gem', () => {
   leap(1, 1, [1038, 1110, 383, 8], true)
   until(1, 2, (actor) => actor.top === 484)
   until(1, 1, (actor) => actor.left < 900)
-  assert.ok(has(6)())
-  // Fire takes the two gems on the right and goes down the shaft on the left.
+  assert.ok(has(play, 6))
+}
+function fireToRightGems(play) {
+  const { until, leap } = play
   until(0, 2, (actor) => actor.left > 655)
   leap(0, 1, [766, 834, 232, 47], true)
   until(0, 2, (actor) => actor.left > 1150)
   leap(0, -1, [1061, 1132, 151, 21], true)
   until(0, 2, (actor) => actor.left > 1110)
   leap(0, -1, [1022, 1092, 56, 26])
-  until(0, 1, has(1))
+  until(0, 1, () => has(play, 1))
   until(0, 2, (actor) => actor.top === 232)
   until(0, 1, (actor) => actor.left < 700 && actor.grounded)
-  until(0, 2, has(4))
+  until(0, 2, () => has(play, 4))
+}
+// Down the shaft on the left to the ground and from there up to the lift.
+function fireToLift(play) {
+  const { until, leap } = play
   until(0, 1, (actor) => actor.left < 794)
   leap(0, -1, [469, 697, 309, 23], true)
   until(0, 1, (actor) => actor.left < 530)
   leap(0, -1, [300, 403, 383, 23], true)
   until(0, 1, (actor) => actor.left < 340)
   leap(0, -1, [180, 285, 335, 45], true)
-  until(0, 1, has(2))
-  until(0, 1, (actor) => actor.left < 40 && actor.grounded)
-  until(0, 2, (actor) => actor.top > 388)
-  until(0, 1, (actor) => actor.top === 545)
-  until(0, 2, (actor) => actor.top > 600)
-  wait(40)
-  leap(0, 1, [51, 102, 605, 18])
+  until(0, 1, () => has(play, 2))
+  until(0, 1, (actor) => actor.top === 668)
+  leap(0, 1, [51, 102, 605, 18], true)
   until(0, 2, (actor) => actor.left > 190)
-  // Water presses the blue button once Fire stands on the lift. From up there Fire gets to the white lever.
-  assert.equal(lift.offset, 0)
-  until(1, 1, (actor) => actor.left < 853)
-  until(0, 0, (actor) => actor.top === 470)
-  assert.ok(has(5)())
+}
+function fireToWhiteLever({ state, until }) {
   until(0, 2, (actor) => actor.left > 375)
   until(0, 1, () => state.active & (1 << white))
   until(0, 2, (actor) => actor.top > 560 && actor.grounded)
-  // Water comes back over the lava and falls through the right gate.
+}
+// Water comes back over the lava and falls through the right gate.
+function waterToRightGate({ until, leap }) {
   until(1, 2, (actor) => actor.left > 1183)
   leap(1, -1, [1040, 1127, 383, 23])
   until(1, 1, (actor) => actor.left < 1078)
   leap(1, -1, [880, 950, 383, 22], true)
   until(1, 1, (actor) => actor.left < 620)
+}
+function waterToDoor(play) {
+  const { until, leap } = play
   until(1, 2, (actor) => actor.top === 668)
-  until(1, 2, has(8))
+  until(1, 2, () => has(play, 8))
   until(1, 1, (actor) => actor.left < 812)
   leap(1, -1, [763, 800, 645, 23], true)
   leap(1, -1, [664, 762, 628, 25], true)
-  until(1, 1, has(7))
+  until(1, 1, () => has(play, 7))
   until(1, 1, (actor) => actor.left < 590)
   leap(1, -1, [530, 567, 645, 23], true)
   leap(1, -1, [438, 531, 602, 25], true)
   until(1, 1, (actor) => actor.left < 343)
+}
+function fireToDoor({ state, until, leap }) {
   until(0, 2, (actor) => actor.left > 610)
   leap(0, 1, [632, 667, 645, 24], true)
   leap(0, 1, [664, 762, 628, 25], true)
   until(0, 2, (actor) => actor.left > 850)
   leap(0, 1, [888, 984, 645, 18], true)
   until(0, 2, (actor) => actor.left > 1086 || state.finishedAt)
-  finish()
+}
+
+test('design 30 can be finished with every gem', () => {
+  const level = design(30)
+  assert.deepEqual(validate(level), [])
+  const play = player(level)
+  const { state, until } = play
+  together(level, play, fireToBridge, waterToPurpleButton)
+  // Water keeps the slab down until Fire is on the other side.
+  until(0, 1, (actor) => actor.left < 425)
+  assert.ok(has(play, 0))
+  together(level, play, fireToGreenLever, waterToLeftGem)
+  assert.equal(state.active, gate)
+  const fireParts = (part) => [fireToRightGems, fireToLift].forEach((step) => step(part))
+  together(level, play, fireParts, waterToBlueButton)
+  // Water presses the blue button once Fire stands on the lift. From up there Fire gets to the white lever.
+  assert.equal(state.platforms[1].offset, 0)
+  until(1, 1, (actor) => actor.left < 853)
+  until(0, 0, (actor) => actor.top === 470)
+  assert.ok(has(play, 5))
+  until(0, 2, (actor) => actor.left > 260)
+  together(level, play, fireToWhiteLever, waterToRightGate)
+  together(level, play, fireToDoor, waterToDoor)
+  play.finish()
+  assert.equal(state.rank, 'A', 'after ' + state.finishedAt / 60 + ' seconds')
 })
 
 // Someone who simply holds the arrow key and jumps at one place. Returns where they come down, or nothing if they die.
@@ -271,31 +318,31 @@ test('nobody jumps from the low end of the right slope of design 30 over to the 
       }
 })
 
-test('whoever goes down the left shaft of design 30 too early climbs out again', () => {
-  // Each jump works with the key held down, over a stretch of ticks that ordinary people hit.
-  const climb = [
-    [-1, [100, 605], 545, 34, 8],
-    [1, [13, 545], 452, 100, 12],
-    [-1, [78, 452], 388, 34, 8],
-    [1, [13, 388], 383, 180, 12],
-  ]
-  for (const role of [0, 1])
-    for (const [direction, [left, top], height, last, enough] of climb) {
-      let row = 0
-      let longest = 0
-      for (let start = 0; start < 56; start++) {
-        const { state, press } = player(design(30))
-        const actor = Object.assign(state.players[role], { left, top })
-        for (let time = 0; time < start + 120; time++) {
-          press(role, (direction > 0 ? 2 : 1) | (time >= start && time < start + 12 ? 4 : 0))
-          if (time > start + 14 && actor.grounded && (actor.left < 20 || actor.top < top)) break
-        }
-        const arrived = actor.grounded && actor.left < last && actor.top <= height + 0.01
-        row = arrived ? row + 1 : 0
-        longest = Math.max(longest, row)
-      }
-      assert.ok(longest >= enough, 'only ' + longest + ' ticks to reach ' + height)
+test('whoever goes down the left shaft of design 30 gets out at the bottom on the right, not back up', () => {
+  const level = design(30)
+  for (const role of [0, 1]) {
+    // From the ground up to the floor with the lift, over a stretch of ticks that ordinary people hit.
+    let row = 0
+    let longest = 0
+    for (let start = 0; start < 56; start++) {
+      const { state, press } = player(design(30))
+      const actor = Object.assign(state.players[role], { left: 13, top: 668 })
+      for (let time = 0; time < start + 120; time++)
+        press(role, 2 | (time >= start && time < start + 12 ? 4 : 0))
+      row = actor.grounded && actor.left > 77 && actor.top <= 605.01 ? row + 1 : 0
+      longest = Math.max(longest, row)
     }
+    assert.ok(longest >= 12, 'only ' + longest + ' ticks to get out of the shaft')
+    // Nothing in the shaft is low enough to climb up again.
+    let landings = 0
+    for (const actor of scatter(level, role, [...stretch(13, 37, 668, 4), ...stretch(80, 130, 605)], {
+      active: 0,
+    })) {
+      landings++
+      assert.ok(actor.top > 560, 'player ' + role + ' came to ' + actor.left + ',' + actor.top)
+    }
+    assert.ok(landings > 0)
+  }
 })
 
 test('the hollow in the middle of design 30 lets both players out again while the white gate is shut', () => {

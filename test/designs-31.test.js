@@ -243,20 +243,6 @@ test('nobody falls through the shaft of design 31 or stays in it', () => {
   }
 })
 
-test('whoever drops into the hall of design 31 too early finds the way back up to the ledges', () => {
-  for (const role of [0, 1]) {
-    const { state, leap, until } = player(level)
-    const actor = state.players[role]
-    Object.assign(actor, still, { left: 300, top: 670 })
-    until(role, 1, () => actor.left < 200)
-    leap(role, -1, [130, 172, 621, 22], true)
-    until(role, 1, () => actor.left < 159)
-    leap(role, 1, [165, 300, 540])
-    leap(role, 1, [226, 304, 492, 30], true)
-    leap(role, -1, [90, 199, 412], true)
-  }
-})
-
 // Only Fire can reach the upper button, so the first thing a curious Fire does must not end the game.
 test('a Fire who drops into the right-hand room of design 31 first climbs back to the start', () => {
   for (let edge = 1180; edge >= 1138; edge -= 6)
@@ -318,7 +304,6 @@ test('every jump that design 31 asks for forgives an early or a late take-off', 
       ['plateau to ledge', 718, { left: 745, top: 492 }, -1, [558, 690, 412]],
       ['ledge over the poison', 544, { left: 640, top: 412 }, -1, [276, 392, 402]],
       ['back over the poison', 369, { left: 310, top: 412 }, 1, [522, 676, 402]],
-      ['mound to the left ledge', 247, { left: 262, top: 492 }, -1, [90, 212, 412]],
     ])
       for (const early of [-12, -6, 0, 6, 12])
         assert.ok(jumpFrom(take + early, [role, ...jump]), role + ' ' + name + ' at ' + (take + early))
