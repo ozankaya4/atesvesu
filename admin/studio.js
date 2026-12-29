@@ -465,10 +465,12 @@ function inspect() {
               [1, 'Yukarıyı kapatır'],
               [2, 'Aşağı iner'],
               [3, 'Dönüp platform olur'],
+              [4, 'Yana kayar'],
             ],
-            o.turns ? 3 : o.sinks ? 2 : Number(!!o.rises),
+            o.slides ? 4 : o.turns ? 3 : o.sinks ? 2 : Number(!!o.rises),
           ) +
-          (o.turns ? field('slant', 'Eğim', o.slant ?? 0, 0, 12) : '')
+          (o.turns ? field('slant', 'Eğim', o.slant ?? 0, 0, 12) : '') +
+          (o.slides ? field('slides', 'Kayma', o.slides, -1180, 1180) : '')
       if (k === 'platforms') {
         const reach = travelLimit(o)
         panel +=
@@ -633,7 +635,10 @@ function bindFields(entry) {
           delete owner.sinks
           delete owner.turns
           delete owner.slant
-          if (value) owner[['rises', 'sinks', 'turns'][value - 1]] = true
+          delete owner.slides
+          // To the side with more room, until the author types how far.
+          if (value === 4) owner.slides = owner.left > 600 ? -120 : 120
+          else if (value) owner[['rises', 'sinks', 'turns'][value - 1]] = true
         } else if (key === 'sideways') {
           if (value) owner.sideways = true
           else {
@@ -926,10 +931,16 @@ function outline(e, color, active) {
     ctx.strokeRect(goal.left, goal.top, w, h)
     ctx.setLineDash([])
   }
-  if (active && selection.length === 1 && e.k === 'gates' && (e.o.rises || e.o.sinks || e.o.turns)) {
+  if (
+    active &&
+    selection.length === 1 &&
+    e.k === 'gates' &&
+    (e.o.rises || e.o.sinks || e.o.turns || e.o.slides)
+  ) {
     const length = e.o.length ?? gateLength
     ctx.setLineDash([4 / scale, 4 / scale])
     if (e.o.turns) ctx.strokeRect(e.o.left - gateHalf(e.o), e.o.top - length, length, platformDepth)
+    else if (e.o.slides) ctx.strokeRect(e.o.left + e.o.slides - 16, e.o.top - length, 32, length)
     else ctx.strokeRect(e.o.left - 16, e.o.sinks ? e.o.top : e.o.top - 2 * length, 32, length)
     ctx.setLineDash([])
   }

@@ -13,12 +13,19 @@ export const gateLength = 138
 export const gateSpan = (gate) => gate.length ?? gateLength
 // The upper and the lower edge of a gate. An ordinary one goes up out of sight. One that rises stays whole
 // and closes the space above its doorway, one that sinks does the same below it.
-export const staysWhole = (gate) => gate.rises || gate.sinks
+export const staysWhole = (gate) => gate.rises || gate.sinks || gate.slides
 // One that turns is a plank. It hangs from a pin at its upper end and swings up to the right, anticlockwise,
 // until it lies level. On the way it is neither a wall nor a floor. With a `slant` it turns a little further,
 // so that its free end rests that much higher and a ball rolls back over the pin.
 export const plankHalf = platformDepth / 2
 export const gateHalf = (gate) => (gate.turns ? plankHalf : 16)
+// One that slides is a block of stone. It stays whole and moves along the ground, `slides` pixels to the
+// right or, if that is negative, to the left.
+export const gateLeft = (gate, amount) => gate.left + (gate.slides || 0) * amount
+export const gateSides = (gate, amount) => [
+  gateLeft(gate, amount) - gateHalf(gate),
+  gateLeft(gate, amount) + gateHalf(gate),
+]
 const plankAngle = (gate, amount) => amount * (Math.PI / 2 + Math.atan((gate.slant || 0) / gateSpan(gate)))
 export function plankEnds(gate, amount) {
   const pin = [gate.left, gate.top - gateSpan(gate) + plankHalf]
@@ -49,6 +56,7 @@ export const turnedDeck = (gate) => ({
 })
 export function gateEdges(gate, amount) {
   if (gate.turns) return [gate.top - gateSpan(gate), amount ? gate.top - gateSpan(gate) : gate.top]
+  if (gate.slides) return [gate.top - gateSpan(gate), gate.top]
   const lower = gate.top + (gate.sinks ? amount : -amount) * gateSpan(gate)
   return [(staysWhole(gate) ? lower : gate.top) - gateSpan(gate), lower]
 }
@@ -452,7 +460,7 @@ export function barriers(level, state, height, body) {
   }
   for (const box of state.crates) if (box !== body) add(box.left - 23, box.left + 23, box.top - 46, box.top)
   for (const [index, gate] of level.gates.entries()) {
-    add(gate.left - gateHalf(gate), gate.left + gateHalf(gate), ...gateEdges(gate, state.gates[index]))
+    add(...gateSides(gate, state.gates[index]), ...gateEdges(gate, state.gates[index]))
     if (!gate.turns || state.gates[index] < 1) continue
     const { left, top, width, grade } = turnedDeck(gate)
     add(left, left + width, top + Math.min(0, grade * width), top + platformDepth)

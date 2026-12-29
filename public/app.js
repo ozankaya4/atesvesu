@@ -13,7 +13,7 @@ import {
   plateDwell,
   plateTravel,
 } from './physics.js'
-import { ballRadius, basketTop, deckAt, poolsAt } from './machines.js'
+import { ballRadius, basketTop, deckAt, gateLeft, poolsAt } from './machines.js'
 import { render, dust } from './render.js'
 import { Music, pieceFor } from './music.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
@@ -422,6 +422,9 @@ function nearMachine(level, state, actor) {
       const { left, top } = deckAt(deck, state.platforms[index].offset)
       return close(left + deck.width / 2, deck.width, top)
     }) ||
+    level.gates.some(
+      (gate, index) => gate.slides && close(gateLeft(gate, state.gates[index]), 32, gate.top),
+    ) ||
     (level.swings || []).some(({ center, top, width, drop }, index) => {
       const { angle } = state.swings[index]
       return close(center + drop * Math.sin(angle), width, top + drop * Math.cos(angle))
@@ -541,7 +544,10 @@ function loop(stamp) {
         : Math.abs(players[role].left - pad.left) < 54 && Math.abs(players[role].top - pad.top) < 22
       return local ? frame.switches[i] : smooth(previous.switches[i], amount)
     })
-    const gates = game.gates.map((amount, i) => smooth(previous.gates[i], amount))
+    // A sliding block touches the players, so it belongs to the same instant as they do.
+    const gates = game.gates.map((amount, i) =>
+      level.gates[i].slides ? frame.gates[i] : smooth(previous.gates[i], amount),
+    )
     pose = { ...frame, players, switches, gates }
   }
   motionCues(game, level, stamp / 1000)

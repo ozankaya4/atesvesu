@@ -109,7 +109,9 @@ check(5, 'Geçidin yönü tek bir ayarla seçilir', async () => {
   for (const [value, name] of [
     ['2', 'sinks'],
     ['3', 'turns'],
+    ['4', 'slides'],
     ['1', 'rises'],
+    ['4', 'slides'],
     ['2', 'sinks'],
     ['3', 'turns'],
     ['0', undefined],
@@ -117,9 +119,12 @@ check(5, 'Geçidin yönü tek bir ayarla seçilir', async () => {
     await field('rises').selectOption(value)
     assert.equal(await field('rises').inputValue(), value)
     assert.equal(await field('slant').count(), Number(name === 'turns'))
+    assert.equal(await field('slides').count(), Number(name === 'slides'))
     if (name === 'turns') await set('slant', '8')
+    if (name === 'slides') await set('slides', '-90')
     await saved()
-    const kept = ['rises', 'sinks', 'turns', 'slant'].filter((key) => key in draft.gates[0])
+    const kept = ['rises', 'sinks', 'turns', 'slant', 'slides'].filter((key) => key in draft.gates[0])
+    if (name === 'slides') assert.equal(draft.gates[0].slides, -90)
     assert.deepEqual(kept, name === 'turns' ? ['turns', 'slant'] : name ? [name] : [])
   }
 })

@@ -10,6 +10,7 @@ import {
   swingPin,
   boardHalf,
   gateEdges,
+  gateLeft,
 } from './machines.js'
 import {
   liftTop,
@@ -445,6 +446,14 @@ function gateFrame(level, gate) {
   )
   return held || !gate.length ? { upper: upper - 13, half: 23 } : { upper, half: 16, loose: true }
 }
+// A sliding block runs on a rail in the floor. The coloured stops show where it stands before and after.
+function gateRail({ left, top, slides, channel }) {
+  const start = Math.min(left, left + slides) - 16
+  const span = Math.abs(slides) + 32
+  box(start, top - 1, span, 6, '#0c1a18', 2, '#23312c', 1.5)
+  box(start + 3, top + 1, span - 6, 2, '#a3834a', 1)
+  for (const stop of [start, start + span - 4]) box(stop, top - 3, 4, 8, metal[channel], 1, '#14201c', 1)
+}
 function gateLintel(gate, { upper, half }) {
   box(gate.left - half, upper, 2 * half, 16, '#665f3b', 4, '#221e19')
   box(gate.left - half + 3, upper + 2, 2 * half - 6, 4, metal[gate.channel], 2)
@@ -565,7 +574,8 @@ function base(level) {
     brush.restore()
   }
   for (const gate of level.gates) {
-    if (gate.turns || (gate.sinks && slopeUnder(level, gate))) continue
+    if (gate.slides) gateRail(gate)
+    if (gate.turns || gate.slides || (gate.sinks && slopeUnder(level, gate))) continue
     const frame = gateFrame(level, gate)
     if (!frame.loose) gateLintel(gate, frame)
   }
@@ -1165,6 +1175,21 @@ function sinkingGate(level, gate, amount) {
   if (face) brush.restore()
 }
 
+// A block that slides along the ground stays whole, with its cap on top.
+function slidingGate(gate, amount) {
+  const { top, channel } = gate
+  const left = gateLeft(gate, amount)
+  const upper = top - gateSpan(gate)
+  brush.save()
+  brush.beginPath()
+  brush.rect(left - 17, upper, 34, top - upper)
+  brush.clip()
+  for (let row = top - 23; row > upper - 23; row -= 23) gateSegment(left, row, channel)
+  box(left - 16, upper, 32, 7, '#665f3b', 3, '#221e19')
+  box(left - 13, upper + 2, 26, 3, metal[channel], 1)
+  brush.restore()
+  if (amount % 1) light(left, top - 4, 26, metal[channel] + '70')
+}
 // A plank on a pin. It hangs down as a gate and turns up into a platform.
 function turningGate(gate, amount) {
   const { left, top, channel } = gate
@@ -1191,6 +1216,10 @@ function mechanisms(level, state) {
     const span = gateSpan(gate)
     if (gate.turns) {
       turningGate(gate, state.gates[index])
+      continue
+    }
+    if (gate.slides) {
+      slidingGate(gate, state.gates[index])
       continue
     }
     if (gate.sinks) {

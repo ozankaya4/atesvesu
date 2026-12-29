@@ -114,14 +114,14 @@ function clean(key, o) {
     const signal = { ...pos, channel: num(o.channel, 0, channels - 1) }
     if (key === 'gates') {
       if ((o.length ?? gateLength) !== gateLength) signal.length = num(o.length, 40, gateLength)
-      // Only a gate that closes the space above or below its doorway, or turns into a platform, carries a field,
+      // Only a gate that closes the space above or below its doorway, turns or slides carries a field,
       // so older drafts stay as they were.
       if (o.rises === true) signal.rises = true
       else if (o.sinks === true) signal.sinks = true
       else if (o.turns === true) {
         signal.turns = true
         if (o.slant) signal.slant = num(o.slant, 0, 12)
-      }
+      } else if (o.slides) signal.slides = num(o.slides, -1180, 1180)
       return signal
     }
     return { ...signal, lever: o.lever === true, rest: o.lever === true ? (o.rest === -1 ? -1 : 1) : 0 }
@@ -340,6 +340,11 @@ export function validate(l) {
         add('Geçide aynı renkte bir kol veya düğme bağla.', obj)
       if (key === 'gates' && obj.rises && y < 2 * (obj.length ?? gateLength))
         add('Geçit yükselince alanın dışına çıkıyor.', obj)
+      if (key === 'gates' && obj.slides) {
+        const goal = x + obj.slides
+        if (Math.abs(obj.slides) < 5 || Math.min(x, goal) < 16 || Math.max(x, goal) > 1184)
+          add('Geçit kayınca alanın içinde kalmalı.', obj)
+      }
       if (key === 'gates' && obj.turns && x - gateHalf(obj) + (obj.length ?? gateLength) > 1200)
         add('Geçit dönünce alanın dışına çıkıyor.', obj)
       if (
@@ -372,11 +377,13 @@ export function validate(l) {
           left < to && right > from && top < y - 0.01 && bottom > y - 80
         if (
           l.gates.some((gate) =>
-            inTheWay(
-              gate.left - gateHalf(gate),
-              gate.left + gateHalf(gate),
-              gate.top - (gate.length ?? gateLength),
-              gate.top,
+            [0, gate.slides || 0].some((shift) =>
+              inTheWay(
+                gate.left + shift - gateHalf(gate),
+                gate.left + shift + gateHalf(gate),
+                gate.top - (gate.length ?? gateLength),
+                gate.top,
+              ),
             ),
           ) ||
           (l.platforms || []).some((deck) =>

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { levels } from './first-levels.js'
 import { begin, advance, predict, gateLength as gameLength } from '../public/physics.js'
-import { gateEdges, meetPlank, sidewind } from '../public/machines.js'
+import { gateEdges, gateLeft, meetPlank, sidewind } from '../public/machines.js'
 import { normalize, validate, gateLength, channels } from '../admin/model.js'
 import { bounds, handles, resize } from '../admin/geometry.js'
 
@@ -541,7 +541,10 @@ test('a turning gate moves the same way in prediction and on the server', () => 
 })
 
 test('a gate with a slant lets a ball roll back over its pin', () => {
-  const level = pit({ balls: [{ left: 780, top: 500 }], spawns: [{ left: 900, top: 500, face: -1 }, holding] })
+  const level = pit({
+    balls: [{ left: 780, top: 500 }],
+    spawns: [{ left: 900, top: 500, face: -1 }, holding],
+  })
   Object.assign(level.gates[0], { slant: 12 })
   const state = begin(level)
   play(level, state, [0, 0], 120)
@@ -564,4 +567,133 @@ test('the editor keeps a gate that turns with its slant and checks its room', ()
   const messages = (left) => validate(level({ left, turns: true })).map(({ message }) => message)
   assert.ok(!messages(500).includes('Geçit dönünce alanın dışına çıkıyor.'))
   assert.ok(messages(1100).includes('Geçit dönünce alanın dışına çıkıyor.'))
+})
+
+// A block of stone that slides 150 pixels along the ground once the lever is thrown.
+const sliding = (details = {}, slides = 150) =>
+  course({
+    gates: [{ left: 500, top: 600, channel: 2, length: 80, slides }],
+    pads: [{ left: 1000, top: 600, channel: 2, lever: true, rest: 1 }],
+    ...details,
+  })
+// Throws the lever without anybody walking there, and lets the block run for a while.
+const send = (level, state, ticks = 120, keys = [0, 0]) => {
+  state.latches ^= 1 << 2
+  play(level, state, keys, ticks)
+}
+
+test('a gate that slides moves along the ground as one block and comes back', () => {
+  for (const slides of [150, -150]) {
+    const level = sliding({}, slides)
+    assert.deepEqual(validate(level), [])
+    const [gate] = level.gates
+    const state = begin(level)
+    let last = 500
+    send(level, state, 0)
+    for (let time = 0; time < 120; time++) {
+      advance(level, state, [0, 0])
+      const spot = gateLeft(gate, state.gates[0])
+      assert.ok(Math.abs(spot - last) <= 2.001 && (spot - last) * slides >= 0)
+      assert.deepEqual(gateEdges(gate, state.gates[0]), [520, 600])
+      last = spot
+    }
+    assert.equal(last, 500 + slides)
+    send(level, state)
+    assert.equal(gateLeft(gate, state.gates[0]), 500)
+  }
+})
+
+test('a sliding block pushes players, crates and balls along, and nobody gets through it', () => {
+  for (const slides of [150, -150]) {
+    const side = Math.sign(slides)
+    for (const keys of [0, 1, 2, 4, 5, 6]) {
+      // Too high to be jumped over.
+      const level = sliding({ gates: [{ left: 500, top: 600, channel: 2, slides }] }, slides)
+      const state = begin(level)
+      const [actor] = state.players
+      Object.assign(actor, { left: 500 + side * 60, grounded: true })
+      send(level, state, 0)
+      for (let time = 0; time < 150; time++) {
+        advance(level, state, [keys, 0])
+        const gap = (actor.left - gateLeft(level.gates[0], state.gates[0])) * side
+        assert.ok(gap >= 28 - 0.01, [slides, keys, time, gap].join(' '))
+      }
+      assert.equal(state.gates[0], 1)
+    }
+    const goods = {
+      crates: [{ left: 500 + side * 60, top: 600 }],
+      balls: [{ left: 500 + side * 120, top: 600 }],
+    }
+    const level = sliding(goods, slides)
+    const state = begin(level)
+    play(level, state, [0, 0], 30)
+    send(level, state, 200)
+    assert.equal(state.gates[0], 1)
+    assert.ok((state.crates[0].left - 500) * side >= 150 + 16 + 23 - 0.01)
+    assert.ok((state.balls[0].left - state.crates[0].left) * side >= 23 + 16 - 0.7)
+  }
+})
+
+test('a sliding block waits for whoever has no way out, and takes along whoever stands on it', () => {
+  const walled = sliding({ floors: [floor(0, 600, 1200, 80), floor(620, 480, 30, 120)] })
+  const state = begin(walled)
+  Object.assign(state.players[0], { left: 560, grounded: true })
+  send(walled, state, 200)
+  assert.ok(state.gates[0] > 0.3 && state.gates[0] < 1)
+  assert.ok(Math.abs(state.players[0].left - 608) < 2.7, String(state.players[0].left))
+  // It goes on as soon as the way is free.
+  Object.assign(state.players[0], { left: 300 })
+  const open = sliding()
+  play(open, state, [0, 0], 120)
+  assert.equal(state.gates[0], 1)
+
+  for (const slides of [150, -150]) {
+    const level = sliding({ crates: [{ left: 500, top: 520 }] }, slides)
+    const ride = begin(level)
+    Object.assign(ride.players[0], { left: 505, top: 474, grounded: true })
+    play(level, ride, [0, 0], 5)
+    send(level, ride)
+    assert.ok(Math.abs(ride.crates[0].left - 500 - slides) < 0.01, String(ride.crates[0].left))
+    assert.ok(Math.abs(ride.players[0].left - 505 - slides) < 2.5, String(ride.players[0].left))
+    assert.equal(ride.players[0].top, 474)
+  }
+})
+
+test('a sliding block neither swallows a player behind goods nor stops for goods that can move on', () => {
+  for (const slides of [150, -150])
+    for (const keys of [0, 1, 2])
+      for (const kind of ['crates', 'balls'])
+        for (const pinned of [true, false]) {
+          const side = Math.sign(slides)
+          const spots = pinned ? [80] : [80, 135]
+          const goods = { [kind]: spots.map((away) => ({ left: 500 + side * away, top: 600 })) }
+          const wall = pinned ? [floor(side > 0 ? 610 : 370, 400, 20, 200)] : []
+          const gates = [{ left: 500, top: 600, channel: 2, slides }]
+          const level = sliding({ ...goods, gates, floors: [floor(0, 600, 1200, 80), ...wall] })
+          const state = begin(level)
+          const [actor] = state.players
+          Object.assign(actor, { left: 500 + side * 30, grounded: true })
+          send(level, state, 0)
+          for (let time = 0; time < 300; time++) {
+            advance(level, state, [keys, 0])
+            const gap = (actor.left - gateLeft(level.gates[0], state.gates[0])) * side
+            assert.ok(gap >= 28 - 1, [slides, keys, kind, pinned, time, gap].join(' '))
+          }
+          if (pinned) assert.ok(state.gates[0] < 1)
+          else assert.equal(state.gates[0], 1, [slides, keys, kind].join(' '))
+        }
+})
+
+test('the editor keeps how far a gate slides and checks its room', () => {
+  const gate = { left: 500, top: 600, channel: 0 }
+  const pads = [{ left: 900, top: 600, channel: 0, lever: false }]
+  const level = (details) => course({ gates: [{ ...gate, ...details }], pads })
+  const cleaned = (details) => level(details).gates[0]
+  assert.deepEqual(cleaned({ slides: -90 }), { ...gate, slides: -90 })
+  assert.deepEqual(cleaned({ slides: 0 }), gate)
+  assert.deepEqual(cleaned({ turns: true, slides: 90 }), { ...gate, turns: true })
+  const messages = (details) => validate(level(details)).map(({ message }) => message)
+  assert.deepEqual(messages({ slides: 684 }), [])
+  for (const slides of [685, -485, 3])
+    assert.ok(messages({ slides }).includes('Geçit kayınca alanın içinde kalmalı.'))
 })
