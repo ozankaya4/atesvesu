@@ -6,6 +6,7 @@ const icons = [
   'map',
   'volume-2',
   'volume-x',
+  'music',
   'maximize',
   'minimize',
   'circle-help',
