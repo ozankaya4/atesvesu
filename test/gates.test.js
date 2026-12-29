@@ -315,6 +315,43 @@ test('a gate that sinks opens its doorway and closes the space below it', () => 
   assert.deepEqual([walks(500, true), walks(600, true)], [true, false])
 })
 
+test('a gate may sink into a pit beside the edge of its floor and then closes the pit like a lid', () => {
+  // Doors on the left, a narrow pit, and the hill it was cut into on the right.
+  const level = course({
+    floors: [floor(0, 600, 1200, 80), floor(200, 420, 258, 100), floor(490, 460, 400, 60)],
+    gates: [{ left: 474, top: 420, channel: 2, length: 80, sinks: true }],
+    pads: [{ left: 1100, top: 600, channel: 2, lever: false }],
+  })
+  assert.deepEqual(validate(level), [])
+  // Without any floor beside it, there is nothing it could stand at.
+  const adrift = { ...level, floors: level.floors.toSpliced(1, 1) }
+  assert.equal(validate(adrift).length, 1)
+  const state = begin(level)
+  const [walker, holder] = state.players
+  Object.assign(walker, { left: 400, top: 420 })
+  play(level, state, [2, 0], 60)
+  assert.ok(walker.left < 460, 'through the closed gate')
+  holder.left = 1100
+  play(level, state, [0, 0], 60)
+  play(level, state, [2, 0], 90)
+  assert.ok(walker.left > 500 && walker.top === 460, 'at ' + walker.left + ',' + walker.top)
+  // Whoever stands on the lid when it comes up again goes to the nearer side.
+  for (const [left, side] of [
+    [466, -1],
+    [482, 1],
+  ]) {
+    holder.left = 1100
+    play(level, state, [0, 0], 60)
+    Object.assign(walker, { left, top: 420, horizontal: 0, velocity: 0, grounded: true })
+    play(level, state, [0, 0], 10)
+    assert.equal(walker.top, 420)
+    holder.left = 1000
+    play(level, state, [0, 0], 90)
+    assert.equal(state.gates[0], 0)
+    assert.ok((walker.left - 474) * side >= 28, 'from ' + left + ' to ' + walker.left)
+  }
+})
+
 test('a gate that sinks into thick stone closes again from below', () => {
   const level = cellar({
     gates: [{ left: 600, top: 600, channel: 2, sinks: true }],

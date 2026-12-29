@@ -405,8 +405,9 @@ export function validate(l) {
             f.top < y &&
             f.top + f.depth > y - (obj.length ?? gateLength),
         )
-      // One that sinks may stand over its own slot, between two pieces of floor.
-      const slotted = key === 'gates' && obj.sinks && floorAt(x - gateHalf(obj)) && floorAt(x + gateHalf(obj))
+      // One that sinks may stand over its own slot between two pieces of floor, or over a pit beside one.
+      const slotted =
+        key === 'gates' && obj.sinks && [-1, 1].some((side) => floorAt(x + side * gateHalf(obj)))
       if (
         !slotted &&
         !(hung && (obj.length ?? gateLength) < gateLength) &&

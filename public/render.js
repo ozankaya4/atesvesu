@@ -435,6 +435,13 @@ function slopeUnder(level, gate) {
   const height = face(gate.left)
   if (height < gate.top && height > gate.top - gateSpan(gate)) return face
 }
+// Whether a gate that sinks goes into a slot in the floor, and not into an open pit beside its edge.
+const slotted = (level, { left, top }) =>
+  [left - 20, left + 20].every((spot) =>
+    level.floors.some(
+      (floor) => Math.abs(floor.top - top) < 1 && spot >= floor.left && spot <= floor.left + floor.width,
+    ),
+  )
 // A gate without stone above it keeps its frame inside its own opening.
 function gateFrame(level, gate) {
   // A gate that sinks comes out of a slot in the floor.
@@ -575,7 +582,8 @@ function base(level) {
   }
   for (const gate of level.gates) {
     if (gate.slides) gateRail(gate)
-    if (gate.turns || gate.slides || (gate.sinks && slopeUnder(level, gate))) continue
+    if (gate.turns || gate.slides) continue
+    if (gate.sinks && (slopeUnder(level, gate) || !slotted(level, gate))) continue
     const frame = gateFrame(level, gate)
     if (!frame.loose) gateLintel(gate, frame)
   }
@@ -1168,7 +1176,7 @@ function sinkingGate(level, gate, amount) {
   if (amount) light(left, lower, 30, metal[channel] + '90')
   // On level ground the cap comes to rest on the slot. On a slope it goes under with the rest.
   if (!face) brush.restore()
-  if (amount < 1) {
+  if (amount < 1 || !slotted(level, gate)) {
     box(left - 16, upper, 32, 7, '#665f3b', 3, '#221e19')
     box(left - 13, upper + 2, 26, 3, metal[channel], 1)
   }
