@@ -1244,7 +1244,14 @@ function motion(level, state, role, keys, tracks) {
     ground &&
     supports.find((deck) => covers(deck, start, actorRadius) && Math.abs(player.top - deck.previous) < 0.01)
   if (support) {
-    for (const floor of level.floors) {
+    const undersides = [
+      ...level.floors,
+      ...ceilings(level).map((ramp) => {
+        const top = Math.min(ramp.top, ramp.end)
+        return { ...ramp, top, depth: rampUnderside(ramp, start, actorRadius) - top }
+      }),
+    ]
+    for (const floor of undersides) {
       const gap = support.top - actorHeight - floor.top - floor.depth
       const right = floor.left + floor.width
       if (support.top <= floor.top || gap >= edgeSlide) continue

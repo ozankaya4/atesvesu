@@ -735,7 +735,9 @@ function stoneAbove(level, left, reach, head) {
       ...level.floors
         .filter((floor) => over(floor, eased(floor) ? brush : 0.01))
         .map((floor) => floor.top + floor.depth),
-      ...slants.filter((ramp) => covers(ramp, left)).map((ramp) => rampUnderside(ramp, left, reach)),
+      ...slants
+        .filter((ramp) => covers(ramp, left) || over(ramp, brush))
+        .map((ramp) => rampUnderside(ramp, left, reach)),
     ].filter((underside) => underside <= head + 0.02),
   )
 }
