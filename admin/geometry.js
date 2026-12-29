@@ -231,7 +231,7 @@ export function resize(entry, src, key, x, y) {
     if (key === 'bar') o.drop = clamp(Math.round(down), 40, Math.max(40, Math.min(500, 655 - o.top)))
     else o.width = clamp(across * 2, 60, Math.min(400, 2 * o.center, 2 * (1200 - o.center)))
   } else if (key === 'axle')
-    o.axle = clamp(y, 24, Math.max(24, o.top + Math.min(0, o.offset || 0) - o.travel - 100))
+    o.axle = clamp(y, 24, Math.max(24, o.top + Math.min(0, o.offset || 0) - o.travel - 40))
   else if (key.startsWith('plate')) {
     const side = Number(key.at(-1))
     o.centers[side] = side

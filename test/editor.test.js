@@ -264,7 +264,7 @@ test('handles never reach values that the server refuses', () => {
   const pulley = { centers: [300, 700], top: 400, width: 130, travel: 100, start: 0, axle: 60, offset: -120 }
   const copy = structuredClone(pulley)
   resize({ k: 'pulleys', o: copy }, pulley, 'axle', 300, 300)
-  assert.ok(copy.axle <= 80)
+  assert.ok(copy.axle <= 140)
   const deck = { left: 300, top: 48, width: 130, travel: 100, channel: 0 }
   const lower = structuredClone(deck)
   resize({ k: 'platforms', o: lower }, deck, 'goal', 365, 679)

@@ -274,7 +274,7 @@ export function validate(l) {
           b + w / 2 > 1200 ||
           b - a < w ||
           obj.axle < 24 ||
-          obj.axle + 100 > Math.min(y, y + obj.offset) - obj.travel ||
+          obj.axle + 40 > Math.min(y, y + obj.offset) - obj.travel ||
           Math.max(y, y + obj.offset) + obj.travel > 660 ||
           Math.abs(obj.start) > obj.travel
         )
@@ -398,7 +398,10 @@ export function validate(l) {
             f.top < y &&
             f.top + f.depth > y - (obj.length ?? gateLength),
         )
+      // One that sinks may stand over its own slot, between two pieces of floor.
+      const slotted = key === 'gates' && obj.sinks && floorAt(x - gateHalf(obj)) && floorAt(x + gateHalf(obj))
       if (
+        !slotted &&
         !(hung && (obj.length ?? gateLength) < gateLength) &&
         !(key === 'fans' && obj.facing) &&
         ['pools', 'pads', 'gates', 'fans'].includes(key) &&

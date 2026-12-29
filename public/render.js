@@ -1082,7 +1082,9 @@ function machinery(level, state) {
       const sign = side ? -1 : 1
       const y = basketTop(level.pulleys[i], side, travel)
       const pivot = x + sign * 23
-      chain(x, axle, x, y - 77, sign * travel)
+      // Close under the wheel the hanger folds down.
+      const hook = y - Math.min(77, y - axle - 23)
+      chain(x, axle, x, hook, sign * travel)
       spindle(pivot, axle, 23, -travel / 23)
       // The pawl that keeps the wheel from turning back.
       if (side && ratchet) {
@@ -1094,11 +1096,11 @@ function machinery(level, state) {
         poly(claw, '#e6ad57', '#201e1a')
         box(pivot - 42, axle + 30, 13, 13, '#ffe697', 7, '#201e1a', 2)
       }
-      for (const dir of [-1, 1]) chain(x, y - 67, x + dir * (width / 2 - 12), y - 2)
-      box(x - 10, y - 83, 20, 21, '#ba802f', 10, '#251a10', 3)
-      box(x - 4, y - 78, 8, 10, '#1f3531', 5)
+      for (const dir of [-1, 1]) chain(x, hook + 10, x + dir * (width / 2 - 12), y - 2)
+      box(x - 10, hook - 6, 20, 21, '#ba802f', 10, '#251a10', 3)
+      box(x - 4, hook - 1, 8, 10, '#1f3531', 5)
       brush.beginPath()
-      brush.arc(x, y - 64, 8, -0.5, Math.PI * 1.6)
+      brush.arc(x, hook + 13, 8, -0.5, Math.PI * 1.6)
       brush.strokeStyle = '#f4d17a'
       brush.lineWidth = 4
       brush.stroke()
