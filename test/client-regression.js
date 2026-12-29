@@ -113,8 +113,18 @@ async function open({ delay = 0, script, watch, faults = [], ...options } = {}) 
   await page.goto(origin)
   return page
 }
+// From the menu to the ways to play the first level.
+async function choose(page) {
+  await click(page, 'map')
+  await click(page, 'stone1')
+}
+async function playHere(page) {
+  await choose(page)
+  await click(page, 'local1')
+}
 async function invite(host, role = 1) {
-  await click(host, 'invite')
+  await choose(host)
+  await click(host, 'invite1')
   await click(host, 'role' + role)
   await click(host, 'create')
   return host.locator('#link').inputValue()
@@ -181,7 +191,7 @@ const scenarios = {
   },
   'a key held through a restart keeps moving, on one keyboard': async () => {
     const page = await open()
-    await click(page, 'local')
+    await playHere(page)
     await wait(200)
     await page.keyboard.down('KeyD')
     // The first fall and a second one without touching the key again.
@@ -243,7 +253,7 @@ const scenarios = {
     const started = (page) =>
       page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:02')
     const page = await open({ script })
-    await click(page, 'local')
+    await playHere(page)
     await started(page)
     assert.deepEqual(await page.evaluate(() => window.written), [])
     const [host, guest] = await pair({ script })
@@ -254,7 +264,7 @@ const scenarios = {
   },
   'the shared keyboard game goes on in another window or tab': async () => {
     const page = await open()
-    await click(page, 'local')
+    await playHere(page)
     const clock = () => page.locator('#time').innerText()
     await page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:01')
     await page.keyboard.down('KeyD')
@@ -289,7 +299,7 @@ const scenarios = {
     const [title, goal, ...buttons] = await lines()
     assert.equal(title, '1. ' + name)
     assert.match(goal, /^İşbirliği · Hedef \d\d:\d\d$/)
-    assert.deepEqual(buttons, ['Arkadaşını Davet Et', 'Aynı Klavyede Oyna', 'Geri'])
+    assert.deepEqual(buttons, ['Arkadaşını Davet Et', 'Aynı Klavyede Oyna', 'Rastgele Eşleş', 'Geri'])
     assert.equal(await dialog.locator('p').count(), 0)
     await click(page, 'local1')
     await page.waitForFunction(() => document.querySelector('#time')?.innerText === '00:01')
@@ -297,6 +307,115 @@ const scenarios = {
     await dialog.filter({ hasText: 'Oyun duraklatıldı' }).waitFor()
     assert.ok((await lines()).includes('Devam Et'))
     assert.equal(await dialog.locator('p').count(), 0)
+  },
+  'the menu leads to the levels, and each level offers the three ways to play': async () => {
+    const page = await open()
+    assert.deepEqual(await page.locator('.actions button').allInnerTexts(), ['Bölümler', 'Ayarlar'])
+    await choose(page)
+    await click(page, 'invite1')
+    assert.match(await page.locator('.panel').innerText(), new RegExp('1\\. ' + levels[0].name))
+    // Every way back leads to the levels, and from there to the menu.
+    await click(page, 'map')
+    await click(page, 'stone1')
+    await click(page, 'match1')
+    await page.locator('#main').filter({ hasText: 'Oyuncu aranıyor' }).waitFor()
+    await click(page, 'cancel')
+    await click(page, 'stone1')
+    await click(page, 'invite1')
+    await click(page, 'create')
+    await visible(page, '#link')
+    await click(page, 'cancel')
+    await visible(page, '.tree')
+    await click(page, 'home')
+    await visible(page, '.menu')
+  },
+  'the level that is chosen opens in all three ways': async () => {
+    const record = { ticks: 600, rank: 'A' }
+    const past = await browser.newContext()
+    const first = await past.newPage()
+    await first.goto(origin)
+    const drawn = await first.evaluate(() => localStorage.getItem('av-drawn'))
+    await past.close()
+    const script = `localStorage.setItem('av-drawn', '${drawn}'); localStorage.setItem('av-scores', '${JSON.stringify({ 1: record, 2: record, 3: record })}')`
+    const at = (page) =>
+      page.waitForFunction(() => /(^|\s)3\. /.test(document.querySelector('#hud').innerText))
+    const third = async (page, action) => {
+      await click(page, 'map')
+      await click(page, 'stone3')
+      await click(page, action + 3)
+    }
+    const [here, one, other, host, guest] = await Promise.all(
+      Array.from({ length: 5 }, () => open({ script })),
+    )
+    await third(here, 'local')
+    await third(one, 'match')
+    await third(other, 'match')
+    await third(host, 'invite')
+    await click(host, 'role1')
+    await click(host, 'create')
+    await guest.goto(await host.locator('#link').inputValue())
+    for (const page of [here, one, other, host, guest]) await at(page)
+  },
+  'the ways to play a level fit on small phones': async () => {
+    const page = await open()
+    await click(page, 'map')
+    for (const [width, height] of [
+      [568, 320],
+      [667, 375],
+      [740, 340],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await click(page, 'stone1')
+      // The longest title there is, with a best time.
+      const spare = await page.evaluate(() => {
+        const dialog = document.querySelector('dialog')
+        dialog.querySelector('h2').textContent = '10. Sandık Sal, Top Anahtar'
+        if (!dialog.querySelector('.meter'))
+          dialog
+            .querySelector('.facts')
+            .insertAdjacentHTML('beforeend', '<span class="meter">En iyi süre 01:20 · A</span>')
+        return dialog.clientHeight - dialog.scrollHeight
+      })
+      assert.ok(spare >= 0, width + ' by ' + height + ': ' + spare)
+      await click(page, 'close')
+    }
+  },
+  'a double click never presses what has just come up under the pointer': async () => {
+    const page = await open()
+    await click(page, 'map')
+    const stone = await page.locator('[data-action=stone1]').boundingBox()
+    // Lay a button of the window that opens over the stone.
+    await page.addStyleTag({
+      content: `[data-action=local1] { position: fixed !important; left: ${stone.x}px; top: ${stone.y}px }`,
+    })
+    await page.mouse.dblclick(stone.x + stone.width / 2, stone.y + stone.height / 2, { delay: 20 })
+    await visible(page, 'dialog [data-action=invite1]')
+    await wait(400)
+    assert.equal(await page.locator('#game').isVisible(), false)
+    // Pressing the same button twice still counts twice.
+    await click(page, 'close')
+    await click(page, 'home')
+    await click(page, 'options')
+    const { x, y, width, height } = await page.locator('[data-action=music]').boundingBox()
+    await page.mouse.dblclick(x + width / 2, y + height / 2)
+    assert.equal(await page.evaluate(() => localStorage.getItem('av-music')), 'true')
+  },
+  'two players who are together start a level at once': async () => {
+    const page = await open()
+    await playHere(page)
+    await click(page, 'pause')
+    await click(page, 'map')
+    await click(page, 'stone1')
+    await visible(page, '#game')
+    const [host, guest] = await pair()
+    await click(host, 'pause')
+    await click(host, 'map')
+    await visible(guest, '.tree')
+    await click(guest, 'stone1')
+    await Promise.all([visible(host, '#game'), visible(guest, '#game')])
+    for (const player of [page, host, guest])
+      assert.equal(await player.locator('#dialog').getAttribute('open'), null)
   },
   'the clock and buttons stay above the scene on a phone held sideways': async () => {
     for (const [width, height] of [
@@ -317,7 +436,7 @@ const scenarios = {
   },
   'the clock and buttons stay above the scene in every desktop window': async () => {
     const page = await open()
-    await click(page, 'local')
+    await playHere(page)
     await visible(page, '#game')
     for (const [width, height] of [
       [700, 500],
@@ -362,12 +481,13 @@ const scenarios = {
   },
   'a touch screen explains the shared keyboard and still lets one in': async () => {
     const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
-    await click(page, 'local')
+    await playHere(page)
     await visible(page, '[data-action=keyboard1]')
-    await page.locator('dialog [data-action=invite]').click()
+    await page.locator('dialog [data-action=invite1]').click()
     await visible(page, '[data-action=create]')
-    await click(page, 'home')
-    await click(page, 'local')
+    await click(page, 'map')
+    await click(page, 'stone1')
+    await click(page, 'local1')
     await click(page, 'keyboard1')
     await visible(page, '#game')
   },
@@ -408,13 +528,13 @@ const scenarios = {
     }
     await page.route('**/campaign.json', (route) => route.fulfill({ json: [level] }))
     await page.reload()
-    await click(page, 'local')
+    await playHere(page)
     await page.locator('#notice').filter({ hasText: 'Eksik beyaz elmas' }).waitFor()
   },
   'a level has its music, a restart does not interrupt it, and the finish has a tune': async () => {
     const faults = []
     const page = await openWith(plainLevel('duo', [1000, 1100]), { script: noteMusic, faults })
-    await click(page, 'local')
+    await playHere(page)
     await hears(page, ['level'])
     await click(page, 'restart')
     await click(page, 'pause')
@@ -425,7 +545,7 @@ const scenarios = {
     await click(page, 'map')
     await hears(page, ['level stopped'])
     const quick = await openWith(plainLevel('duo', [82, 162]), { script: noteMusic, faults })
-    await click(quick, 'local')
+    await playHere(quick)
     await visible(quick, '#main .panel')
     await wait(500)
     // The tune comes last. A finish within a second can be over before the piece of the level was ready.
@@ -434,12 +554,12 @@ const scenarios = {
   },
   'a level against the clock has the fast music': async () => {
     const page = await openWith(plainLevel('race', [1000, 1100]), { script: noteMusic })
-    await click(page, 'local')
+    await playHere(page)
     await hears(page, ['rush'])
   },
   'music and sounds are switched off separately, and the menu silences both': async () => {
     const page = await openWith(plainLevel('duo', [1000, 1100]), { script: noteMusic })
-    await click(page, 'local')
+    await playHere(page)
     await hears(page, ['level'])
     await click(page, 'pause')
     await click(page, 'options')
@@ -453,13 +573,13 @@ const scenarios = {
     await page.reload()
     await click(page, 'silence')
     assert.deepEqual(await stored(), ['false', 'false'])
-    await click(page, 'local')
+    await playHere(page)
     await wait(2500)
     assert.deepEqual(await playlist(page), [])
     await page.reload()
     await click(page, 'silence')
     assert.deepEqual(await stored(), ['true', 'true'])
-    await click(page, 'local')
+    await playHere(page)
     await hears(page, ['level'])
   },
   'a second visit downloads almost nothing': async () => {

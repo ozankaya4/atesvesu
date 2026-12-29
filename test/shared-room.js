@@ -42,18 +42,15 @@ try {
   )
   // The old address of the practice rooms opens the ordinary menu.
   await fire.goto(origin + '/?atolye')
-  await fire.locator('[data-action="invite"]:visible').waitFor()
+  await fire.locator('[data-action="map"]:visible').waitFor()
   assert.equal(await fire.locator('dialog[open]').count(), 0)
   assert.equal(await fire.getByText(/Atölye/).count(), 0)
   await click(fire, 'map')
   assert.equal(await fire.locator('.stone').count(), 32)
   assert.equal(await fire.getByText(/Atölye/).count(), 0)
-  await click(fire, 'back')
-  await click(fire, 'invite')
-  await click(fire, 'role0')
-  await click(fire, 'map')
   await click(fire, 'stone1')
-  await click(fire, 'select1')
+  await click(fire, 'invite1')
+  await click(fire, 'role0')
   await click(fire, 'create')
   await water.goto(await fire.locator('#link').inputValue())
   await Promise.all(pages.map((page) => page.waitForSelector('#game:visible', { timeout: 5000 })))
@@ -75,7 +72,6 @@ try {
   await click(fire, 'pause')
   await click(fire, 'map')
   await click(water, 'stone2')
-  await click(water, 'select2')
   await Promise.all(
     pages.map((p) =>
       p

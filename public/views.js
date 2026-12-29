@@ -21,11 +21,9 @@ export function menu(audible, editorEnabled) {
     <h1><img class="brand" src="/art/logo.svg" alt="Ateş ve Su"></h1>
     <div class="caption">ORMAN TAPINAĞI</div>
     <div class="actions">
-      ${button('invite', 'Arkadaşını Davet Et', 'users-round')}
-      ${button('local', 'Aynı Klavyede Oyna', 'keyboard', 'big alt')}
-      ${button('match', 'Rastgele Eşleş', 'shuffle', 'big alt')}
+      ${button('map', 'Bölümler', 'map')}
+      ${button('options', 'Ayarlar', 'settings', 'big alt')}
     </div>
-    <div class="row">${button('map', 'Bölümler', 'map', 'tool')}${button('options', 'Ayarlar', 'settings', 'tool')}</div>
     </section>`
 }
 export function keys(wasd) {
@@ -61,7 +59,7 @@ export function options(wasd, sound, musical, fireWasd, mode) {
 export function keyboardNeeded(id) {
   return `<h2>Bu mod için klavye gerekiyor</h2>
     <p>İki oyuncu aynı klavyeyi paylaşır. Telefondan oynamak için arkadaşını davet et, ikinizde de ekran tuşları çıkar.</p>
-    ${button('invite', 'Arkadaşını Davet Et', 'users-round')}
+    ${button('invite' + id, 'Arkadaşını Davet Et', 'users-round')}
     ${button('keyboard' + id, 'Klavyem Var, Başla', 'keyboard', 'big alt')}
     ${button('close', 'Geri', 'arrow-left', 'minor')}`
 }
@@ -75,10 +73,10 @@ export function help() {
 }
 export function invitePanel(role, id) {
   return `<section class="panel"><h2>Karakterini seç</h2>
+    <div class="row">${id}. ${course(id).name}</div>
     <div class="controls">${[0, 1].map((value) => button('role' + value, '<img alt="" src="/art/' + (value ? 'water' : 'fire') + '.svg">' + roleName(value), '', 'pick' + (role === value ? ' on' : ''))).join('')}</div>
-    ${button('map', 'Bölüm ' + id + ' · ' + course(id).name + icon('chevron-right'), 'map', 'box wide')}
     ${button('create', 'Davet Linki Oluştur', 'link')}
-    ${button('home', 'Geri dön', 'arrow-left', 'minor')}
+    ${button('map', 'Geri', 'arrow-left', 'minor')}
     </section>`
 }
 export function waiting(role, link, level) {
@@ -88,7 +86,7 @@ export function waiting(role, link, level) {
     ${button('copy', 'Linki Kopyala', 'copy')}
     ${navigator.share ? button('share', 'Paylaş', 'share-2', 'minor') : ''}
     <p class="small">Linki arkadaşına gönder. O katıldığında oyun otomatik başlayacak.</p>
-    ${button('quit', 'İptal', 'x', 'minor')}</section>`
+    ${button('cancel', 'İptal', 'x', 'minor')}</section>`
 }
 export function acceptInvite() {
   return `<h2>Davete katılmak istiyor musun?</h2>
@@ -131,20 +129,22 @@ export function tree(scores, inRoom, local) {
     const label = id + '. ' + course(id).name + (state === 'locked' ? ' · Kilitli' : '')
     return `<button class="stone ${state}" data-action="stone${id}" title="${label}" aria-label="${label}" style="left:${left / 12}%;top:${top / 8.5}%" ${state === 'locked' ? 'disabled' : ''}>${stone(kind, state, id, scores[id]?.rank)}</button>`
   })
-  return `<div class="corner left">${round(inRoom ? 'askQuit' : 'back', local ? 'Ana menü' : inRoom ? 'Odadan ayrıl' : 'Geri', inRoom ? 'house' : 'arrow-left')}</div>
+  return `<div class="corner left">${round(inRoom ? 'askQuit' : 'home', inRoom && !local ? 'Odadan ayrıl' : 'Ana menü', inRoom ? 'house' : 'arrow-left')}</div>
     <div class="map-head"><h2>Bölümler</h2><b>${Object.values(scores).filter(finished).length} / 32</b></div>
     <div class="tree"><svg viewBox="0 0 1200 850" preserveAspectRatio="none"><g stroke-width="22">${paths.join('').replaceAll(/stroke="#[a-f\d]+"/g, 'stroke="#101710"')}</g><g stroke-width="13">${paths.join('')}</g></svg>${stones.join('')}</div>
     <div class="legend">${Object.entries(kindNames)
       .map(([type, label]) => '<span>' + stone(type) + label + '</span>')
       .join('')}</div>`
 }
-export function levelDetails(id, record, inRoom, fromMenu) {
+// Two players who are already together skip this and start at once.
+export function levelDetails(id, record) {
   const level = course(id)
   return `<h2>${id}. ${level.name}</h2>
-    <div class="row">${kindNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</div>
-    ${finished(record) ? '<div class="meter">En iyi süre &nbsp; ' + formatTime(record.ticks) + ' · ' + record.rank + '</div>' : ''}
-    ${button('select' + id, inRoom ? 'Başla' : fromMenu ? 'Arkadaşını Davet Et' : 'Bu Bölümü Seç', fromMenu ? 'users-round' : 'play')}
-    ${fromMenu ? button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt') : ''}
+    <div class="row facts"><span>${kindNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</span>
+    ${finished(record) ? '<span class="meter">En iyi süre &nbsp; ' + formatTime(record.ticks) + ' · ' + record.rank + '</span>' : ''}</div>
+    ${button('invite' + id, 'Arkadaşını Davet Et', 'users-round')}
+    ${button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt')}
+    ${button('match' + id, 'Rastgele Eşleş', 'shuffle', 'big alt')}
     ${button('close', 'Geri', 'arrow-left', 'minor')}`
 }
 export function result(room) {

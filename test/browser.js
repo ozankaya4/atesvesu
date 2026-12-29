@@ -45,7 +45,7 @@ try {
   assert.equal(await host.locator('.stone').count(), 32)
   assert.equal(await host.locator('.stone:disabled').count(), 31)
   await click(host, 'stone1')
-  await click(host, 'select1')
+  await click(host, 'invite1')
   await click(host, 'role1')
   await click(host, 'create')
   const invite = await host.locator('#link').inputValue()
@@ -83,7 +83,13 @@ try {
     'Passed: settings, progression, invite, both roles, motion, gem sync, pause, reload, loss, map, exit',
   )
   if (app) {
-    await Promise.all([click(host, 'match'), click(guest, 'match')])
+    await Promise.all(
+      [host, guest].map(async (page) => {
+        await click(page, 'map')
+        await click(page, 'stone1')
+        await click(page, 'match1')
+      }),
+    )
     await visible(host, '#game')
     await visible(guest, '#game')
     assert.notEqual(await host.locator('#hud b').innerText(), await guest.locator('#hud b').innerText())

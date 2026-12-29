@@ -1,7 +1,7 @@
 import * as view from './views.js'
 import { levels, course } from './levels.js'
 import { designs } from './designs.js'
-import { cleanScores, combine, unlocked, finished, renew } from './tree.js'
+import { cleanScores, combine, renew } from './tree.js'
 import {
   formatTime,
   elapsed,
@@ -71,7 +71,7 @@ if (Object.keys(scores).length && drawn < designs.length) {
 const keyboard = new SharedKeyboard()
 const music = new Music()
 let role = 0,
-  selected = levels.find((level) => unlocked(level.id, scores) && !finished(scores[level.id]))?.id || 1
+  selected = 1
 let screen,
   room,
   socket,
@@ -91,7 +91,7 @@ let frame,
   sent = [],
   lastHud = '',
   modal = '',
-  mapSource = 'menu',
+  clickedView = '',
   invited = ''
 const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
 let keyboardSeen = false
@@ -217,7 +217,6 @@ function invitation() {
   display('invite', view.invitePanel(role, selected))
 }
 function showTree() {
-  if (!room) mapSource = screen
   display('map', view.tree(room?.scores || scores, !!room, room?.local))
 }
 function waitScreen() {
@@ -233,7 +232,6 @@ function playLocal(id) {
 // The shared mode has no touch controls. Tablets may still have a keyboard attached.
 function offerLocal(id) {
   if (!touchOnly || keyboardSeen) return playLocal(id)
-  selected = id
   modalView('keyboard', view.keyboardNeeded(id))
 }
 function command(data) {
@@ -268,7 +266,7 @@ function pending(text) {
       '</div><h2>' +
       text +
       '</h2>' +
-      button('quit', 'İptal', 'x', 'minor') +
+      button('cancel', 'İptal', 'x', 'minor') +
       '</section>',
   )
 }
@@ -349,7 +347,6 @@ function showRoom(message) {
   const carry = wasPlaying && screen === 'play' && !dialog.open && !room.paused && !message.paused
   room = message
   if (room.layout) install(room.layout)
-  selected = room.level
   find('#pad').hidden = !!room.local
   if (room.alone) {
     waitScreen()
@@ -586,10 +583,6 @@ function setSound(effects, melodies) {
 const actions = {
   home,
   acceptInvite: () => join(invited),
-  back: () => (mapSource === 'menu' ? home() : invitation()),
-  invite: invitation,
-  local: () =>
-    offerLocal(levels.find((level) => unlocked(level.id, scores) && !finished(scores[level.id]))?.id || 1),
   swap: () => {
     fireWasd = !fireWasd
     save('fire-wasd', fireWasd)
@@ -628,7 +621,6 @@ const actions = {
       toast('Tam ekran kullanılamıyor.')
     }
   },
-  match: () => openRoom({ type: 'match', scores, drawn: designs.length }),
   create: () => openRoom({ type: 'create', level: selected, role, scores, drawn: designs.length }),
   copy: async () => {
     const input = find('#link')
@@ -650,6 +642,12 @@ const actions = {
     } catch {}
   },
   quit,
+  // Back to the levels, to choose another one or another way to play.
+  cancel: () => {
+    send({ type: 'leave' })
+    forget()
+    showTree()
+  },
   restart: () => command({ type: 'restart' }),
   pause: () => command({ type: 'pause', value: true }),
   continue: () => command({ type: 'pause', value: false }),
@@ -677,6 +675,10 @@ dialog.addEventListener('cancel', (event) => {
 })
 document.addEventListener('click', (event) => {
   if (event.target.id === 'link') event.target.select()
+  // The second click of a double click may meet a button that has only just come up under the pointer.
+  const here = screen + ' ' + modal
+  if (event.detail > 1 && here !== clickedView) return
+  clickedView = here
   const action = event.target.closest('button')?.dataset.action
   if (!action) return
   if (action !== 'sound' && action !== 'silence') tone([540], 0.045)
@@ -684,22 +686,14 @@ document.addEventListener('click', (event) => {
     actions[action]()
     return
   }
-  const found = action.match(/^(stone|select|local|keyboard)(\d+)$/)
+  const found = action.match(/^(stone|select|invite|local|keyboard|match)(\d+)$/)
   if (!found) return
   const id = Number(found[2])
-  if (found[1] === 'stone')
-    modalView(
-      'level',
-      view.levelDetails(
-        id,
-        (room?.scores || scores)[id],
-        !!room,
-        !room && (screen === 'menu' || mapSource === 'menu'),
-      ),
-    )
+  if (room) command({ type: 'level', id })
+  else if (found[1] === 'stone') modalView('level', view.levelDetails(id, scores[id]))
   else if (found[1] === 'local') offerLocal(id)
   else if (found[1] === 'keyboard') playLocal(id)
-  else if (room) command({ type: 'level', id })
+  else if (found[1] === 'match') openRoom({ type: 'match', level: id, scores, drawn: designs.length })
   else {
     selected = id
     invitation()

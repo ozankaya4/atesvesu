@@ -98,7 +98,7 @@ try {
   guest.on('pageerror', (err) => faults.push(err.message))
   guest.setDefaultTimeout(3800)
   await guest.goto(root)
-  await guest.click('[data-action=local]')
+  for (const step of ['map', 'stone1', 'local1']) await guest.click('[data-action=' + step + ']')
   await guest.locator('#hud').filter({ hasText: 'Yıldız Odası' }).waitFor()
   assert.equal((await guest.request.get(root + '/admin/slots')).status(), 401)
   await guest.close()
