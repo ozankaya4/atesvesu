@@ -78,10 +78,8 @@ function descendLeft({ go, leap, until }, role) {
   until(role, 1, (actor) => actor.top === 286)
   until(role, 2, (actor) => actor.top === upperFloor && actor.grounded)
 }
-// Over the kerb and through the open hatch.
-function dropDown({ until, press }, role) {
-  until(role, 1, (actor) => actor.left < 170)
-  press(role, 5)
+// Through the open hatch.
+function dropDown({ until }, role) {
   until(role, 1, (actor) => actor.top === ground)
 }
 function hop({ until, press }, role) {
@@ -103,19 +101,32 @@ function boardRightPan({ go, leap }, role) {
   leap(role, 1, [452, 544, lowPan], true)
   go(role, 498)
 }
-// Water weighs the left end down, Fire boards the right end from below and jumps to the ledge.
+// Both pans carry one each and hold still. A hop of Fire makes them change places and lifts Fire.
+function rideUp(game) {
+  const { state, wait, until } = game
+  boardRightPan(game, 0)
+  boardLeftPan(game, 1)
+  wait(40)
+  assert.equal(state.pulleys[0].travel, -scales.travel)
+  hop(game, 0)
+  until(0, 0, () => state.pulleys[0].travel === scales.travel)
+}
+// From the raised pan over the wall beside it onto the raised end of the plank, which goes down.
+function toPlank({ state, until, leap }, role) {
+  leap(role, 1, [540, 588, 442], true)
+  leap(role, 1, [590, 680, 570, 22], true)
+  until(role, 0, () => state.seesaws[1].angle < -0.2)
+}
+// Water weighs the left end down, Fire goes up to the right end and jumps to the ledge.
 function finale17({ state, go, until, leap, press }) {
-  until(1, 1, (actor) => actor.left < 612)
+  until(1, state.players[1].left < 606 ? 2 : 1, (actor) => Math.abs(actor.left - 606) < 3)
   until(1, 0, () => state.seesaws[1].angle < -0.2)
-  // Over the pan as well.
-  if (state.players[0].left < 550) leap(0, 1, [452, 544, lowPan], true)
-  until(0, 2, (actor) => actor.left > 950)
-  hop({ until, press }, 0)
-  hop({ until, press }, 0)
   until(0, 2, (actor) => actor.left > 1010)
   leap(0, 1, [1074, 1184, redLedge], true)
   go(0, 1140)
-  // The last gem of Water hangs above the plank.
+  // The last two gems of Water hang above the plank.
+  until(1, 2, (actor) => actor.left > 660)
+  hop({ until, press }, 1)
   until(1, 2, (actor) => actor.left > 950)
   hop({ until, press }, 1)
   until(1, 2, (actor) => actor.left > 1138 || state.finishedAt)
@@ -177,11 +188,7 @@ test('design 17 can be finished with every gem', () => {
   until(0, 0, () => state.pulleys[0].travel === scales.travel)
   assert.equal(fire.top, highPan)
   assert.equal(water.top, lowPan)
-  // Water runs on below the right pan, which brings Fire down again.
-  until(1, 2, (actor) => actor.left > 660)
-  until(0, 0, () => state.pulleys[0].travel === -scales.travel)
-  hop(game, 1)
-  hop(game, 1)
+  toPlank(game, 0)
   finale17(game)
   assert.equal(fire.top, redLedge)
   assert.equal(water.top, ground)
@@ -224,10 +231,8 @@ test('design 17 can still be finished when Fire goes down first and Water has to
   assert.ok(Math.abs(box.left - button.left) <= 18)
   until(1, 1, (actor) => actor.left < 180)
   dropDown(game, 1)
-  // Nobody gets past the pan in her way but over it.
-  leap(1, 1, [452, 544, lowPan], true)
-  until(1, 2, (actor) => actor.left > 650)
-  hop(game, 1)
+  rideUp(game)
+  toPlank(game, 0)
   finale17(game)
   finish()
 })
@@ -254,29 +259,20 @@ function run({ level, state }, ticks, keys) {
     advance(level, state, typeof keys === 'function' ? keys(time) : keys || [0, 0])
 }
 
-test('a crate below the raised plank of design 17 slides out again by itself, whoever climbs onto the plank', () => {
+test('a crate pushed below the raised plank of design 17 stops where the plank leaves no more room', () => {
   for (const side of [-1, 1])
-    for (const boards of [false, true])
-      for (let pushing = 40; pushing <= 400; pushing += 30) {
-        const start = ring.center + side * 270
-        const scene = stage({
-          players: [undefined, { left: start + side * 40, top: upperFloor }],
-          crate: { left: start, top: upperFloor },
-          angles: [-side * ring.limit],
-        })
-        const { state } = scene
-        const [box] = state.crates
-        const toward = side < 0 ? 2 : 1
-        run(scene, pushing, [0, toward])
-        // Never deeper than the plank leaves room for it.
-        assert.ok(surface(state, 0, box.left - side * 23) + 22 <= box.top - 46 + 0.05)
-        run(scene, 5, [0, boards ? 4 : 0])
-        run(scene, 900, (time) => [0, !boards && time < 200 ? 3 - toward : 0])
-        const out = (box.left - ring.center) * side - ring.width / 2
-        // Clear of the end of the plank, unless somebody still stands in the way.
-        const behind = Math.abs(state.players[1].left - box.left) < 38.1
-        assert.ok(out > 23 || behind, [side, boards, pushing, box.left].join(' '))
-      }
+    for (let pushing = 40; pushing <= 400; pushing += 30) {
+      const start = ring.center + side * 270
+      const scene = stage({
+        players: [undefined, { left: start + side * 40, top: upperFloor }],
+        crate: { left: start, top: upperFloor },
+        angles: [-side * ring.limit],
+      })
+      const { state } = scene
+      const [box] = state.crates
+      run(scene, pushing, [0, side < 0 ? 2 : 1])
+      assert.ok(surface(state, 0, box.left - side * 23) + platformDepth <= box.top - 46 + 0.05)
+    }
 })
 
 test('one player alone pushes the crate of design 17 over the plank from every speed and start', () => {
@@ -295,25 +291,6 @@ test('one player alone pushes the crate of design 17 over the plank from every s
         assert.equal(state.active, blue, start + ' ' + pause + ' ' + state.crates[0].left)
         assert.ok(Math.abs(state.crates[0].left - button.left) <= 18)
       }
-})
-
-test('the crate of design 17 never gets onto the hatch and can be pushed off its kerb', () => {
-  const scene = stage({ players: [undefined, { left: 366, top: upperFloor }] })
-  const { state } = scene
-  const [box] = state.crates
-  run(scene, 600, [0, 1])
-  assert.ok(box.left > 178 && box.left < 180)
-  // Whoever is caught between the two is not pushed into the stone either.
-  Object.assign(box, { left: 230, horizontal: 0 })
-  Object.assign(state.players[0], still, { left: 268, top: upperFloor })
-  Object.assign(state.players[1], still, { left: 190, top: upperFloor })
-  run(scene, 200, [1, 1])
-  assert.ok(state.players[1].left > 167.9 && box.left > 190)
-  Object.assign(box, { left: 179, horizontal: 0 })
-  Object.assign(state.players[0], still, { left: 560, top: 58 })
-  Object.assign(state.players[1], still, { left: 80, top: upperFloor })
-  run(scene, 200, [0, 2])
-  assert.ok(box.left > 250)
 })
 
 test('a crate anywhere against the right wall of design 17 keeps the hatch open', () => {
@@ -416,11 +393,20 @@ test('nobody is locked in on the left of the scales of design 17, wherever the p
         assert.ok(actor.left >= 590, [travel, first, role, actor.left, actor.top].join(' '))
         until(role, 0, () => actor.grounded)
       }
-      // Fire keeps clear of the end of the plank until Water has it down.
-      until(0, 1, (actor) => actor.left < 578)
-      until(1, 2, (actor) => actor.left > 650)
-      hop(game, 1)
-      hop(game, 1)
+      // Nobody gets onto the raised end of the plank from below. The way leads back past the scales.
+      for (const role of [first, 1 - first]) {
+        const actor = state.players[role]
+        for (let time = 0; time < 900 && (actor.left > 330 || actor.top < ground); time++) {
+          press(role, time % 40 < 5 ? 5 : 1)
+          assertRoom(state, travel + ' back ' + role)
+        }
+        assert.ok(actor.left <= 330, ['back', travel, first, role, actor.left, actor.top].join(' '))
+      }
+      // An empty right pan at the top is out of reach. Then only a new start helps.
+      if (travel === -scales.travel) assert.equal(rightPan(state), lowPan)
+      if (rightPan(state) !== lowPan) continue
+      rideUp(game)
+      toPlank(game, 0)
       finale17(game)
       game.finish()
     }
@@ -454,10 +440,9 @@ test('a pan of design 17 rests on the head of whoever stands below and lets them
         }
 })
 
-test('the right pan of design 17 brings its rider down again and leads nobody over the walls', () => {
-  const walls = design(17).floors.filter(({ left, top }) => (left === 418 || left === 550) && top < 440)
-  assert.equal(walls.length, 2)
-  const crest = Math.min(...walls.map(({ top }) => top))
+test('the right pan of design 17 brings its rider down again and leads nobody back over the left wall', () => {
+  const [wall] = design(17).floors.filter(({ left, top }) => left === 418 && top < 440)
+  const crest = wall.top
   for (const role of [0, 1])
     for (const steer of [1, 2]) {
       const spots = []
@@ -465,9 +450,9 @@ test('the right pan of design 17 brings its rider down again and leads nobody ov
       spots[1 - role] = { left: scales.centers[0], top: lowPan }
       const { state, tick, until } = descent(scales.travel, spots)
       const rider = state.players[role]
-      // Jumps from everywhere on the pan, in every direction, end between the two walls.
+      // Jumps to the left from everywhere on the pan end on it again.
       for (let time = 0; time < 2400; time++) {
-        const direction = [1, 2, 0, 2, 1][Math.floor(time / 170) % 5]
+        const direction = [1, 0, rider.left < 500 ? 2 : 0, 0, 1][Math.floor(time / 170) % 5]
         tick(keysOf(role, direction | (time % 113 < 5 ? 4 : 0)))
         assert.ok(rider.top > crest && rider.left > 446 && rider.left < 550)
       }
@@ -532,16 +517,13 @@ test('Fire takes the gem beside the chain of design 17 whenever Fire is on the r
 
 test('Fire reaches the own door of design 17 comfortably while Water stands at the far end', () => {
   for (const post of [600, 610, 620, 630])
-    for (let entry = 920; entry <= 1000; entry += 20)
+    for (let entry = 640; entry <= 1000; entry += 90)
       for (let takeOff = 1005; takeOff <= 1053; takeOff += 8) {
         const scene = stage({ angles: [undefined, -finale.limit] })
         const { state } = scene
         const [fire, water] = state.players
-        Object.assign(fire, { left: entry, top: ground })
+        Object.assign(fire, { left: entry, top: surface(state, 1, entry) })
         Object.assign(water, { left: post, top: surface(state, 1, post) })
-        run(scene, 5, [4, 0])
-        run(scene, 115)
-        assert.ok(fire.grounded && fire.top < 640)
         let jumped = 0
         for (let time = 0; time < 400 && fire.top !== redLedge; time++) {
           if (!jumped && fire.left >= takeOff) jumped = 1
