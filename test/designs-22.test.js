@@ -14,18 +14,16 @@ function leaveCave({ go, leap, until }) {
   go(0, 866)
   leap(0, -1, [796, 836, 511, 14], true, 99)
   leap(0, -1, [600, 800, 451, 29], true, 99)
-  until(0, 2, (actor) => actor.left > 772)
 }
-// From the peak of the hook over the island to the way Water came.
-function climbToWater({ leap, until }, role) {
-  leap(role, -1, [640, 752, 324, 28], false, 99)
-  until(role, 1, (actor) => actor.left < 500)
-}
-function throwWhite({ state, go, leap, until }) {
-  go(0, 420)
-  leap(0, 1, [488, 600, 150, 27], true, 99)
-  until(0, 2, (actor) => actor.left > 1180)
-  until(0, 1, () => state.latches & white)
+// Water jumps the two pools of lava to the white lever and comes back the same way.
+function throwWhite({ state, leap, until }) {
+  leap(1, 1, [488, 600, 150, 27], true, 99)
+  leap(1, 1, [858, 900, 126, 10], true, 200)
+  leap(1, 1, [1032, 1110, 126, 10], true, 200)
+  until(1, 2, (actor) => actor.left > 1180)
+  until(1, 1, () => state.latches & white)
+  leap(1, -1, [858, 900, 126, 10], true, 200)
+  leap(1, -1, [640, 732, 126, 10], true, 200)
 }
 // Over the island and the tips of the diagonals to the yellow lever, and over its handle to the far side.
 function throwYellow({ state, leap, until }, role) {
@@ -61,11 +59,9 @@ function sinkDown({ until }, role) {
   until(role, 1, (actor) => actor.left < 80 && actor.top === 560)
 }
 
-// Over the island, back under its tip into the pit, out of it on the left and along the hill.
-function fromLedgeToHill({ leap, until }, role) {
-  until(role, 2, (actor) => actor.left > 580)
-  leap(role, 1, [640, 752, 324, 28], true, 99)
-  until(role, 2, (actor) => actor.left > 751)
+// From the peak of the hook back into the pit, out of it on the left and along the hill.
+function fromHookToHill({ state, leap, until }, role) {
+  if (state.players[role].left > 768) leap(role, -1, [606, 768, 460, 45], true, 200)
   until(role, 1, (actor) => actor.left < 640 && actor.grounded)
   leap(role, -1, [540, 612, 460, 20], false, 99)
 }
@@ -83,14 +79,13 @@ test('design 22 can be finished with every gem', () => {
   assert.deepEqual(validate(level), [])
   const game = player(level)
   const { state, leap, until, wait, finish } = game
-  // Water starts the fans, Fire opens the room of the doors.
-  throwYellow(game, 1)
-  leaveCave(game)
-  climbToWater(game, 0)
+  // Water throws both levers: first the white one behind the lava, then the yellow one of the fans.
   throwWhite(game)
-  // Fire goes down on the left, rides the wind up to the ball and rolls it onto the blue button.
-  until(0, 1, (actor) => actor.left < 480)
-  fromLedgeToHill(game, 0)
+  until(1, 1, (actor) => actor.left < 480)
+  throwYellow(game, 1)
+  // Fire goes over the hook to the left, rides the wind up to the ball and rolls it onto the blue button.
+  leaveCave(game)
+  fromHookToHill(game, 0)
   downToFans(game, 0)
   floatUp(game, 0)
   until(0, 2, () => state.balls[0].left > 134)
@@ -132,12 +127,10 @@ test('every jump that design 22 asks for forgives an early or a late take-off', 
   for (const [role, [left, top], walk, flight, [first, last], [from, to, lowest]] of [
     [0, [800, 582], 1, -1, [842, 876], [796, 836, 526]],
     [0, [832, 522], -1, -1, [810, 820], [600, 800, 480]],
-    [0, [797, 447], -1, -1, [770, 794], [640, 752, 352]],
     [1, [560, 292], 1, 1, [592, 634], [640, 752, 324]],
-    [0, [410, 246], 1, 1, [442, 466], [488, 600, 177]],
-    [1, [650, 309], 1, 1, [664, 704], [720, 850, 312]],
+    [1, [410, 246], 1, 1, [442, 466], [488, 600, 177]],
+    [1, [650, 309], 1, 1, [664, 700], [720, 850, 312]],
     [1, [726, 253], 1, 1, [726, 754], [770, 900, 290]],
-    [0, [800, 231], -1, -1, [772, 810], [640, 760, 352]],
     [1, [1100, 672], 1, 1, [1112, 1140], [1141, 1190, 643]],
     [1, [1184, 616], -1, -1, [1162, 1184], [1040, 1114, 557]],
     [1, [926, 452], 1, 1, [956, 980], [992, 1168, 433]],
@@ -215,23 +208,51 @@ test('both players come back from the lowest corners of design 22', () => {
   }
 })
 
-test('Water cannot cross the lava on the upper deck of design 22', () => {
+test('Water can jump both lavas on the upper deck of design 22 there and back', () => {
   const level = design(22)
-  for (const [start, shore] of [
-    [612, 834],
-    [850, 1072],
-  ])
-    for (let takeoff = start; takeoff < shore - 180 + 14; takeoff += 1)
-      for (const length of [6, 20]) {
-        const state = begin(level)
-        const water = Object.assign(state.players[1], { left: start, top: 126 })
-        let since = -1
-        for (let time = 0; time < 220 && state.dead < 0; time++) {
-          if (since >= 0 || water.left >= takeoff) since++
-          advance(level, state, [0, 2 | (since >= 0 && since < length ? 4 : 0)])
-        }
-        assert.equal(state.dead, 1, takeoff + ' to ' + water.left)
+  for (const [start, direction, clear] of [
+    [670, 1, 862],
+    [866, 1, 1036],
+    [1100, -1, 896],
+    [892, -1, 728],
+  ]) {
+    let good = 0
+    for (let takeoff = 0; takeoff < 60; takeoff++) {
+      const state = begin(level)
+      const water = Object.assign(state.players[1], still, { left: start, top: 126, grounded: true })
+      for (let time = 0; time < 160 && state.dead < 0; time++) {
+        const across = (water.left - clear) * direction > 0
+        const jump = time >= takeoff && time < takeoff + 8 ? 4 : 0
+        advance(level, state, [0, (across ? 0 : direction > 0 ? 2 : 1) | jump])
       }
+      if (state.dead < 0) good++
+    }
+    assert.ok(good >= 15, start + ': ' + good + ' take-offs')
+  }
+})
+
+test('nobody passes to the right of the island above the button of design 22', () => {
+  const level = design(22)
+  // Fire jumps up from the peak and from both sides of the hook, Water comes down over the island.
+  for (const [role, from, to, floor] of [
+    [0, 690, 796, (left) => (left < 768 ? 461 - (left - 690) * 0.45 : 426 + (left - 768) * 0.73)],
+    [1, 600, 760, () => 236],
+  ])
+    for (let left = from; left <= to; left += 6)
+      for (const steer of [1, 2])
+        for (const hold of [12, 24, 48, 200]) {
+          const state = begin(level)
+          const actor = Object.assign(state.players[role], still, { left, top: floor(left) - 1 })
+          for (let time = 0; time < 200; time++) {
+            const keys = (time < hold ? steer : 3 - steer) | (time % 40 < 8 ? 4 : 0)
+            advance(level, state, role ? [0, keys] : [keys, 0])
+            if (actor.left < 640 || actor.left > 800) break
+            assert.ok(
+              role ? actor.top < 356 : actor.top > 350,
+              [role, left, steer, hold, actor.left, actor.top].join(),
+            )
+          }
+        }
 })
 
 test('the ball of design 22 ends on the button however long somebody pushes it', () => {
@@ -249,31 +270,6 @@ test('the ball of design 22 ends on the button however long somebody pushes it',
     else assert.ok(ball.left > 100 && ball.left < 134 && ball.top === 100, push + ' to ' + ball.left)
   }
   assert.ok(rolled > 20)
-})
-
-test('without the ball a player in the pit of design 22 still opens the blue gate', () => {
-  // The ball has been pushed over the hook into the cave.
-  const game = stage(
-    [
-      [430, 648],
-      [560, 444],
-    ],
-    yellow | white,
-  )
-  const { state, until, leap } = game
-  Object.assign(state.balls[0], { left: 870, top: 580 })
-  until(1, 2, (actor) => actor.left > 628)
-  until(0, 1, () => state.found)
-  until(0, 2, (actor) => actor.left > 398)
-  leap(0, 1, [408, 452, 648], false, 99)
-  until(0, 2, (actor) => actor.left > 758)
-  // Then Water climbs over the hook and goes round on the right as always.
-  leap(1, 1, [660, 760, 460, 24], false, 200)
-  until(1, 2, (actor) => actor.left > 764)
-  climbToWater(game, 1)
-  throwYellow(game, 1)
-  roundTheRight(game)
-  game.finish()
 })
 
 test('whoever floats up to the ball of design 22 and simply walks on pushes it into the channel', () => {

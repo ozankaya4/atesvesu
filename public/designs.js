@@ -2952,8 +2952,10 @@ export const designs = [
       { left: 278, top: 282, role: 0 },
       { left: 712, top: 144, role: 1 },
       { left: 922, top: 282, role: 1 },
-      { left: 600, top: 268, role: 0 },
-      { left: 600, top: 318, role: 1 },
+      { left: 600, top: 268, role: 1 },
+      { left: 600, top: 318, role: 0 },
+      { left: 670, top: 620, role: 0 },
+      { left: 535, top: 620, role: 1 },
     ],
     spawns: [
       { left: 642, top: 84, face: 1 },
