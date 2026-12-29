@@ -54,7 +54,7 @@ export const plateFace = 16
 export const plateHeight = 16
 export const plateDwell = 6
 export const plateTravel = 12
-// A heavy ball already pushes the plate down from the bevel.
+// A heavy ball already pushes the plate down from the bevel, and so does a crate, whose edge lies on the face.
 const ballPress = 27
 const plateBottom = plateDwell + plateTravel
 const directionOf = (keys) => Number(!!(keys & rightKey)) - Number(!!(keys & leftKey))
@@ -200,9 +200,24 @@ const underGate = (gate, { left, top }) =>
   Math.abs(left - gate.left) < gateReach - 0.01 &&
   top > gate.top - gateSpan(gate) &&
   top - actorHeight < gate.top - 0.01
+// How high the feet of somebody on a slope are once they have gone aside to this spot.
+function footingAt(level, { left, top }, spot) {
+  const slopes = (level.ramps || []).filter((ramp) => !ramp.ceiling)
+  const heights = (position) =>
+    slopes
+      .filter((ramp) => position >= ramp.left && position <= ramp.left + ramp.width)
+      .map((ramp) => ramp.top + ((ramp.end - ramp.top) * (position - ramp.left)) / ramp.width)
+  if (!heights(left).some((height) => Math.abs(height - top) < 1)) return top
+  const floors = level.floors.filter((floor) => spot >= floor.left && spot <= floor.left + floor.width)
+  return [...heights(spot), ...floors.map((floor) => floor.top)]
+    .filter((height) => Math.abs(height - top) <= gateReach)
+    .sort((one, other) => one - other)[0]
+}
 // Whether a player pushed out on this side finds a place there, and not in a pool that kills them.
 function hasWayOut(level, state, gate, player, role, side) {
   const spot = gate.left + side * gateReach
+  // A gate that comes down on a head leaves no way up a slope. One that comes up from below does.
+  const feet = (gate.sinks && footingAt(level, player, spot)) || player.top
   const inTheWay = (height) =>
     barriers(level, state, height, player).some(
       ([left, right]) => left < spot + actorRadius - 0.01 && right > spot - actorRadius + 0.01,
@@ -210,13 +225,13 @@ function hasWayOut(level, state, gate, player, role, side) {
   return (
     spot >= 16 &&
     spot <= width - 16 &&
-    hasRoom(level, spot, player.top) &&
-    !inTheWay(player.top - actorHeight / 2) &&
-    !inTheWay(player.top - actorHeight + 2) &&
+    hasRoom(level, spot, feet) &&
+    !inTheWay(feet - actorHeight / 2) &&
+    !inTheWay(feet - actorHeight + 2) &&
     !poolsAt(level, state).some(
       (pool) =>
         pool.role !== role &&
-        Math.abs(pool.top - player.top) < 3 &&
+        Math.abs(pool.top - feet) < 3 &&
         spot + side * 8 > pool.left &&
         spot + side * 8 < pool.left + pool.width,
     )
@@ -302,7 +317,7 @@ function switches(level, state) {
       state.players.some(
         (body) => body.grounded && onPlate(body, pad) && Math.abs(body.left - pad.left) <= plateFace,
       ) ||
-      state.crates.some((crate) => crate.grounded && near(crate, pad, 18)) ||
+      state.crates.some((crate) => crate.grounded && near(crate, pad, plateFace + 23.01)) ||
       state.balls.some(
         (ball) =>
           ball.grounded && onPlate(ball, pad, ballSlack) && Math.abs(ball.left - pad.left) <= ballPress,
@@ -683,6 +698,65 @@ function pushesOn({ crates, players }) {
     }),
   )
 }
+// Slopes that hang in the air on their own. A crate can fall past their lower end.
+function wedges({ ramps = [], floors }) {
+  const spans = [
+    ...floors.map((floor) => ({ ...floor, bottom: floor.top + floor.depth })),
+    ...ramps.map((ramp) => ({
+      ...ramp,
+      top: Math.min(ramp.top, ramp.end),
+      bottom: Math.max(ramp.top, ramp.end),
+      ramp,
+    })),
+  ]
+  return ramps.filter(
+    (wedge) =>
+      !wedge.ceiling &&
+      wedge.top !== wedge.end &&
+      !spans.some(
+        ({ left, width, top, bottom, ramp }) =>
+          ramp !== wedge &&
+          left <= wedge.left + wedge.width + 1 &&
+          left + width >= wedge.left - 1 &&
+          top <= Math.max(wedge.top, wedge.end) + 1 &&
+          bottom >= Math.min(wedge.top, wedge.end) - 1,
+      ),
+  )
+}
+// The corner of a falling crate strikes a wedge and glances off, down the slope. Returns how low the crate may get.
+function glance(slopes, box, feet) {
+  for (const wedge of slopes) {
+    const { left, top, width, end } = wedge
+    const downhill = Math.sign(end - top)
+    const tip = downhill > 0 ? left + width : left
+    const grade = (end - top) / width
+    const cornerAt = (position) => clamp(position - downhill * 23, left, left + width)
+    const faceAt = (position) => top + grade * (cornerAt(position) - left)
+    const beyond = (position) => (position - tip) * downhill
+    const low = Math.max(top, end)
+    // The side of the crate catches on the tip, which tips the crate over and away.
+    if (
+      beyond(box.left) >= 23 &&
+      beyond(box.left + box.horizontal) < 23 &&
+      feet + box.velocity > low &&
+      feet - 46 < low
+    )
+      box.horizontal = downhill * Math.max(tipKick, Math.abs(box.horizontal) * wedgeBounce)
+    if (beyond(box.left) <= 0 || beyond(box.left) >= 23 || feet > faceAt(box.left) + 0.01) continue
+    if (feet + box.velocity + gravity < faceAt(box.left + box.horizontal)) continue
+    const length = Math.hypot(1, grade)
+    const [across, up] = [grade / length, 1 / length]
+    const speedInto = box.velocity * up - box.horizontal * across
+    if (speedInto > 0) {
+      box.horizontal += (1 + wedgeBounce) * speedInto * across
+      box.velocity -= (1 + wedgeBounce) * speedInto * up
+      box.spin = downhill * 0.05
+    }
+    return (position) => (beyond(position) < 23 ? Math.max(feet, faceAt(position)) : Infinity)
+  }
+}
+const wedgeBounce = 0.3
+const tipKick = 1
 function moveCrates(level, state, tracks) {
   // Resolve simultaneous pushes before either player moves. Opposite inputs cancel.
   for (const box of state.crates) {
@@ -693,6 +767,7 @@ function moveCrates(level, state, tracks) {
   const decks = [...tracks, ...lifts]
   const eased = state.players.map((actor) => easedOut(level, tracks, actor))
   const pushes = pushesOn(state)
+  const hanging = state.crates.length ? wedges(level) : []
   // Lower crates move first, and of those in one line the one in front.
   const lead = (box) => pushes.get(box).total * box.oldX
   for (const box of [...state.crates].sort((a, b) => b.oldY - a.oldY || lead(b) - lead(a))) {
@@ -729,6 +804,7 @@ function moveCrates(level, state, tracks) {
       )
       if (slide) box.horizontal = clamp(box.horizontal + slope, -3, 3)
     }
+    const held = !box.grounded && glance(hanging, box, feet)
     // A crate below has already moved during this tick and takes the one on top of it along.
     const support = box.grounded && !track && !standsOnStone(level, x, feet) && supportOf(state, box)
     const carry = support ? support.left - support.oldX : (box.grounded && track?.shift?.(x)) || 0
@@ -777,6 +853,11 @@ function moveCrates(level, state, tracks) {
       const { top, end } = ramp.stone
       if (top < end) block(ramp.left, Infinity, top, end)
       else block(-Infinity, ramp.left + ramp.width, end, top)
+    }
+    for (const { left, top, width, end } of hanging) {
+      const [lower, upper] = [Math.max(top, end), Math.min(top, end)]
+      const tip = end > top ? left + width : left
+      if ((x - tip) * (end - top) > 0 && feet > lower) block(tip, tip, upper, lower)
     }
     level.gates.forEach((gate, i) =>
       block(gate.left - gateHalf(gate), gate.left + gateHalf(gate), ...gateEdges(gate, state.gates[i])),
@@ -841,7 +922,7 @@ function moveCrates(level, state, tracks) {
     const lift = (updraft(level, state, box, 23, feet, gravity) * 0.6) / ((box.weight ?? 1) + riders)
     box.velocity = Math.min(8, box.velocity + gravity - lift)
     const settled = box.grounded && lift <= gravity
-    let next = feet + box.velocity
+    let next = Math.min(feet + box.velocity, held ? held(target) : Infinity)
     const below = crateCeiling(level, decks, x, target, feet - 46, next - 46) + 46
     if (next < below) {
       next = below
