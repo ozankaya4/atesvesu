@@ -965,12 +965,12 @@ function deck(x, y, w) {
     box(end, y + 1, 16, 18, fade(y, 18, '#e6f5dd', '#799494', '#32484a'), 3, '#171e1f')
 }
 
-// The board of a swing looks the same upside down, because it keeps turning over.
-function board(width) {
+// The board of a swing or a seesaw looks the same from above and from below, because it keeps tilting over.
+function board(width, rivets = [-15, 15]) {
   const half = width / 2
   box(-half, -10, width, 20, fade(-10, 20, '#6b3d22', '#9a5f30', '#6b3d22'), 4, '#151e18', 3)
   for (const edge of [-10, 6]) box(1 - half, edge, width - 2, 4, '#ffd768', 2)
-  for (const rivet of [-15, 15]) box(rivet - 3, -3, 6, 6, '#b7b18a', 3, '#382c19')
+  for (const rivet of rivets) box(rivet - 3, -3, 6, 6, '#b7b18a', 3, '#382c19')
   for (const end of [2 - half, half - 18])
     box(end, -9, 16, 18, fade(-9, 18, '#7f9a98', '#dcebd8', '#7f9a98'), 3, '#171e1f')
 }
@@ -1045,7 +1045,10 @@ function machinery(level, state) {
     brush.translate(center, top)
     brush.rotate(angle)
     const span = width / Math.cos(angle)
-    deck(-span / 2, 0, span)
+    brush.translate(0, 10)
+    const rivets = []
+    for (let spot = 40; spot < span / 2 - 24; spot += 30) rivets.push(-spot, spot)
+    board(span, rivets)
     brush.restore()
     spindle(center, top + 8, Math.max(15, 23 * scale), angle)
   })
