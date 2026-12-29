@@ -117,19 +117,25 @@ function toPlank({ state, until, leap }, role) {
   leap(role, 1, [590, 680, 570, 22], true)
   until(role, 0, () => state.seesaws[1].angle < -0.2)
 }
-// Water weighs the left end down, Fire goes up to the right end and jumps to the ledge.
+// Fire goes to the right end, Water weighs the left one down and lifts Fire, who jumps to the ledge.
 function finale17({ state, go, until, leap, press }) {
   until(1, state.players[1].left < 606 ? 2 : 1, (actor) => Math.abs(actor.left - 606) < 3)
   until(1, 0, () => state.seesaws[1].angle < -0.2)
   until(0, 2, (actor) => actor.left > 1010)
+  // With Fire at the right end the left one comes up to the first of the two gems above the plank.
+  until(1, 2, (actor) => actor.left > 670)
+  until(1, 0, () => state.seesaws[1].angle > 0.2)
+  hop({ until, press }, 1)
+  until(1, 1, (actor) => actor.left < 606)
+  until(1, 0, () => state.seesaws[1].angle < -0.2)
   leap(0, 1, [1074, 1184, redLedge], true)
   go(0, 1140)
-  // The last two gems of Water hang above the plank.
-  until(1, 2, (actor) => actor.left > 660)
-  hop({ until, press }, 1)
-  until(1, 2, (actor) => actor.left > 950)
-  hop({ until, press }, 1)
+  // A running jump reaches the other gem before the plank has tipped back.
+  until(1, 2, (actor) => actor.left > 860)
+  press(1, 6)
+  until(1, 2, (actor) => actor.grounded)
   until(1, 2, (actor) => actor.left > 1138 || state.finishedAt)
+  until(1, 0, (actor) => actor.top === ground || state.finishedAt)
 }
 
 test('design 17 can be finished with every gem', () => {
