@@ -3352,11 +3352,11 @@ export const designs = [
   {
     id: 24,
     kind: 'duo',
-    name: 'Havuzdaki Geçit',
+    name: 'Yedi Kat',
     par: 150,
     floors: [
       { left: 0, top: 90, width: 459, depth: 22 },
-      { left: 724, top: 90, width: 476, depth: 22 },
+      { left: 738, top: 90, width: 462, depth: 22 },
       { left: 0, top: 185, width: 37, depth: 22 },
       { left: 186, top: 185, width: 398, depth: 22 },
       { left: 584, top: 185, width: 32, depth: 22 },
@@ -3380,7 +3380,7 @@ export const designs = [
     ramps: [
       { left: 459, top: 90, width: 30, end: 112, ceiling: false },
       { left: 584, top: 112, width: 22, end: 90, ceiling: false },
-      { left: 704, top: 112, width: 20, end: 90, ceiling: false },
+      { left: 718, top: 112, width: 20, end: 90, ceiling: false },
       { left: 37, top: 185, width: 30, end: 207, ceiling: false },
       { left: 158, top: 207, width: 28, end: 185, ceiling: false },
       { left: 1006, top: 185, width: 27, end: 207, ceiling: false },
@@ -3397,11 +3397,11 @@ export const designs = [
     pools: [],
     lifts: [],
     platforms: [
-      { left: 616, top: 90, width: 108, channel: 0, sideways: true, travel: 108 },
-      { left: 1006, top: 185, width: 152, channel: 1, sideways: true, pool: 2, held: true, travel: -152 },
+      { left: 616, top: 90, width: 122, channel: 0, sideways: true, travel: 122 },
+      { left: 1006, top: 185, width: 152, channel: 1, sideways: true, held: true, travel: -152 },
       { left: 465, top: 280, width: 119, channel: 3, sideways: true, travel: -119 },
-      { left: 43, top: 375, width: 158, channel: 3, sideways: true, pool: 0, travel: 158 },
-      { left: 1009, top: 470, width: 150, channel: 5, sideways: true, pool: 1, travel: -150 },
+      { left: 43, top: 375, width: 158, channel: 3, sideways: true, travel: 158 },
+      { left: 1009, top: 470, width: 150, channel: 5, sideways: true, travel: -150 },
     ],
     swings: [],
     fans: [],
