@@ -155,10 +155,13 @@ test('a rising seesaw does not press a head into the stone above it', () => {
     step(level, state, 1)
     highest = Math.min(highest, actor.top)
   }
-  // The head came up to the stone, then the plank went on without its rider.
-  assert.ok(highest >= stone.top + stone.depth + 45 - 0.02 && highest < stone.top + stone.depth + 60, highest)
+  // The head came up to the stone, and the plank waits below the feet.
+  assert.ok(Math.abs(highest - stone.top - stone.depth - 45) < 0.1, highest)
+  assert.ok(actor.grounded && Math.abs(actor.top - highest) < 0.1)
+  assert.ok(state.seesaws[0].angle > -plank.limit + 0.01)
+  // Once the rider has stepped out from under the stone it goes on.
+  for (let time = 0; time < 300; time++) advance(level, state, [actor.left > spot - 60 ? 1 : 0, 0])
   assert.equal(state.seesaws[0].angle, -plank.limit)
-  assert.ok(actor.grounded && actor.top > plank.top)
 })
 test('a heavy crate counts as often as its weight says', () => {
   const [plank] = balance.seesaws

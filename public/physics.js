@@ -31,6 +31,7 @@ import {
   crown,
   ballRadius,
   rampUnderside,
+  plankUnderside,
   platformDepth,
   actorHeight,
   actorRadius,
@@ -62,6 +63,7 @@ const gravity = 0.07
 // The part of a player's extra speed that a pushed ball takes over in one tick.
 const ballShare = 0.5
 const edgeSlide = 24
+const liftDepth = 18
 // Feet this close to the foot of a handle, or lower, are lifted onto it instead of passing below.
 const handleStep = 2
 const handleLift = 14.1
@@ -564,8 +566,9 @@ function easedOut(level, tracks, actor) {
   }
   return actor.left
 }
+const depthOf = (deck) => deck.depth ?? platformDepth
 // The first underside a crate or its rider meets on the way up, anywhere across its width.
-function crateCeiling(level, tracks, start, target, head, nextHead, half = 23) {
+function crateCeiling(level, decks, start, target, head, nextHead, half = 23) {
   const undersides = [
     ...level.floors.map((floor) => [floor, floor.top + floor.depth]),
     ...(level.ramps || []).map((ramp) =>
@@ -573,9 +576,12 @@ function crateCeiling(level, tracks, start, target, head, nextHead, half = 23) {
         ? [ramp, rampUnderside(ramp, target, half), rampUnderside(ramp, start, half)]
         : [ramp, Math.max(ramp.top, ramp.end)],
     ),
-    ...tracks
-      .filter((track) => track.solid)
-      .map((track) => [track, track.top + platformDepth, track.previous + platformDepth]),
+    ...decks
+      .filter((deck) => deck.solid)
+      .map((deck) => [deck, deck.top + depthOf(deck), deck.previous + depthOf(deck)]),
+    ...decks
+      .filter((deck) => deck.pivot)
+      .map((track) => [track, plankUnderside(track, target, half), plankUnderside(track, start, half, true)]),
   ]
   return Math.max(
     -Infinity,
@@ -683,6 +689,8 @@ function moveCrates(level, state, tracks) {
     box.oldX = box.left
     box.oldY = box.top - box.rise
   }
+  const lifts = liftDecks(level, state.ticks)
+  const decks = [...tracks, ...lifts]
   const eased = state.players.map((actor) => easedOut(level, tracks, actor))
   const pushes = pushesOn(state)
   // Lower crates move first, and of those in one line the one in front.
@@ -760,6 +768,10 @@ function moveCrates(level, state, tracks) {
         continue
       block(t.left, t.left + t.width, t.previous, t.previous + platformDepth)
     }
+    for (const lift of lifts) {
+      const carried = box.grounded && Math.abs(feet - lift.previous) < 0.01
+      if (!carried) block(lift.left, lift.left + lift.width, lift.previous, lift.previous + liftDepth)
+    }
     for (const ramp of tracks) {
       if (!ramp.stone || ramp === track || (track?.fixed && meets(track, ramp))) continue
       const { top, end } = ramp.stone
@@ -818,7 +830,7 @@ function moveCrates(level, state, tracks) {
         const head = actor.top - actorHeight
         const raised = head + along(track, target) - feet
         const moved = actor.left + target - x
-        if (crateCeiling(level, tracks, actor.left, moved, head, raised, actorRadius) > -Infinity) target = x
+        if (crateCeiling(level, decks, actor.left, moved, head, raised, actorRadius) > -Infinity) target = x
       }
     box.horizontal = target - x - carry
     box.left = target
@@ -830,7 +842,7 @@ function moveCrates(level, state, tracks) {
     box.velocity = Math.min(8, box.velocity + gravity - lift)
     const settled = box.grounded && lift <= gravity
     let next = feet + box.velocity
-    const below = crateCeiling(level, tracks, x, target, feet - 46, next - 46) + 46
+    const below = crateCeiling(level, decks, x, target, feet - 46, next - 46) + 46
     if (next < below) {
       next = below
       box.velocity = 0
@@ -884,7 +896,7 @@ function moveCrates(level, state, tracks) {
     let landed = surface !== Infinity
     // A swing on its way up stops lifting the crate where stone is above it.
     if (surface < feet && track?.shift) {
-      const room = crateCeiling(level, tracks, x, target, feet - 46, surface - 46) + 46
+      const room = crateCeiling(level, decks, x, target, feet - 46, surface - 46) + 46
       if (surface < room) {
         next = room
         landed = false
@@ -923,6 +935,8 @@ const liftDecks = (level, ticks) =>
     previous: liftTop(top, ticks - 1),
     grade: 0,
     oldGrade: 0,
+    solid: true,
+    depth: liftDepth,
   }))
 // The moving parts of a level as the balls meet them during this tick.
 const surroundings = (level, state, tracks, before) => ({
@@ -1118,16 +1132,22 @@ function motion(level, state, role, keys, tracks) {
     for (const track of tracks)
       if (track.solid && track !== riding)
         wall(track.left, track.left + track.width, track.previous, track.previous + platformDepth)
+      else if (track.pivot && track !== riding) {
+        // Either end of a plank is as solid as its faces, except for whoever steps up onto it.
+        const lip = along(track, start, true)
+        if (!player.grounded || player.top - lip > plankStep)
+          wall(track.left, track.left + track.width, lip, lip + platformDepth)
+      }
     for (const lift of level.lifts) {
       const height = liftTop(lift.top, state.ticks - 1)
-      wall(lift.left, lift.left + lift.width, height, height + 18)
+      wall(lift.left, lift.left + lift.width, height, height + liftDepth)
     }
     // A slope can lift the head into a platform that has no side to run into.
     if (!player.grounded || !riding?.fixed) return
     const head = along(riding, target) - actorHeight
     for (const track of tracks) {
       const underside = track.top + platformDepth
-      if (track.solid && !track.basket && covers(track, target, foot) && player.top > track.top)
+      if (track.solid && covers(track, target, foot) && player.top > track.top)
         if (player.top - actorHeight >= underside - 0.01 && head < underside - 0.01) target = start
     }
     for (const [index, gate] of level.gates.entries()) {
@@ -1149,16 +1169,37 @@ function motion(level, state, role, keys, tracks) {
         .filter((track) => track.stone && covers(track, position))
         .map((track) => along(track, position)),
     ].filter((ground) => player.top <= ground + 3)
-    return ceilings(level).some((ramp) => {
-      const roof = rampUnderside(ramp, position, actorRadius)
-      return (
-        covers(ramp, position, actorRadius - 0.01) &&
-        player.top - actorHeight >= roof - 3 &&
-        grounds.some((ground) => ground - actorHeight < roof - 0.01)
-      )
-    })
+    const lowRoof = (track, roof) =>
+      covers(track, position, actorRadius - 0.01) &&
+      player.top - actorHeight >= roof - 3 &&
+      grounds.some((ground) => ground - actorHeight < roof - 0.01)
+    return (
+      ceilings(level).some((ramp) => lowRoof(ramp, rampUnderside(ramp, position, actorRadius))) ||
+      planks.some((plank) => lowRoof(plank, plankUnderside(plank, position, actorRadius)))
+    )
   }
-  if (!player.grounded && level.ramps?.length && squeezed(target) && !squeezed(start)) target = start
+  // The planks that hang above the head, from which nobody rises into them.
+  const planks = tracks.filter(
+    (track) =>
+      track.pivot &&
+      track !== riding &&
+      player.top - actorHeight >= plankUnderside(track, start, actorRadius, true) - 0.03,
+  )
+  // A walker stops where a slanting plank leaves too little room.
+  if (player.grounded)
+    for (const plank of planks) {
+      const feet = riding ? along(riding, target) : player.top
+      const closer =
+        plankUnderside(plank, target, actorRadius) > plankUnderside(plank, start, actorRadius) + 0.000001
+      if (
+        closer &&
+        covers(plank, target, foot) &&
+        feet - actorHeight < plankUnderside(plank, target, actorRadius) - 0.01
+      )
+        target = start
+    }
+  if (!player.grounded && (level.ramps?.length || planks.length) && squeezed(target) && !squeezed(start))
+    target = start
   for (const ramp of level.ramps || []) {
     const { top, end } = ramp
     const right = ramp.left + ramp.width
@@ -1303,12 +1344,11 @@ function motion(level, state, role, keys, tracks) {
       underside(
         lift.left,
         lift.width,
-        liftTop(lift.top, state.ticks) + 18,
-        liftTop(lift.top, state.ticks - 1) + 18,
+        liftTop(lift.top, state.ticks) + liftDepth,
+        liftTop(lift.top, state.ticks - 1) + liftDepth,
       )
-    // A jump from below goes up through a basket, so nobody is ever shut in under one.
     for (const track of tracks)
-      if (track.solid && !track.basket)
+      if (track.solid)
         underside(track.left, track.width, track.top + platformDepth, track.previous + platformDepth)
     for (const ramp of level.ramps || [])
       if (!ramp.ceiling) underside(ramp.left, ramp.width, Math.max(ramp.top, ramp.end))
@@ -1356,6 +1396,23 @@ function motion(level, state, role, keys, tracks) {
         next - actorHeight >= bottom
       )
         continue
+      next = bottom + actorHeight
+      if (player.velocity < 0) {
+        player.velocity = 0
+        player.bump = 11
+      }
+    }
+  // A lift on its way down takes along whoever is still in the air below it.
+  if (!player.grounded)
+    for (const lift of liftDecks(level, state.ticks)) {
+      const roof = lift.top + liftDepth + actorHeight
+      if (!covers(lift, target, foot) || next >= roof) continue
+      if (player.top >= lift.previous + liftDepth + actorHeight - 0.01) next = roof
+    }
+  if (!player.grounded)
+    for (const plank of planks) {
+      const bottom = plankUnderside(plank, target, actorRadius)
+      if (!covers(plank, target, foot) || next - actorHeight >= bottom) continue
       next = bottom + actorHeight
       if (player.velocity < 0) {
         player.velocity = 0
@@ -1477,12 +1534,12 @@ function motion(level, state, role, keys, tracks) {
     let on = ride(t, start, target, player.top, next, player.grounded)
     if (on === null && player.grounded && handover(riding, t, target)) on = along(t, target)
     // The end of a plank may still hang a little above the floor when somebody walks onto it.
-    if (on === null && t.pivot && player.grounded && !covers(t, start) && covers(t, target)) {
+    if (on === null && t.pivot && player.grounded && covers(t, target, foot)) {
       const lift = next - along(t, target)
       if (lift > 0 && lift <= plankStep) on = along(t, target)
     }
     // The edge of the foot is enough to stand on a platform, just as on a ledge.
-    if (on === null && t.solid && target > t.left - actorRadius && target < t.left + t.width + actorRadius) {
+    if (on === null && (t.solid || t.pivot) && covers(t, target, foot)) {
       const [before, now] = [along(t, start, true), along(t, target)]
       const standing = player.grounded && Math.abs(player.top - before) < 0.01
       if (standing || (player.top <= before + 0.01 && next >= now)) on = now
@@ -1517,7 +1574,10 @@ function motion(level, state, role, keys, tracks) {
   const lifted =
     supports.some((deck) => next === deck.top) ||
     tracks.some(
-      (track) => (track.shift || track.pivot) && covers(track, target) && next === along(track, target),
+      (track) =>
+        (track.shift || track.pivot) &&
+        covers(track, target, track.pivot ? foot : 0) &&
+        next === along(track, target),
     )
   if (landed && next < player.top && lifted) {
     const undersides = [
@@ -1528,6 +1588,14 @@ function motion(level, state, role, keys, tracks) {
     ]
     for (const underside of undersides)
       if (player.top - actorHeight >= underside - 0.01 && next - actorHeight < underside) {
+        const plank = tracks.find((track) => track.pivot && next === along(track, target))
+        // On a plank that has come to rest below the stone, nobody walks on up into the gap.
+        if (plank && along(plank, start) - actorHeight >= underside - 0.01) {
+          player.left = target = start
+          player.horizontal = 0
+          next = along(plank, start)
+          continue
+        }
         next = underside + actorHeight
         landed = false
       }
@@ -1539,11 +1607,12 @@ function motion(level, state, role, keys, tracks) {
         .filter(beneath)
         .map((ramp) => (position) => rampUnderside(ramp, position, actorRadius)),
       ...tracks
-        .filter((track) => track.solid && !track.basket && beneath(track))
+        .filter((track) => track.solid && beneath(track))
         .map((track) => () => track.top + platformDepth),
+      ...planks.filter(beneath).map((plank) => (position) => plankUnderside(plank, position, actorRadius)),
     ]
     const slope = tracks.find(
-      (track) => track.fixed && covers(track, target) && next === along(track, target),
+      (track) => (track.fixed || track.pivot) && covers(track, target) && next === along(track, target),
     )
     for (const underside of roofs) {
       if (

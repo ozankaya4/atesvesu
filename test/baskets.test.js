@@ -77,13 +77,16 @@ test('nobody gets into a basket from the side, at whatever height it hangs', () 
       }
 })
 
-test('a jump from below still leads up into a basket', () => {
-  const level = chained(100)
-  const state = begin(level)
-  state.players[1].left = 600
-  play(level, state, (tick) => [tick < 12 ? 4 : 0, 0], 240)
-  assert.equal(state.pulleys[0].loads[0], 1)
-  assert.equal(state.players[0].top, 480 + state.pulleys[0].travel)
+test('a jump from below ends at the underside of a basket', () => {
+  for (let shift = -60; shift <= 60; shift += 10) {
+    const level = chained(100)
+    const state = begin(level)
+    state.players[0].left = 300 + shift
+    state.players[1].left = 600
+    play(level, state, (tick) => [tick < 12 ? 4 : 0, 0], 240, apart(level, state))
+    assert.equal(state.pulleys[0].loads[0], 0)
+    assert.equal(state.players[0].top, 661)
+  }
 })
 
 test('a basket that comes down rests on a head until its owner steps aside', () => {

@@ -227,12 +227,16 @@ function surroundings(level, state, { tracks, gates, plates }, ball) {
     const reach = Math.abs(track.top - track.previous) + Math.abs(track.grade - track.oldGrade) * track.width
     const ends = [track.top, track.top + track.grade * track.width]
     const { left, width } = track
+    const start = track.before || track
     if (!close(left - 6, left + width + 6, Math.min(...ends) - reach, Math.max(...ends) + reach + 22))
       continue
-    if (track.solid) {
+    const height = middleTop - along(track, clamp(ball.left, start.left, start.left + start.width), true)
+    // From above a plank carries a ball like any deck. Its ends and its lower face are solid as well.
+    if (track.solid || (track.pivot && height > 0)) {
+      const depth = track.depth ?? platformDepth
       const details = {
-        shiftLeft: track.left - (track.before || track).left,
-        shiftTop: track.top - track.previous,
+        shiftLeft: track.left - start.left,
+        shiftTop: along(track, ball.left) - along(track, ball.left, true),
       }
       const [top, end] = ends
       shapes.push(
@@ -240,8 +244,8 @@ function surroundings(level, state, { tracks, gates, plates }, ball) {
           [
             [left, top],
             [left + width, end],
-            [left + width, end + platformDepth],
-            [left, top + platformDepth],
+            [left + width, end + depth],
+            [left, top + depth],
           ],
           details,
         ),
@@ -250,9 +254,7 @@ function surroundings(level, state, { tracks, gates, plates }, ball) {
     }
     if (track.stone && track.grade) continue
     const shape = { track, grip: track.ice ? iceGrip : grip }
-    const start = track.before || track
     const contact = touchDeck(shape, ball, 0)
-    const height = middleTop - along(track, clamp(ball.left, start.left, start.left + start.width), true)
     // A deck that is already above the lower part of the ball passes by.
     if (height < 0 && (!contact || contact.depth < 3)) shapes.push(shape)
   }

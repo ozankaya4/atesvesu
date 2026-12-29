@@ -106,8 +106,10 @@ export const boards = (level, basket, x, margin) =>
     !level.floors.some((floor) => Math.abs(floor.top - basket.previous) < 0.01 && covers(floor, x)))
 function loadsOn(state, surface, level) {
   const loads = []
-  const resting = (body, y) =>
-    body.grounded && covers(surface, body.left) && Math.abs(y - along(surface, body.left)) < 0.01
+  const resting = (body, y, margin = 0) =>
+    body.grounded && covers(surface, body.left, margin) && Math.abs(y - along(surface, body.left)) < 0.01
+  // The edge of the foot weighs a plank down at its very end.
+  const edge = surface.pivot ? actorRadius - 0.01 : 0
   const balls = state.balls || []
   const laden = (ball) =>
     1 +
@@ -134,9 +136,13 @@ function loadsOn(state, surface, level) {
         ? actor.grounded &&
           Math.abs(actor.top - surface.previous) < 0.01 &&
           boards(level, surface, actor.left, actorRadius - 0.01)
-        : resting(actor, actor.top)
+        : resting(actor, actor.top, edge)
     )
-      loads.push({ x: actor.left, mass: 1, impact: actor.impact })
+      loads.push({
+        x: clamp(actor.left, surface.left, surface.left + surface.width),
+        mass: 1,
+        impact: actor.impact,
+      })
   for (const box of state.crates)
     if (resting(box, box.top - box.rise))
       loads.push({
@@ -160,6 +166,9 @@ export function rampUnderside({ left, top, width, end }, x, reach) {
   const heightAt = (position) => top + ((end - top) * (clamp(position, left, left + width) - left)) / width
   return Math.max(heightAt(x - reach), heightAt(x + reach))
 }
+// The lowest point of a tilted plank above a body of the given half width, or where that was before it moved.
+export const plankUnderside = (plank, x, reach, past = false) =>
+  Math.max(along(plank, x - reach, past), along(plank, x + reach, past)) + platformDepth
 export const ceilings = (level) => (level.ramps || []).filter((ramp) => ramp.ceiling)
 
 // Where a linked platform is. Its offset runs down, or to the right when it slides sideways.
@@ -673,21 +682,25 @@ function stopAtEnds(device, key, limit) {
   if (Math.abs(next) >= limit) device.velocity = 0
 }
 
-// A basket on its way down comes to rest on whoever is below it.
-function restOnHeads(state, decks, drive, before) {
+// A basket on its way down comes to rest on whoever is below it, and one on its way up when it has
+// lifted somebody against stone.
+function restOnHeads(level, state, decks, drive, before) {
   const sinks = drive.travel - before
   if (!sinks) return
-  const deck = decks[sinks > 0 ? 0 : 1]
-  const underside = deck.previous + platformDepth
-  const rooms = bodiesOf(state)
-    .filter(({ left, reach }) => covers(deck, left, reach - 0.01))
-    // It also waits for a player on the way up through it, who may still fall back.
-    .map(({ feet, height, role }) =>
-      role !== undefined && feet > deck.previous + 0.01
-        ? Math.max(0, feet - height - underside)
-        : feet - height - underside,
-    )
-    .filter((room) => room > -0.01 && room < Math.abs(sinks))
+  const [sinking, rising] = sinks > 0 ? decks : [...decks].reverse()
+  const underside = sinking.previous + platformDepth
+  const bodies = bodiesOf(state)
+  const rooms = [
+    ...bodies
+      .filter(({ left, reach }) => covers(sinking, left, reach - 0.01))
+      .map(({ feet, height }) => feet - height - underside),
+    ...bodies
+      .filter(({ left, feet, reach }) => covers(rising, left, reach - 0.01) && feet <= rising.previous + 0.01)
+      .map(({ left, feet, height, reach }) => {
+        const roof = stoneAbove(level, left, reach, feet - height)
+        return rising.previous - height - roof
+      }),
+  ].filter((room) => room > -0.03 && room < Math.abs(sinks))
   if (!rooms.length) return
   drive.travel = before + Math.sign(sinks) * Math.max(0, Math.min(...rooms))
   drive.velocity = 0
@@ -697,14 +710,41 @@ function restOnHeads(state, decks, drive, before) {
 export const basketTop = ({ top, offset = 0 }, side, travel) => (side ? top + offset - travel : top + travel)
 
 // Whether the plank of a seesaw passes above a head, over the whole width of the body.
-export const passesOver = (plank, left, reach, head) =>
-  [left - reach, left + reach].every((edge) => along(plank, edge) + platformDepth <= head + 0.02)
-// How far a plank can turn before it comes to rest on somebody below it.
-function restingAngles(state, plank, { center, top, limit }) {
+export const passesOver = (plank, left, reach, head, slack = 0.02) =>
+  [left - reach, left + reach].every((edge) => along(plank, edge) + platformDepth <= head + slack)
+// The lowest stone over a head, which nobody can be lifted through. A slanted end that only the edge of
+// the body meets pushes it aside, out from under the stone behind it.
+const brush = 4
+function stoneAbove(level, left, reach, head) {
+  const over = (part, margin = 0.01) =>
+    left + reach > part.left + margin && left - reach < part.left + part.width - margin
+  const slants = ceilings(level).filter((ramp) => over(ramp))
+  const eased = (floor) =>
+    slants.some(
+      (ramp) => !covers(ramp, left) && Math.abs(Math.min(ramp.top, ramp.end) - floor.top - floor.depth) < 1,
+    )
+  return Math.max(
+    ...[
+      -Infinity,
+      ...level.floors
+        .filter((floor) => over(floor, eased(floor) ? brush : 0.01))
+        .map((floor) => floor.top + floor.depth),
+      ...slants.filter((ramp) => covers(ramp, left)).map((ramp) => rampUnderside(ramp, left, reach)),
+    ].filter((underside) => underside <= head + 0.02),
+  )
+}
+// How far a plank can turn before it comes to rest on somebody below it or presses a rider against stone.
+function restingAngles(level, state, plank, { center, top, limit }) {
   let [lowest, highest] = [-limit, limit]
   for (const { left, feet, height, reach } of bodiesOf(state)) {
     const head = feet - height
-    if (!covers(plank, left, reach) || !passesOver(plank, left, reach, head)) continue
+    const lever = clamp(left - center, -plank.width / 2, plank.width / 2)
+    if (lever && covers(plank, left, reach - 0.01) && feet <= along(plank, left) + 0.02) {
+      const angle = Math.atan((stoneAbove(level, left, reach, head) + height - top) / lever)
+      if (lever > 0) lowest = Math.max(lowest, angle)
+      else highest = Math.min(highest, angle)
+    }
+    if (!covers(plank, left, reach) || !passesOver(plank, left, reach, head, 1)) continue
     for (const edge of [left - reach, left + reach]) {
       const arm = clamp(edge - center, -plank.width / 2, plank.width / 2)
       const angle = Math.atan((head - platformDepth - top) / arm)
@@ -767,7 +807,7 @@ export function moveMachines(level, state, gravity) {
       drive.velocity = clamp(drive.velocity + (gravity * (a - b)) / (a + b + 1), slowest, 2.8)
       const before = drive.travel
       stopAtEnds(drive, 'travel', travel)
-      restOnHeads(state, decks, drive, before)
+      restOnHeads(level, state, decks, drive, before)
     }
     decks.forEach((deck, side) => {
       deck.top = basketTop(level.pulleys[index], side, drive.travel)
@@ -804,7 +844,7 @@ export function moveMachines(level, state, gravity) {
     )
     // When the rising end hits its stop, loose cargo keeps its upward momentum.
     const incoming = beam.velocity
-    const [lowest, highest] = restingAngles(state, plank, level.seesaws[index])
+    const [lowest, highest] = restingAngles(level, state, plank, level.seesaws[index])
     const next = beam.angle + beam.velocity
     // It never springs back from whoever moves up against it.
     beam.angle = clamp(next, Math.min(lowest, beam.angle), Math.max(highest, beam.angle))
