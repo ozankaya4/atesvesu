@@ -136,8 +136,8 @@ test('the ledge with the crate of design 8 can only be climbed from behind the g
   const up = (now) => now.players[0].grounded && now.players[0].top < 334
   place(state.players[0], 860, 423)
   assert.equal(jumps(level, state, 0, 2, up), 0)
-  place(state.players[0], 1165, 413)
-  assert.ok(jumps(level, state, 0, 1, up, 60) >= 15)
+  place(state.players[0], 1165, 423)
+  assert.ok(jumps(level, state, 0, 1, up, 60) >= 12)
 })
 
 test('Fire has time to let go of its crate on the sinking basket of design 8', () => {

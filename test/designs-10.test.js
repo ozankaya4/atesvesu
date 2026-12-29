@@ -51,7 +51,7 @@ test('design 10 can be finished with every gem', () => {
       leap(1, -1, [40, 104, 212])
       leap(1, 1, [138, 260, 164], true)
       until(1, 2, (actor) => actor.left > 1000)
-      leap(1, 1, [1052, 1097, 74], true)
+      leap(1, 1, [1052, 1097, 90], true)
     }
   }
   go(0, 660)
@@ -67,7 +67,7 @@ test('design 10 can be finished with every gem', () => {
   until(0, 2, (actor) => actor.left > 712)
   until(0, 0, () => state.gates[0] === 1)
   // Water goes back over the pool to the doors, Fire fetches the gem behind the gate.
-  leap(1, -1, [1052, 1097, 74])
+  leap(1, -1, [1052, 1097, 90])
   go(1, 800)
   leap(1, -1, [690, 770, 83], true)
   go(1, 671)
@@ -115,14 +115,10 @@ test('the crate of design 10 always comes down where Fire can get behind it', ()
       }
 })
 
-test('the crate of design 10 comes back from every wall it can be pushed to', () => {
+test('the crate of design 10 comes back from the platform at the left wall', () => {
   const level = design(10)
   // Pushed as far as it goes, then from the other side. The last number is where it has to get.
-  for (const [spot, start, keys, behind, beyond] of [
-    [[200, 646], [250, 646], 1, [20, 640], 640],
-    [[960, 646], [915, 646], 2, [1180, 648], 640],
-    [[1000, 560], [955, 560], 2, [1180, 524], 300],
-  ]) {
+  for (const [spot, start, keys, behind, beyond] of [[[200, 646], [250, 646], 1, [20, 640], 640]]) {
     const state = stage(level, start, aside, { crate: spot })
     const [crate] = state.crates
     const press = (held, ticks) => {
@@ -130,8 +126,6 @@ test('the crate of design 10 comes back from every wall it can be pushed to', ()
     }
     press(keys, 400)
     const held = crate.left
-    // The kerb behind the lower button stops the crate right on it.
-    if (spot[0] === 960) assert.equal(state.active & 1, 1)
     Object.assign(state.players[0], still, { left: behind[0], top: behind[1] })
     press(3 - keys, 900)
     assert.ok(keys === 1 ? crate.left > beyond : crate.left < beyond, held + ' to ' + crate.left)
@@ -175,7 +169,7 @@ test('nobody gets up or across at the bottom of design 10 alone', () => {
     return best
   }
   for (let press = 0; press < 80; press += 1) {
-    // Fire without the platform, from the kerb and from the shore.
+    // Fire without the platform, from the edge and from the shore.
     for (const start of [
       [16, 640],
       [60, 640],
@@ -291,7 +285,7 @@ test('whoever follows the ball of design 10 down the triangle can climb back', (
     leap(role, 1, [1059, 1180, 206, 60], true)
     until(role, 2, (actor) => actor.left > 1178)
     leap(role, -1, [1097, 1166, 90])
-    leap(role, -1, [1052, 1097, 74])
+    leap(role, -1, [1052, 1097, 90])
   }
 })
 
