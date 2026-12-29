@@ -57,12 +57,19 @@ function stopRedFan({ state, go, leap, until }) {
   until(1, 1, (actor) => actor.left < 350)
   until(1, 2, () => state.latches & red)
 }
-function waterHome({ go, leap, until }) {
+// She takes the gem behind the white lever on the way. That puts this lever back as well.
+function waterHome({ state, go, leap, until }) {
   until(1, 1, (actor) => actor.left < 110)
   leap(1, -1, [16, 64, 572], true)
   leap(1, 1, [114, 180, 514], true)
   until(1, 2, (actor) => actor.left > 320)
   leap(1, 1, [368, 432, 442], true)
+  leap(1, -1, [228, 344, 432], true)
+  leap(1, -1, [136, 172, 374], true)
+  until(1, 1, (actor) => actor.left < 55)
+  until(1, 2, (actor) => actor.left > 138)
+  if (!(state.latches & white)) until(1, 1, () => state.latches & white)
+  until(1, 2, (actor) => actor.top >= 500 && actor.grounded)
   go(1, 476)
 }
 function fireHome({ state, go, leap, until }) {

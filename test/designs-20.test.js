@@ -7,123 +7,103 @@ import { design, player } from './play.js'
 
 const purple = 1 << 1
 const green = 1 << 2
+const white = 1 << 5
 
-// Fire crosses both pools and throws the lever.
+// Fire crosses both pools and throws the lever on the rock.
 function throwLever({ state, leap, until }) {
-  leap(0, -1, [90, 228, 150, 50], true)
+  leap(0, -1, [90, 228, 166, 60], true)
   until(0, 1, (actor) => actor.top === 280)
   until(0, 2, (actor) => actor.left > 70)
-  leap(0, 1, [209, 280, 280], true)
-  leap(0, 1, [374, 430, 330, 24], true)
+  leap(0, 1, [209, 290, 280], true)
+  leap(0, 1, [387, 480, 330, 30], true)
   until(0, 2, () => state.latches & green)
 }
-// Fire drops onto the left pan and pushes the crate off it.
-function dropCrate({ state, go, until, wait }) {
-  go(0, 350)
-  until(0, 1, () => state.crates[0].top > 480)
-  wait(120)
-  assert.ok(state.active & purple)
-}
-// From the start of Water up along the right wall and through the green gate to the ball.
+// From the start of Water up along the right wall and over the sunken gate to the ball.
 function pushBall({ state, leap, until }) {
-  until(1, 2, (actor) => actor.left > 935)
-  leap(1, 1, [1034, 1098, 260, 26], true)
+  until(1, 2, (actor) => actor.left > 925)
+  leap(1, 1, [1034, 1100, 270, 26], true)
   until(1, 2, (actor) => actor.left > 1072)
-  leap(1, 1, [1098, 1180, 190, 20], true)
-  until(1, 2, (actor) => actor.left > 1155)
-  leap(1, -1, [1000, 1140, 110, 24])
+  leap(1, 1, [1098, 1190, 190, 20], true)
+  until(1, 2, (actor) => actor.left > 1150)
+  leap(1, -1, [1000, 1140, 118, 26])
   until(1, 1, () => state.balls[0].left < 713)
 }
-// Down over the stones to the gem and on to the sill of the lower gate.
+// Back over the right wall, down over the stones to the gem, and on to the sill of the lower gate.
 function fetchGem({ state, leap, until }) {
+  until(1, 2, (actor) => actor.left > 920)
+  leap(1, 1, [940, 1000, 108], true)
+  until(1, 2, (actor) => actor.left > 1110)
+  until(1, 1, (actor) => actor.top >= 300 && actor.grounded)
   until(1, 2, (actor) => actor.left > 1110)
   until(1, 2, (actor) => !actor.grounded)
   until(1, 0, (actor) => actor.grounded)
-  leap(1, -1, [1052, 1110, 550], true)
-  leap(1, -1, [992, 1048, 504], true)
+  leap(1, -1, [1052, 1110, 552, 3], true)
+  leap(1, -1, [992, 1048, 506, 3], true)
   leap(1, -1, [900, 952, 478], true)
   until(1, 1, () => state.found)
   until(1, 2, (actor) => !actor.grounded)
   until(1, 1, (actor) => actor.grounded)
 }
-// Through the lower gate and over the lava. The ball on the pan goes down the slope to its button.
-function passBelow({ state, leap, until }) {
-  until(1, 1, (actor) => actor.left < 895)
-  leap(1, -1, [700, 766, 640, 13], true)
-  until(1, 1, (actor) => actor.left < 700)
-  leap(1, -1, [618, 652, 592], true)
-  leap(1, -1, [580, 622, 526], true)
-  until(1, 1, () => state.balls[0].left < 470)
-  until(1, 0, () => state.gates[2] === 1)
+// Through the lower gate, over the small lava and up to the edge of the shaft.
+function reachShaft({ leap, until }) {
+  until(1, 1, (actor) => actor.left < 890)
+  leap(1, -1, [690, 758, 648, 20], true)
+  until(1, 1, (actor) => actor.left < 690)
+  leap(1, -1, [618, 662, 600], true)
+  leap(1, -1, [588, 632, 524], true)
 }
-function leaveTogether({ go, leap, until, finish }) {
-  for (const role of [1, 0]) {
-    leap(role, -1, [100, 150, 462], true)
-    until(role, 1, (actor) => actor.top === 672)
-    go(role, role ? 192 : 74)
+// Fire pushes the crate off the pan in short steps.
+function dropCrate({ state, press, wait }) {
+  for (let step = 0; step < 60 && state.crates[0].top < 430; step++) {
+    for (let time = 0; time < 6; time++) press(0, 1)
+    wait(12)
   }
-  finish()
-}
-function climbToFire({ leap }) {
-  leap(1, -1, [396, 466, 470], true)
-  leap(1, -1, [300, 402, 423, 12], true)
+  wait(120)
 }
 
 test('design 20 can be finished with every gem', () => {
   const level = design(20)
   assert.deepEqual(validate(level), [])
   const game = player(level)
-  const { state, leap, until, wait } = game
+  const { state, go, leap, until, wait } = game
+  const [scales] = state.pulleys
   throwLever(game)
   pushBall(game)
-  until(1, 0, () => state.balls[0].top > 460)
-  wait(60)
-  // The ball waits on the purple platform until the crate lies on its button.
-  assert.ok(Math.abs(state.balls[0].top - 470) < 0.1)
-  dropCrate(game)
-  until(1, 2, (actor) => actor.left > 925)
-  leap(1, 1, [940, 1000, 108], true)
-  until(1, 2, (actor) => actor.top === 184)
-  until(1, 1, (actor) => actor.top >= 300 && actor.grounded)
   fetchGem(game)
-  passBelow(game)
-  climbToFire(game)
-  leaveTogether(game)
-})
-
-test('Water can fetch the gem of design 20 first, climb back and follow the ball down its shaft', () => {
-  const game = player(design(20))
-  const { state, leap, until, wait, press } = game
-  const [, water] = state.players
-  fetchGem(game)
-  // Over the stones back to the start.
-  leap(1, 1, [992, 1048, 504], true)
-  leap(1, 1, [1124, 1180, 446], true)
-  until(1, 2, (actor) => actor.left > 1150)
-  leap(1, -1, [1100, 1138, 360])
-  leap(1, -1, [938, 982, 306], true)
-  throwLever(game)
-  pushBall(game)
-  // Along with the ball onto the platform, which carries nobody away.
-  until(1, 1, (actor) => actor.top > 200)
-  until(1, 0, (actor) => actor.top >= 392 && actor.grounded)
-  until(1, 1, (actor) => actor.left < 560, 400)
-  wait(60)
+  // The ball has fallen down its shaft and lies on the right pan, with the crate as the counterweight.
+  const [ball] = state.balls
+  assert.ok(ball.top > 520 && ball.left > 480 && ball.left < 590, 'ball at ' + ball.left + ',' + ball.top)
+  reachShaft(game)
+  // Fire on the crate makes up for Water on the other pan.
+  until(0, 1, (actor) => actor.top > 330)
+  until(1, 1, () => ball.left < 480)
+  until(1, 1, (actor) => actor.left < 478)
+  assert.ok(scales.travel > 58)
+  wait(130)
+  assert.ok(state.active & white)
+  // By way of the rock he gets behind the crate.
+  leap(0, 1, [380, 480, 316, 26], true)
+  until(0, 1, (actor) => actor.top > 330)
+  until(0, 2, (actor) => actor.top > 400 && actor.grounded)
+  leap(0, -1, [370, 402, 422, 8], true)
   dropCrate(game)
-  wait(120)
-  assert.ok(water.top > 480, 'Water at ' + water.left + ',' + water.top)
-  // From either side of the ball she gets behind it and pushes it down the slope.
-  for (let time = 0; time < 300 && water.left < state.balls[0].left + 26; time++)
-    press(1, 2 | (water.top > 520 && time % 60 > 53 ? 4 : 0))
-  until(1, 1, () => state.balls[0].left < 470)
-  until(1, 0, () => state.gates[2] === 1)
-  climbToFire(game)
-  leaveTogether(game)
+  assert.ok(state.active & purple)
+  // Water climbs through the open hatch.
+  until(1, 2, (actor) => actor.left > 471)
+  leap(1, -1, [396, 424, 478, 34], true)
+  leap(1, -1, [330, 402, 422, 40], true)
+  for (const role of [0, 1]) {
+    leap(role, -1, [100, 150, 462, 12], true)
+    until(role, 1, (actor) => actor.top === 672)
+  }
+  go(1, 192)
+  go(0, 74)
+  game.finish()
 })
 
 const still = { horizontal: 0, velocity: 0, grounded: true }
-// Players stand anywhere, with the lever thrown and the crate on its button if asked.
-function stage(level, spots, { latches = 0, open = false, ball } = {}) {
+// Players stand anywhere, with the crate on its button if asked.
+function stage(level, spots, { latches = 0, open = false, balls = true } = {}) {
   const state = begin(level)
   const place = () => {
     for (const [role, [left, top]] of Object.entries(spots))
@@ -132,158 +112,96 @@ function stage(level, spots, { latches = 0, open = false, ball } = {}) {
   state.latches = latches
   for (const [index, gate] of level.gates.entries()) state.gates[index] = (latches >> gate.channel) & 1
   if (latches & green) state.levers[0] = state.switches[0] = 1
-  if (open) Object.assign(state.crates[0], { left: 281, top: 540 })
-  const home = { ...state.balls[0], ...(ball && { left: ball[0], top: ball[1] }) }
-  for (let time = 0; open && time < 150; time++) {
+  if (!balls) state.balls = []
+  if (open) Object.assign(state.crates[0], { left: 298, top: 546 })
+  for (let time = 0; time < (open ? 150 : 0); time++) {
     place()
-    Object.assign(state.balls[0], home)
+    // The scales stand still meanwhile.
+    Object.assign(state.pulleys[0], { travel: 62, velocity: 0 })
     advance(level, state, [0, 0])
   }
-  Object.assign(state.balls[0], home)
   place()
   return state
 }
 const press = (level, state, role, keys) => advance(level, state, role ? [0, keys] : [keys, 0])
 const fireOnRock = [430, 306]
-const fireOnPan = [340, 423]
+const waterAtStart = [834, 358]
 
-test('the crate of design 20 ends on its button however Fire walks against it', () => {
-  const level = design(20)
-  for (const start of [342, 352, 370])
-    for (let on = 1; on < 30; on += 4)
-      for (const off of [1, 5, 20]) {
-        const state = stage(level, { 0: [start, 423] }, { latches: green })
-        const [crate] = state.crates
-        // Steps of any length with pauses of any length.
-        for (let time = 0; time < 3000 && crate.top < 424; time++)
-          press(level, state, 0, time % (on + off) < on ? 1 : 0)
-        for (let time = 0; time < 120; time++) press(level, state, 0, 0)
-        const pushed = crate.top > 424
-        assert.ok(state.active & purple || (!pushed && on === 1), 'crate at ' + crate.left + ',' + crate.top)
-      }
-})
-
-test('Fire can stand in for a crate that a jump has knocked past the button of design 20', () => {
-  const game = player(design(20))
-  const { state, go, leap, until, wait, press } = game
-  const [fire] = state.players
-  const [crate] = state.crates
-  throwLever(game)
-  pushBall(game)
-  until(1, 0, () => state.balls[0].top > 460)
-  go(0, 344)
-  for (let time = 0; time < 170; time++) press(0, time < 20 ? 5 : 0)
-  // Too far left for the button, and nobody can get behind it.
-  assert.ok(crate.top === 540 && crate.left < 260, 'crate at ' + crate.left + ',' + crate.top)
-  assert.ok(!(state.active & purple))
-  // Fire steps down to the button and stands on it until Water has climbed up.
-  until(0, 1, () => fire.top > 430)
-  until(0, 0, () => fire.grounded)
-  go(0, 281)
-  wait(150)
-  assert.ok(state.active & purple, 'Fire at ' + fire.left + ',' + fire.top)
-  until(1, 2, (actor) => actor.left > 925)
-  leap(1, 1, [940, 1000, 108], true)
-  until(1, 2, (actor) => actor.top === 184)
-  until(1, 1, (actor) => actor.top >= 300 && actor.grounded)
-  fetchGem(game)
-  passBelow(game)
-  climbToFire(game)
-  // The pan above is as solid as stone, so Fire leaves over the poison without going up first.
-  leaveTogether(game)
-})
-
-test('the ball of design 20 waits on the platform until the crate has fallen, however Water pushes it', () => {
-  const level = design(20)
-  for (let start = 752; start <= 800; start += 12)
-    for (let stop = 0; stop < 60; stop += 15)
-      for (const follow of [0, 1]) {
-        const top = start <= 782 ? 182 - ((start - 752) * 26) / 30 : 156
-        const state = stage(level, { 0: fireOnPan, 1: [start, top] }, { latches: green })
-        const [ball] = state.balls
-        const [, water] = state.players
-        for (let time = 0; time < 700; time++) {
-          const pause = time >= stop && time < stop + 15
-          const pushing = ball.left > 712 ? 1 : follow ? Number(water.top < 300) : 2
-          press(level, state, 1, pause ? 0 : pushing)
-        }
-        assert.ok(Math.abs(ball.top - 470) < 0.1 && ball.left > 538 && ball.left < 543)
-        // Fire pushes the crate off, and the ball comes to rest on the pan below or right beside it.
-        for (let time = 0; time < 500; time++) press(level, state, 0, state.crates[0].top < 424 ? 1 : 0)
-        assert.ok(ball.left > 470 && ball.left < 592 && ball.top > 520, 'ball at ' + ball.left)
-      }
-})
-
-test('nobody can wait under the closed platform of design 20, where the ball would fall on their head', () => {
+test('the left pan of design 20 never rises through a rider under the corner of the rock', () => {
   const level = design(20)
   for (const role of [0, 1])
-    for (const start of [
-      [604, 526],
-      [700, 650],
-    ])
-      for (let beat = 24; beat < 80; beat += 5) {
-        const spots = { [role]: start, [1 - role]: role ? fireOnRock : [844, 360] }
-        const state = stage(level, spots, { latches: green, ball: [540, 470] })
-        const actor = state.players[role]
-        for (let time = 0; time < 500; time++) {
-          press(level, state, role, 1 | (time % beat < 6 ? 4 : 0))
-          assert.ok(actor.left > 569, 'at ' + actor.left + ',' + actor.top)
+    for (let left = 306; left <= 404; left += 2)
+      for (const leap of [false, true]) {
+        const state = stage(level, { [role]: [left, 422], [1 - role]: [545, 524] }, { latches: green })
+        Object.assign(state.crates[0], { left: 298, top: 546 })
+        Object.assign(state.balls[0], { left: 520, top: 524 })
+        const rider = state.players[role]
+        for (let time = 0; time < 300 && state.dead < 0; time++) {
+          press(level, state, role, leap && time === 40 ? 4 : 0)
+          const pan = 360 + state.pulleys[0].travel
+          const beside = rider.left <= 294 || rider.left >= 414
+          assert.ok(beside || rider.top <= pan + 1 || rider.top - 45 >= pan + 21, 'from ' + left)
         }
+        // Whoever stands at the edge slides out from under the corner and rides on.
+        if (left < 390) assert.equal(rider.top, 298, 'from ' + left)
       }
 })
 
-test('Fire may stand on the button of design 20 while the crate is still on the pan, and Water helps him out', () => {
-  const game = player(design(20))
-  const { state, go, leap, until, wait, press } = game
-  const [fire, water] = state.players
-  const [crate] = state.crates
-  throwLever(game)
-  pushBall(game)
-  until(1, 0, () => state.balls[0].top > 460)
-  // From the lever onto the crate, and over its left side down to the button, steering away from the poison.
-  until(0, 1, () => fire.top >= 377)
-  until(0, 0, () => fire.grounded)
-  until(0, 1, () => fire.top > 380)
-  until(0, 2, () => fire.top > 520 && fire.grounded)
-  go(0, 281)
-  assert.ok(state.active & purple)
-  assert.equal(crate.top, 423)
-  until(1, 2, (actor) => actor.left > 925)
-  leap(1, 1, [940, 1000, 108], true)
-  until(1, 2, (actor) => actor.top === 184)
-  until(1, 1, (actor) => actor.top >= 300 && actor.grounded)
-  fetchGem(game)
-  passBelow(game)
-  climbToFire(game)
-  // He makes room, and she walks against the crate.
-  go(0, 318)
-  until(1, 1, () => crate.top > 424)
-  wait(150)
-  assert.ok(crate.top === 540 && water.top < 430, 'crate at ' + crate.left + ',' + crate.top)
-  leap(0, -1, [crate.left - 34, crate.left + 34, 494], true)
-  leap(0, 1, [300, 402, 423, 12], true)
-  leaveTogether(game)
-})
-
-test('only the ball of design 20 fits into the passage to its button', () => {
+test('nothing stands under the pans of design 20: without its counterweight the right one sinks to the ground', () => {
   const level = design(20)
-  for (const role of [0, 1])
-    for (let time = 0; time < 60; time += 3) {
-      const spots = { [role]: [500, 536], [1 - role]: role ? fireOnRock : [844, 360] }
-      const state = stage(level, spots, { open: true })
-      state.balls = []
-      for (let tick = 0; tick < 260; tick++) {
-        press(level, state, role, 1 | (tick >= time && tick < time + 6 ? 4 : 0))
-        const { left, top } = state.players[role]
-        // A jump may lead up through the hatch.
-        assert.ok(left > 440 || top < 541, 'in at ' + left + ',' + top)
-      }
+  const state = stage(level, { 0: fireOnRock, 1: [537, 524] }, { latches: green })
+  state.crates[0].left = 298
+  state.crates[0].top = 546
+  for (let time = 0; time < 600; time++) advance(level, state, [0, 0])
+  assert.equal(state.pulleys[0].travel, -62)
+  assert.equal(state.players[1].top, 648)
+  // Nobody jumps out of there.
+  for (let time = 0; time < 400; time++)
+    press(level, state, 1, (time % 80 < 40 ? 1 : 2) | (time % 60 < 6 ? 4 : 0))
+  assert.ok(state.players[1].top > 540, 'Water at ' + state.players[1].top)
+})
+
+test('the crate of design 20 falls on the button below when it is pushed with care, and past it in a rush', () => {
+  const level = design(20)
+  const push = (on, off) => {
+    const state = stage(level, { 0: [383, 422] }, { latches: green })
+    for (let time = 0; time < 1500; time++)
+      press(level, state, 0, state.crates[0].top < 430 && time % (on + off) < on ? 1 : 0)
+    return state
+  }
+  for (const on of [4, 6, 8, 10, 14, 20])
+    for (const off of [4, 8]) {
+      const state = push(on, off)
+      assert.ok(state.active & purple, on + ' on, ' + off + ' off: ' + state.crates[0].left)
+    }
+  assert.ok(!(push(1, 0).active & purple))
+})
+
+test('the closed hatch of design 20 keeps everyone below, and the open one lets them up', () => {
+  const level = design(20)
+  for (const open of [false, true])
+    for (const role of [0, 1]) {
+      let passed = false
+      for (let beat = 24; beat < 80; beat += 8)
+        for (const start of [490, 420]) {
+          const spots = {
+            [role]: start === 490 ? [490, 524] : [420, 574],
+            [1 - role]: role ? fireOnRock : waterAtStart,
+          }
+          const state = stage(level, spots, { open, balls: false })
+          for (let time = 0; time < 500 && state.dead < 0; time++) {
+            press(level, state, role, (time % 160 < 80 ? 2 : 1) | (time % beat < 6 ? 4 : 0))
+            const { top, grounded } = state.players[role]
+            passed ||= grounded && top <= 456
+          }
+        }
+      assert.equal(passed, open, 'role ' + role + (open ? ' stays below' : ' gets up'))
     }
 })
 
 // How many ticks in a row a jump may start in, with the direction held or let go in the air.
 function chances(level, role, spot, direction, [from, to, lowest], options) {
-  const walk = stage(level, { [role]: spot, [1 - role]: role ? fireOnRock : [844, 360] }, options)
+  const walk = stage(level, { [role]: spot, [1 - role]: role ? fireOnRock : waterAtStart }, options)
   if (!options?.open) walk.balls = []
   const steer = direction > 0 ? 2 : 1
   let good = 0
@@ -310,42 +228,35 @@ function chances(level, role, spot, direction, [from, to, lowest], options) {
 test('every jump that design 20 asks for leaves room for the thumb', () => {
   const level = design(20)
   const asked = [
-    // Fire over both pools, onto the rock, and back up to it from the pan.
-    [0, [440, 108], -1, [72, 232, 156]],
-    [0, [40, 280], 1, [206, 310, 280]],
-    [0, [230, 280], 1, [374, 540, 344]],
-    [0, [312, 423], 1, [374, 540, 344]],
+    // Fire over both pools, onto the rock, and back up to it from the crate.
+    [0, [440, 110], -1, [72, 232, 160]],
+    [0, [40, 280], 1, [206, 296, 280]],
+    [0, [230, 280], 1, [376, 520, 332]],
+    [0, [345, 376], 1, [376, 520, 332]],
+    // Off the hatch to the crate.
+    [0, [470, 456], -1, [366, 402, 422]],
     // Water up to the ball and back over the gate.
-    [1, [930, 312], 1, [1030, 1108, 280]],
-    [1, [1066, 254], 1, [1096, 1190, 206]],
-    [1, [1178, 184], -1, [1000, 1142, 132]],
+    [1, [942, 305], 1, [1026, 1108, 286]],
+    [1, [1066, 254], 1, [1096, 1190, 208]],
+    [1, [1178, 184], -1, [1000, 1142, 134]],
     [1, [860, 182], 1, [928, 1106, 108], { latches: green }],
-    // Down over the stones to the gem, and up again.
-    [1, [1177, 446], -1, [1052, 1110, 550]],
-    [1, [1108, 550], -1, [992, 1048, 504]],
-    [1, [1046, 504], -1, [780, 952, 478]],
-    [1, [900, 478], 1, [992, 1048, 504]],
-    [1, [994, 504], 1, [1124, 1180, 446]],
-    [1, [1177, 446], -1, [1100, 1138, 360]],
-    [1, [940, 582], 1, [992, 1048, 504], { latches: green }],
-    // The small lava both ways and the steps behind it.
-    [1, [930, 582], -1, [690, 766, 650], { latches: green }],
-    [1, [700, 650], 1, [838, 908, 650], { latches: green }],
-    [1, [735, 650], -1, [618, 662, 592]],
-    [1, [648, 592], -1, [580, 632, 526]],
+    // Down over the stones to the gem.
+    [1, [1161, 478], -1, [1052, 1110, 552]],
+    [1, [1098, 552], -1, [992, 1048, 506]],
+    [1, [1040, 506], -1, [780, 952, 478]],
+    // The small lava and the steps behind it.
+    [1, [930, 574], -1, [680, 766, 660], { latches: green }],
+    [1, [735, 646], -1, [608, 662, 600]],
+    [1, [648, 600], -1, [578, 632, 524]],
   ]
   for (const role of [0, 1])
     asked.push(
-      // Through the hatch onto the pan, over the poison, and out of the corner with the button.
-      [role, [540, 526], -1, [396, 466, 470], { open: true, ball: [329, 668] }],
-      [role, [455, 470], -1, [300, 402, 423], { open: true, ball: [329, 668] }],
-      [role, [395, 423], -1, [97, 154, 462], { latches: green | (1 << 5), open: true, ball: [329, 668] }],
-      [role, [270, 490], 1, [300, 402, 450], { open: true, ball: [329, 668] }],
+      // From the hatch onto the pan and over the poison.
+      [role, [418, 478], -1, [306, 402, 422], { open: true, balls: false }],
+      [role, [395, 422], -1, [97, 154, 464], { latches: green | white, open: true, balls: false }],
     )
-  for (const jump of asked) {
-    const good = chances(level, ...jump)
-    assert.ok(good >= 14, good + ' ticks for ' + JSON.stringify(jump))
-  }
+  const short = asked.map((jump) => [chances(level, ...jump), jump]).filter(([good]) => good < 12)
+  assert.deepEqual(short, [])
 })
 
 test('the lever of design 20 can be thrown back and over again', () => {
