@@ -700,6 +700,23 @@ const isDeep = (level, spot) =>
     ({ center, top, drop, width }) =>
       top + drop + width / 2 > spot.top && center > spot.left && center < spot.left + spot.width,
   )
+// Where the board of a swing turns through a shallow pool, its lower end goes behind the stone around it.
+function behindBasin(level, { center, top, drop, width }) {
+  const basin = level.pools.find(
+    (spot) =>
+      spot.left < center &&
+      center < spot.left + spot.width &&
+      spot.top > top + drop &&
+      !isDeep(level, spot) &&
+      top + drop + 2 * boardHalf + width / 2 > spot.top + 17,
+  )
+  if (!basin) return
+  const { left, width: across, top: surface } = basin
+  brush.beginPath()
+  brush.rect(0, 0, 1200, surface)
+  brush.rect(left, surface, across, 17)
+  brush.clip()
+}
 function pool({ left, top, width, role }, time, deep) {
   const color = tone[role]
   const dark = ['#ba2505', '#0063c0', '#358415'][role]
@@ -1102,6 +1119,7 @@ function machinery(level, state) {
     chain(center, top, pin.left, pin.top)
     spindle(center, top, 13, -angle)
     brush.save()
+    behindBasin(level, hanger)
     brush.translate(pin.left, pin.top)
     brush.rotate(tilt)
     board(width)
