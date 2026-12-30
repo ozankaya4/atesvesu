@@ -567,6 +567,13 @@ const scenarios = {
     assert.equal(await page.locator('dialog').isVisible(), false)
     await turned(844, 390)
     await visible(page, '[data-action=invite1]')
+    // Half of the screen of a tablet stays upright however it is turned.
+    const half = await open({
+      ...phone,
+      viewport: { width: 500, height: 768 },
+      screen: { width: 1024, height: 768 },
+    })
+    assert.equal(await half.locator('#turn').isVisible(), false)
     const desktop = await open({ viewport: { width: 600, height: 900 } })
     assert.equal(await desktop.locator('#turn').isVisible(), false)
   },
@@ -626,6 +633,22 @@ const scenarios = {
     await touch('touchcancel')
     assert.equal(await keys(), 0)
     assert.equal(await host.locator('#pad .pressed').count(), 0)
+  },
+  'the game can be paused while a finger holds a direction': async () => {
+    const [host] = await pair(phone)
+    await wait(1500)
+    const session = await host.context().newCDPSession(host)
+    const middle = async (selector) => {
+      const { x, y, width, height } = await host.locator(selector).first().boundingBox()
+      return { x: x + width / 2, y: y + height / 2 }
+    }
+    const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const thumb = { ...(await middle('#pad button')), id: 1 }
+    const other = { ...(await middle('[data-action=pause]')), id: 2 }
+    await touch('touchStart', thumb)
+    await touch('touchStart', thumb, other)
+    await touch('touchEnd', other)
+    await visible(host, '[data-action=continue]')
   },
   'a mouse can hold the buttons of a narrow window': async () => {
     const [host] = await pair({ viewport: { width: 690, height: 420 }, script: noteKeys })

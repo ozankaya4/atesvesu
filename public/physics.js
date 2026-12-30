@@ -1980,8 +1980,9 @@ function motion(level, state, role, keys, tracks) {
 export const missingCrystal = (level, state) =>
   level.gems.some((gem, index) => gem.role === 2 && !(state.found & (1 << index)))
 
-// Authoritative simulation for the server and same-keyboard mode.
-export function advance(level, state, inputs) {
+// Authoritative simulation for the server and same-keyboard mode. A mere guess of the ticks to come moves
+// everything on, but leaves it to the server who has fallen and whether the level is over.
+export function advance(level, state, inputs, guess = false) {
   if (state.rank || state.dead !== -1) return
   // A server that is still running the previous release sends no balls.
   state.balls ||= []
@@ -2051,7 +2052,8 @@ export function advance(level, state, inputs) {
       tall: actorHeight,
       fits: (left, top) => stands(level, left, top),
     })
-    if (player.top > height + 45 || (player.pool >= 0 && poolsAt(level, state)[player.pool].role !== role)) {
+    const fallen = player.top > height + 45
+    if (!guess && (fallen || (player.pool >= 0 && poolsAt(level, state)[player.pool].role !== role))) {
       state.dead = role
       return
     }
@@ -2065,7 +2067,7 @@ export function advance(level, state, inputs) {
   }
   // Whoever runs past the own door is on the way to somewhere else.
   const stays = (player) => player.ready && Math.abs(player.horizontal) < strollSpeed
-  if (state.players.every(stays) && !missingCrystal(level, state)) {
+  if (!guess && state.players.every(stays) && !missingCrystal(level, state)) {
     state.finishedAt = state.ticks
     for (const player of state.players) {
       player.horizontal = player.walk = 0
@@ -2081,5 +2083,6 @@ export function predict(level, state, role, keys) {
     level,
     state,
     state.players.map((actor, i) => (i === role ? keys : actor.keys)),
+    true,
   )
 }

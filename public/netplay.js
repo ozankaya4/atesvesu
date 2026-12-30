@@ -51,7 +51,7 @@ export class Netplay {
   // How far ahead of the earliest snapshots this page runs, in milliseconds. It outlives the levels.
   lead = 60
   leads = []
-  delay = 70
+  delay = 100
 
   // `wait` is how long the server still holds the game, unknown from a server of the previous release.
   begin(level, role, game, { wait, paused, now }) {
@@ -72,6 +72,7 @@ export class Netplay {
     this.sent = []
     this.settled = 0
     this.coupled = 0
+    this.beside = game.gates.map(() => 0)
     this.fresh = false
     this.still()
   }
@@ -112,9 +113,15 @@ export class Netplay {
     if (this.offsets.length > remembered) this.offsets.shift()
     const order = sorted(this.offsets)
     const [earliest] = order
-    this.base = this.base === null ? earliest : Math.min(earliest, this.base + 2)
-    const lateness = order[Math.floor(order.length * 0.9)] - this.base
-    const wanted = clamp(3 * stepMs + 8 + lateness, 60, 200)
+    const recent = Math.min(...this.offsets.slice(-10))
+    if (this.base !== null && this.offsets.length >= 10 && recent - this.base > 60) {
+      // Half a second without a single snapshot as early as before: the server or the line has fallen back.
+      this.base = recent
+      this.offsets = this.offsets.slice(-10)
+      this.leads = []
+    } else this.base = this.base === null ? earliest : Math.min(earliest, this.base + 2)
+    const lateness = order[Math.floor(order.length * 0.95)] - this.base
+    const wanted = clamp(3 * stepMs + 8 + lateness, 80, 200)
     this.delay += (wanted - this.delay) * (wanted > this.delay ? 0.3 : 0.03)
     const confirmed = this.sent.find((item) => item.number === ack)
     if (!confirmed) return
@@ -145,6 +152,7 @@ export class Netplay {
   advance(now) {
     if (!this.running) return
     const limit = this.game.ticks + furthest
+    const usual = Math.round((now - this.stepped) / stepMs)
     let goal = Math.min(limit, this.tickNow(now))
     if (this.fresh) {
       this.fresh = false
@@ -152,7 +160,8 @@ export class Netplay {
       const state = structuredClone(this.game)
       // Time never runs backwards for a small change in the estimate.
       if (before.ticks > goal && before.ticks - goal < 12) goal = Math.min(limit, before.ticks)
-      this.run(state, Math.min(goal, before.ticks))
+      // Compare one frame before the goal. After a pause of the line the way made up for is eased as well.
+      this.run(state, goal - usual)
       this.frame = state
       this.ease(before, state)
     }
@@ -194,7 +203,7 @@ export class Netplay {
   pose(now) {
     const passed = clamp(now - this.drawnAt, 0, 100)
     this.drawnAt = now
-    const { level, role, frame, game } = this
+    const { level, role, frame } = this
     const other = 1 - role
     const [before, after, portion] = this.around(now, passed)
     const [slips, crateSlips, ballSlips] = this.slips
@@ -213,7 +222,9 @@ export class Netplay {
     const partner = frame.players[other]
     const beside = nearMachine(level, frame, partner) || nearBody(frame, partner)
     // Change over gradually, before the feet reach the machine.
-    this.coupled = clamp(this.coupled + ((beside ? 1 : -1) * passed) / 200, 0, 1)
+    // On the way back to the past they must not seem to walk backwards.
+    const change = beside ? passed / 200 : -passed / Math.max(200, 2 * (this.lead + this.delay))
+    this.coupled = clamp(this.coupled + change, 0, 1)
     const players = shifted(frame.players, slips)
     const near = players[other]
     if (this.coupled < 0.5) players[other] = { ...after.players[other] }
@@ -231,13 +242,16 @@ export class Netplay {
         : Math.abs(own.left - pad.left) < 54 && Math.abs(own.top - pad.top) < 22
       return local ? frame.switches[index] : between(before.switches[index], amount, portion)
     })
-    // A sliding block touches the players, so it belongs to the same instant as they do.
-    const gates = after.gates.map((amount, index) =>
-      level.gates[index].slides ? frame.gates[index] : between(before.gates[index], amount, portion),
-    )
+    // A block that touches the players belongs to the same instant as they do.
+    const gates = after.gates.map((amount, index) => {
+      const gate = level.gates[index]
+      const close = Math.abs(gateLeft(gate, frame.gates[index]) - own.left) < 100
+      this.beside[index] = clamp(this.beside[index] + ((close ? 1 : -1) * passed) / 200, 0, 1)
+      const past = between(before.gates[index], amount, portion)
+      return gate.slides ? frame.gates[index] : between(past, frame.gates[index], this.beside[index])
+    })
     const crates = shifted(frame.crates, crateSlips)
     const balls = shifted(frame.balls || [], ballSlips)
-    // Never let the prediction decide who has fallen.
-    return { ...frame, players, crates, balls, switches, gates, dead: game.dead }
+    return { ...frame, players, crates, balls, switches, gates }
   }
 }

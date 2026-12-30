@@ -93,7 +93,7 @@ let frame,
   modal = '',
   clickedView = '',
   invited = ''
-const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
+const touchOnly = matchMedia('(pointer: coarse)').matches
 // Tablets may still have a keyboard attached. The first key tells.
 let keyboardSeen = false
 const held = new Set()
@@ -274,13 +274,18 @@ function connect(packet) {
   )
   socket = connection
   connection.onopen = () => {
-    if (socket === connection) send(packet)
+    if (socket !== connection) return
+    silent = performance.now()
+    send(packet)
   }
   connection.onmessage = (event) => {
     if (socket !== connection) return
     const message = JSON.parse(event.data)
     silent = 0
-    if (message.type === 'pong') return
+    if (message.type === 'pong') {
+      answers = true
+      return
+    }
     attempt = 0
     if (message.type === 'queued') pending('Oyuncu aranıyor…')
     if (message.type === 'seat') {
@@ -306,6 +311,8 @@ function connect(packet) {
   silent = performance.now()
   function lost(code) {
     if (socket !== connection) return
+    socket = null
+    clearTimeout(rejoin)
     if (code === 4001 || attempt >= 16) {
       forget()
       home()
@@ -326,17 +333,25 @@ function connect(packet) {
 }
 // When a phone changes networks or wakes up, the line can be dead without either side being told. The game
 // would stand still until the page is loaded again. So ask for an answer now and then, and dial again without one.
-const patience = 3000
+const patience = 2500
+let answers = false
+let checked = 0
 function checkLine() {
   if (!socket || document.hidden || socket.readyState > WebSocket.OPEN) return
   const now = performance.now()
-  const waiting = socket.readyState === WebSocket.CONNECTING ? 2 * patience : patience
-  if (silent && now - silent > waiting) return giveUp()
-  if (socket.readyState !== WebSocket.OPEN) return
+  // After a time in which the page itself stood still, the answer may be about to be read.
+  if (silent && now - checked > 1500) silent = now
+  checked = now
+  if (socket.readyState === WebSocket.CONNECTING) {
+    if (now - silent > 2 * patience) giveUp()
+    return
+  }
+  // A server of the previous release does not know the question.
+  if (answers && silent && now - silent > patience) return giveUp()
   silent ||= now
   send({ type: 'ping' })
 }
-setInterval(checkLine, 1000)
+setInterval(checkLine, 500)
 // Pasting a link into a tab that already runs the game only changes the hash.
 function followInvite() {
   const token = location.hash.slice(1)
@@ -357,6 +372,8 @@ function join(token) {
 function openRoom(packet) {
   forget()
   attempt = 0
+  // The same for every new try, so that the server knows who has come back.
+  packet.ticket = String(crypto.getRandomValues(new Uint32Array(6)))
   pending('Bağlanılıyor…')
   connect(packet)
 }
@@ -656,7 +673,7 @@ function transmit() {
 setInterval(() => {
   if (screen !== 'play' || !room || room.local || room.paused) return
   if (room.game.dead < 0 && !room.game.finishedAt) transmit()
-}, 200)
+}, 100)
 function release() {
   held.clear()
   keyboard.clear()
@@ -702,6 +719,25 @@ document.addEventListener('visibilitychange', () => {
   if (silent) silent = performance.now()
   checkLine()
 })
+// Browsers make a click of the first finger only. Pausing has to work while another one holds a direction.
+document.addEventListener(
+  'touchend',
+  (event) => {
+    const [{ target, clientX, clientY }] = event.changedTouches
+    const control = target.closest?.('#hud button')
+    if (!control || !event.touches.length) return
+    event.preventDefault()
+    if (control.contains(document.elementFromPoint(clientX, clientY))) control.click()
+  },
+  { passive: false },
+)
+// In a part of the screen turning the tablet does not help.
+function measure() {
+  const whole = innerWidth > 0.9 * Math.min(window.screen.width, window.screen.height)
+  document.documentElement.classList.toggle('part', !whole)
+}
+window.addEventListener('resize', measure)
+measure()
 window.addEventListener('storage', (event) => {
   if (event.key === 'av-scores') scores = cleanScores(load('scores', {}))
 })

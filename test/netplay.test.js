@@ -22,16 +22,24 @@ const level = {
   gems: [],
 }
 // A server, a line with these delays in milliseconds and the page of the first player, all on one clock.
-function play({ way, jitter = () => 0, stall = [0, 0], seconds = 6, keysOf = () => [2, 0] }) {
+function play({
+  way,
+  jitter = () => 0,
+  stall = [0, 0],
+  hiccup = 0,
+  seconds = 6,
+  keysOf = () => [2, 0],
+  level: hall = level,
+}) {
   const net = new Netplay()
-  const server = { state: begin(level), keys: 0, number: 0, heard: 0 }
+  const server = { state: begin(hall), keys: 0, number: 0, heard: 0 }
   const [toServer, toPage] = [[], []]
   const arrival = (queue, now) => {
     const held = now >= stall[0] && now < stall[1] ? stall[1] - now : 0
     return Math.max(queue.at(-1)?.at ?? 0, now + held + way + jitter(now))
   }
-  const start = 800
-  net.begin(level, 0, structuredClone(server.state), { wait: start, paused: false, now: way })
+  let start = 800
+  net.begin(hall, 0, structuredClone(server.state), { wait: start, paused: false, now: way })
   const drawn = []
   // By how many ticks the keys came too late for the tick in which this page used them.
   const late = []
@@ -42,9 +50,11 @@ function play({ way, jitter = () => 0, stall = [0, 0], seconds = 6, keysOf = () 
       Object.assign(server, { keys: packet.keys, number: packet.number, heard: server.state.ticks })
       late.push(server.state.ticks + 1 - packet.tick)
     }
+    // The server stands still for a while and does not make up for it.
+    if (now === 3000) start += hiccup
     while (now >= start + ticks * stepMs) {
       ticks++
-      advance(level, server.state, [server.keys, keysOf(ticks)[1]])
+      advance(hall, server.state, [server.keys, keysOf(ticks)[1]])
       if (ticks % 3) continue
       const { number: ack, heard } = server
       toPage.push({ at: arrival(toPage, now), game: structuredClone(server.state), ack, heard })
@@ -111,6 +121,20 @@ test('after a line that stood still the own character is eased back instead of l
     `${Math.min(...moves)} ${Math.max(...moves)}`,
   )
 })
+test('after the server or the line has fallen back for good, the game runs smoothly again within three seconds', () => {
+  for (const hiccup of [400, 800]) {
+    const { drawn } = play({
+      way: 50,
+      hiccup,
+      seconds: 8,
+      keysOf: (tick) => (tick % 120 < 60 ? [2, 2] : [1, 1]),
+    })
+    for (const who of ['own', 'partner']) {
+      const longest = Math.max(...steps(drawn, who, 6000).map(Math.abs))
+      assert.ok(longest < 5, hiccup + ' ' + who + ' ' + longest)
+    }
+  }
+})
 test('a tap shorter than a frame still jumps on this page', () => {
   const net = new Netplay()
   net.begin(level, 0, begin(level), { wait: 0, paused: false, now: 0 })
@@ -127,13 +151,22 @@ test('the prediction neither runs without news for long nor decides who has fall
   net.press(1, 2, 0)
   for (let now = 0; now < 5000; now += 16) net.advance(now)
   assert.ok(net.frame.ticks <= 24)
+  // The partner walks into the pool. Whether they jump in time is not known here, and the own way goes on.
   const near = begin(deadly)
-  near.players[0].left = 139
+  near.players[1].left = 130
+  near.players[1].keys = 2
+  near.players[0].left = 400
+  deadly.pools[0].role = 0
   net.begin(deadly, 0, near, { wait: 0, paused: false, now: 0 })
   net.press(1, 2, 0)
   for (let now = 0; now < 400; now += 16) net.advance(now)
-  assert.equal(net.frame.dead, 0)
-  assert.equal(net.pose(400).dead, -1)
+  assert.equal(net.frame.dead, -1)
+  assert.ok(net.frame.ticks > 20 && net.frame.players[1].left > 140 && net.frame.players[0].left > 405)
+})
+test('after a visit to a machine the partner is never shown walking backwards', () => {
+  const lifts = { ...level, platforms: [{ left: 420, top: 600, width: 80, travel: 0, channel: 0 }] }
+  const { drawn } = play({ way: 100, seconds: 7, keysOf: () => [0, 2], level: lifts })
+  assert.ok(Math.min(...steps(drawn, 'partner', 2000)) > -0.05)
 })
 test('a server of the previous release, without the new numbers, is still followed', () => {
   const net = new Netplay()
