@@ -76,13 +76,81 @@ function fade(top, height, ...colors) {
   colors.forEach((color, index) => gradient.addColorStop(index / (colors.length - 1), color))
   return gradient
 }
-function light(left, top, size, color) {
-  const halo = brush.createRadialGradient(left, top, 0, left, top, size)
-  halo.addColorStop(0, color)
-  halo.addColorStop(1, 'transparent')
-  brush.fillStyle = halo
-  brush.fillRect(left - size, top - size, 2 * size, 2 * size)
+// Paints a picture of the given size away from the scene. Its corner stands for the point (left, top).
+function picture(canvas, left, top, width, height, paint) {
+  const scene = brush
+  canvas.width = width
+  canvas.height = height
+  brush = canvas.getContext('2d')
+  brush.translate(-left, -top)
+  paint()
+  brush = scene
+  return canvas
 }
+const blank = () => document.createElement('canvas')
+let halos = new Map()
+// The same few lights shine in every frame, so each is painted once and then copied.
+function light(left, top, size, color) {
+  const name = color + size
+  let halo = halos.get(name)
+  if (!halo) {
+    const reach = Math.ceil(size)
+    halo = picture(blank(), -reach, -reach, 2 * reach, 2 * reach, () => {
+      const gradient = brush.createRadialGradient(0, 0, 0, 0, 0, size)
+      gradient.addColorStop(0, color)
+      gradient.addColorStop(1, 'transparent')
+      brush.fillStyle = gradient
+      brush.fillRect(-size, -size, 2 * size, 2 * size)
+    })
+    halos.set(name, halo)
+  }
+  brush.drawImage(halo, left - halo.width / 2, top - halo.height / 2)
+}
+// Most parts of a level stand still most of the time. One that has kept its pose for a few frames is painted
+// into a picture of its own, which stands in for its many shapes until it moves again. The pose holds
+// every number the look of the part depends on, apart from the level itself. The bounds may be generous.
+let stills = {}
+const settling = 6
+// Only a few pictures are made in one frame, or the first moments of a level would stumble.
+let allowance = 0
+function still(kind, index, pose, left, top, right, bottom, paint) {
+  const kinds = (stills[kind] ||= [])
+  const kept = (kinds[index] ||= { pose, frames: 0, canvas: null, ready: false })
+  // Compared with the pose in the picture and not with the last frame, so that slow drifting adds up.
+  if (!pose.every((value, place) => Math.abs(value - kept.pose[place]) < 1e-4)) {
+    kept.pose = pose
+    kept.frames = 0
+    kept.ready = false
+  }
+  if (!kept.ready) {
+    const empty = right - left < 1 || bottom - top < 1
+    if (++kept.frames < settling || !allowance || empty) return paint()
+    allowance--
+    kept.left = Math.floor(left)
+    kept.top = Math.floor(top)
+    const width = Math.ceil(right) - kept.left
+    const height = Math.ceil(bottom) - kept.top
+    kept.canvas = picture(kept.canvas || blank(), kept.left, kept.top, width, height, paint)
+    kept.ready = true
+  }
+  brush.drawImage(kept.canvas, kept.left, kept.top)
+}
+// Everything kept belongs to one level. Older Safari holds on to the memory of canvases that are merely dropped.
+function forget() {
+  for (const kept of [...Object.values(stills).flat(), ...halos.values()]) {
+    const canvas = kept?.canvas || kept
+    if (canvas?.getContext) canvas.width = canvas.height = 0
+  }
+  stills = {}
+  halos = new Map()
+  jets = []
+}
+// A phone may empty the pictures of a page that is out of sight. Paint them again when it comes back.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return
+  cached = null
+  gemStrips.fill(null)
+})
 // Plain blocks with staggered joints, for the body of thick walls and ramps.
 function courses(left, top, width, height) {
   const rows = Math.max(1, Math.round(height / 26))
@@ -523,6 +591,7 @@ function fanHousing({ left, top, width }, hub, color) {
   if (color) box(middle - 7, top - 3 + hub, 14, 14, color, 7, '#1a1712', 1.5)
 }
 function base(level) {
+  forget()
   brush = backdrop.getContext('2d')
   brush.fillStyle = '#082b2a'
   brush.fillRect(0, 0, 1200, 680)
@@ -588,10 +657,14 @@ function base(level) {
     if (!frame.loose) gateLintel(gate, frame)
   }
   brush = context
-  cached = level
 }
 const ease = (value) => value * value * (3 - 2 * value)
-function door({ left, top }, role, amount, time) {
+function door(spot, role, amount, time) {
+  const { left, top } = spot
+  if (amount) return openDoor(spot, role, amount, time)
+  still('door', role, [0], left - 40, top - 90, left + 40, top + 6, () => openDoor(spot, role, 0, time))
+}
+function openDoor({ left, top }, role, amount, time) {
   const color = tone[role]
   const open = ease(amount)
   brush.save()
@@ -640,11 +713,41 @@ function door({ left, top }, role, amount, time) {
   )
   brush.restore()
 }
+// A gem at sixteen heights within one pixel, side by side. It bobs so slowly that no step between them shows.
+const heights = 16
+const gemHalf = 30
+const gemStrips = []
+function gemStrip(role) {
+  const span = 2 * gemHalf
+  return picture(blank(), -gemHalf, -gemHalf, span * heights, span, () => {
+    for (let step = 0; step < heights; step++) {
+      brush.save()
+      brush.translate(step * span, (step + 0.5) / heights)
+      cutGem(role)
+      brush.restore()
+    }
+  })
+}
 function gem({ left, top, role }, time) {
+  const strip = (gemStrips[role] ||= gemStrip(role))
+  const steps = Math.floor((top + Math.sin(time * 3 + left) * 2.6) * heights)
+  const row = Math.floor(steps / heights)
+  const span = 2 * gemHalf
+  brush.drawImage(
+    strip,
+    (steps - row * heights) * span,
+    0,
+    span,
+    span,
+    left - gemHalf,
+    row - gemHalf,
+    span,
+    span,
+  )
+}
+function cutGem(role) {
   const color = role === 2 ? '#f2ffff' : tone[role]
   const rim = role === 2 ? '#e6dbff' : glow[role]
-  brush.save()
-  brush.translate(left, top + Math.sin(time * 3 + left) * 2.6)
   light(0, 0, 29, color + '94')
   poly(
     [
@@ -691,7 +794,6 @@ function gem({ left, top, role }, time) {
     ],
     '#fff',
   )
-  brush.restore()
 }
 // A pool at the foot of the level that the board of a swing dips into while it turns has no bottom in sight.
 const isDeep = (level, spot) =>
@@ -717,19 +819,21 @@ function behindBasin(level, { center, top, drop, width }) {
   brush.rect(left, surface, across, 17)
   brush.clip()
 }
-function pool({ left, top, width, role }, time, deep) {
+function pool(spot, time, deep) {
+  poolBody(spot, deep)
+  ripples(spot, time)
+}
+function poolBody({ left, top, width, role }, deep) {
   const color = tone[role]
   const dark = ['#ba2505', '#0063c0', '#358415'][role]
   if (deep) box(left, top - 3, width, 683 - top, fade(top, 680 - top, color, dark), 1, '#17251d', 3)
   else box(left, top - 3, width, 20, fade(top, 18, color, dark), [1, 1, 9, 9], '#17251d', 3)
   box(left, top - 18, width, 18, fade(top - 18, 18, color + '00', color + '55'))
-  ripples({ left, top, width, role }, time)
 }
 // Whatever has sunk into a deep pool shows through it only faintly.
-function overDeep({ left, top, width, role }, time) {
+function veil({ left, top, width, role }) {
   const dark = ['#ba2505', '#0063c0', '#358415'][role]
   box(left + 1.5, top - 1, width - 3, 681 - top, fade(top, 20, tone[role] + 'b8', dark + 'f0'))
-  ripples({ left, top, width, role }, time)
 }
 function ripples({ left, top, width, role }, time) {
   brush.beginPath()
@@ -738,12 +842,20 @@ function ripples({ left, top, width, role }, time) {
   brush.strokeStyle = glow[role]
   brush.lineWidth = 4
   brush.stroke()
-  for (let count = 1; count < width / 10; count++) {
-    const column = left + count * 10
-    const wave = Math.sin(column * 15 + time * 2)
-    box(column - 4, top + 5 + wave * 3, 7, 2, glow[role] + 'ab', 1)
-    if (wave > 0.6) box(column, top - 8 - 16 * (wave - 0.6), 3, 4, glow[role], 2)
+  // The glints never touch each other, so all of one kind are filled together.
+  const glint = (paint, fill) => {
+    brush.beginPath()
+    for (let count = 1; count < width / 10; count++) {
+      const column = left + count * 10
+      paint(column, Math.sin(column * 15 + time * 2))
+    }
+    brush.fillStyle = fill
+    brush.fill()
   }
+  glint((column, wave) => brush.roundRect(column - 4, top + 5 + wave * 3, 7, 2, 1), glow[role] + 'ab')
+  glint((column, wave) => {
+    if (wave > 0.6) brush.roundRect(column, top - 8 - 16 * (wave - 0.6), 3, 4, 2)
+  }, glow[role])
 }
 // The far bank is painted before the dragons. The translucent near bank
 // crosses their shins, with a wake that travels out from the contact point.
@@ -831,7 +943,14 @@ function splash({ left, top, role, born, out }, time) {
   brush.restore()
 }
 
-function lever({ left, top, channel }, angle, ticks, active) {
+function lever(pad, index, angle, ticks, active) {
+  const { left, top } = pad
+  const pose = [angle, Math.min(ticks, leverDuration), active ? 1 : 0]
+  still('lever', index, pose, left - 70, top - 80, left + 70, top + 6, () =>
+    leverParts(pad, angle, ticks, active),
+  )
+}
+function leverParts({ left, top, channel }, angle, ticks, active) {
   const moving = ticks < leverDuration
   const color = metal[channel]
   brush.save()
@@ -1036,134 +1155,179 @@ function board(width, rivets = [-15, 15]) {
 }
 
 function machinery(level, state) {
-  for (const { left, top, width, end } of level.slopes || []) {
-    const dx = Math.hypot(width, end - top)
-    brush.save()
-    brush.translate(left, top)
-    brush.rotate(Math.atan2(end - top, width))
-    box(0, 0, dx, 26, fade(0, 26, '#d9ffff', '#4ab3c7', '#256387'), 4, '#102a34', 3)
-    for (let x = 4; x < dx - 31; x += 33) {
-      poly(
-        [
-          [x, 3],
-          [x + 28, 3],
-          [x + 9, 23],
-          [x - 3, 23],
-        ],
-        '#ccffff55',
-      )
-      poly(
-        [
-          [x + 9, 23],
-          [x + 28, 3],
-          [x + 31, 23],
-        ],
-        '#063c654d',
-      )
-      poly(
-        [
-          [x, 27],
-          [x + 13, 26],
-          [x + 6, 40 + (x % 9)],
-        ],
-        '#55b6bf',
-      )
-    }
-    box(0, 0, dx, 4, '#edffff', 2)
-    brush.restore()
+  for (const [index, slope] of (level.slopes || []).entries()) {
+    const { left, top, width, end } = slope
+    const upper = Math.min(top, end) - 6
+    const lower = Math.max(top, end) + 56
+    still('slope', index, [0], left - 56, upper, left + width + 56, lower, () => iceSlope(slope))
   }
-  state.seesaws.forEach(({ angle }, i) => {
-    const { center, top, width } = level.seesaws[i]
-    // The trestle stands on the first floor below the pivot that has room for both of its feet.
-    const base = level.floors
-      .filter((floor) => floor.left <= center - 69 && floor.left + floor.width >= center + 69)
-      .reduce((found, floor) => (floor.top > top + 30 ? Math.min(found, floor.top) : found), top + 211)
-    const scale = (base - top) / 211
-    poly(
-      [
-        [center - 69, base],
-        [center - 13, top],
-        [center + 13, top],
-        [center + 69, base],
-      ],
-      fade(top, 212, '#c99644', '#6b4b30', '#302824'),
-      '#101d19',
-      4,
+  state.seesaws.forEach(({ angle }, index) => {
+    const spot = level.seesaws[index]
+    const { center, top, width } = spot
+    const half = Math.max(84, width / 2 + 20)
+    const rise = Math.abs((width / 2) * Math.tan(angle)) + 40
+    still('seesaw', index, [angle], center - half, top - rise, center + half, top + Math.max(218, rise), () =>
+      seesaw(level, spot, angle),
     )
-    poly(
-      [
-        [center - 37, base],
-        [center, top + 61 * scale],
-        [center + 37, base],
-      ],
-      '#123537',
-      '#e6ad57',
-    )
-    const sill = Math.max(8, 14 * scale)
-    box(center - 79, base - sill, 158, sill + 1, '#93643b', 4, '#121d1b', 3)
-    brush.save()
-    brush.translate(center, top)
-    brush.rotate(angle)
-    const span = width / Math.cos(angle)
-    brush.translate(0, 10)
-    const rivets = []
-    for (let spot = 40; spot < span / 2 - 24; spot += 30) rivets.push(-spot, spot)
-    board(span, rivets)
-    brush.restore()
-    spindle(center, top + 8, Math.max(15, 23 * scale), angle)
   })
   level.swings?.forEach((hanger, index) => {
     const { angle, tilt = 0 } = state.swings[index]
     const { center, top, width } = hanger
     const pin = swingPin(hanger, angle)
-    chain(center, top, pin.left, pin.top)
-    spindle(center, top, 13, -angle)
-    brush.save()
-    behindBasin(level, hanger)
-    brush.translate(pin.left, pin.top)
-    brush.rotate(tilt)
-    board(width)
-    box(-9, -9, 18, 18, fade(-9, 18, '#a8652a', '#ffdf90', '#a8652a'), 9, '#201e1a', 2.5)
-    box(-3, -3, 6, 6, '#3a2a1a', 3)
-    brush.restore()
+    const reach = width / 2 + 16
+    still(
+      'swing',
+      index,
+      [angle, tilt],
+      Math.min(center - 22, pin.left - reach),
+      Math.min(top - 22, pin.top - reach),
+      Math.max(center + 22, pin.left + reach),
+      Math.max(top + 22, pin.top + reach),
+      () => swing(level, hanger, angle, tilt),
+    )
   })
-  state.pulleys.forEach(({ travel, loads }, i) => {
-    const { centers, width, axle, ratchet } = level.pulleys[i]
-    chainBehindStone(level, centers[0] + 23, centers[1] - 23, axle - 23, -travel)
-    centers.forEach((x, side) => {
-      const sign = side ? -1 : 1
-      const y = basketTop(level.pulleys[i], side, travel)
-      const pivot = x + sign * 23
-      // Close under the wheel the hanger folds down.
-      const hook = y - Math.min(77, y - axle - 23)
-      chain(x, axle, x, hook, sign * travel)
-      spindle(pivot, axle, 23, -travel / 23)
-      // The pawl that keeps the wheel from turning back.
-      if (side && ratchet) {
-        const claw = [
-          [pivot - 15, axle + 21],
-          [pivot - 32, axle + 40],
-          [pivot - 39, axle + 33],
-        ]
-        poly(claw, '#e6ad57', '#201e1a')
-        box(pivot - 42, axle + 30, 13, 13, '#ffe697', 7, '#201e1a', 2)
-      }
-      for (const dir of [-1, 1]) chain(x, hook + 10, x + dir * (width / 2 - 12), y - 2)
-      box(x - 10, hook - 6, 20, 21, '#ba802f', 10, '#251a10', 3)
-      box(x - 4, hook - 1, 8, 10, '#1f3531', 5)
-      brush.beginPath()
-      brush.arc(x, hook + 13, 8, -0.5, Math.PI * 1.6)
-      brush.strokeStyle = '#f4d17a'
-      brush.lineWidth = 4
-      brush.stroke()
-      deck(x - width / 2, y, width)
-      // The brass inlays show the actual live load, including riders on a box.
-      for (let n = 0; n < 3; n++) {
-        const lit = loads[side] > n
-        if (lit) light(x + 18 * n - 18, y + 12, 18, '#ffc63588')
-        box(x + 18 * n - 23, y + 7, 10, 10, lit ? '#ffed83' : '#273532', 5, '#211b13', 2)
-      }
-    })
+  state.pulleys.forEach(({ travel, loads }, index) => {
+    const hoist = level.pulleys[index]
+    const { centers, width, axle } = hoist
+    const half = Math.max(68, width / 2 + 5)
+    const lower = Math.max(basketTop(hoist, 0, travel), basketTop(hoist, 1, travel), axle)
+    still(
+      'pulley',
+      index,
+      [travel, ...loads],
+      Math.min(...centers) - half,
+      axle - 38,
+      Math.max(...centers) + half,
+      lower + 48,
+      () => pulley(level, hoist, travel, loads),
+    )
+  })
+}
+function iceSlope({ left, top, width, end }) {
+  const dx = Math.hypot(width, end - top)
+  brush.save()
+  brush.translate(left, top)
+  brush.rotate(Math.atan2(end - top, width))
+  box(0, 0, dx, 26, fade(0, 26, '#d9ffff', '#4ab3c7', '#256387'), 4, '#102a34', 3)
+  for (let x = 4; x < dx - 31; x += 33) {
+    poly(
+      [
+        [x, 3],
+        [x + 28, 3],
+        [x + 9, 23],
+        [x - 3, 23],
+      ],
+      '#ccffff55',
+    )
+    poly(
+      [
+        [x + 9, 23],
+        [x + 28, 3],
+        [x + 31, 23],
+      ],
+      '#063c654d',
+    )
+    poly(
+      [
+        [x, 27],
+        [x + 13, 26],
+        [x + 6, 40 + (x % 9)],
+      ],
+      '#55b6bf',
+    )
+  }
+  box(0, 0, dx, 4, '#edffff', 2)
+  brush.restore()
+}
+function seesaw(level, { center, top, width }, angle) {
+  // The trestle stands on the first floor below the pivot that has room for both of its feet.
+  const base = level.floors
+    .filter((floor) => floor.left <= center - 69 && floor.left + floor.width >= center + 69)
+    .reduce((found, floor) => (floor.top > top + 30 ? Math.min(found, floor.top) : found), top + 211)
+  const scale = (base - top) / 211
+  poly(
+    [
+      [center - 69, base],
+      [center - 13, top],
+      [center + 13, top],
+      [center + 69, base],
+    ],
+    fade(top, 212, '#c99644', '#6b4b30', '#302824'),
+    '#101d19',
+    4,
+  )
+  poly(
+    [
+      [center - 37, base],
+      [center, top + 61 * scale],
+      [center + 37, base],
+    ],
+    '#123537',
+    '#e6ad57',
+  )
+  const sill = Math.max(8, 14 * scale)
+  box(center - 79, base - sill, 158, sill + 1, '#93643b', 4, '#121d1b', 3)
+  brush.save()
+  brush.translate(center, top)
+  brush.rotate(angle)
+  const span = width / Math.cos(angle)
+  brush.translate(0, 10)
+  const rivets = []
+  for (let spot = 40; spot < span / 2 - 24; spot += 30) rivets.push(-spot, spot)
+  board(span, rivets)
+  brush.restore()
+  spindle(center, top + 8, Math.max(15, 23 * scale), angle)
+}
+function swing(level, hanger, angle, tilt) {
+  const { center, top, width } = hanger
+  const pin = swingPin(hanger, angle)
+  chain(center, top, pin.left, pin.top)
+  spindle(center, top, 13, -angle)
+  brush.save()
+  behindBasin(level, hanger)
+  brush.translate(pin.left, pin.top)
+  brush.rotate(tilt)
+  board(width)
+  box(-9, -9, 18, 18, fade(-9, 18, '#a8652a', '#ffdf90', '#a8652a'), 9, '#201e1a', 2.5)
+  box(-3, -3, 6, 6, '#3a2a1a', 3)
+  brush.restore()
+}
+function pulley(level, hoist, travel, loads) {
+  const { centers, width, axle, ratchet } = hoist
+  chainBehindStone(level, centers[0] + 23, centers[1] - 23, axle - 23, -travel)
+  centers.forEach((x, side) => {
+    const sign = side ? -1 : 1
+    const y = basketTop(hoist, side, travel)
+    const pivot = x + sign * 23
+    // Close under the wheel the hanger folds down.
+    const hook = y - Math.min(77, y - axle - 23)
+    chain(x, axle, x, hook, sign * travel)
+    spindle(pivot, axle, 23, -travel / 23)
+    // The pawl that keeps the wheel from turning back.
+    if (side && ratchet) {
+      const claw = [
+        [pivot - 15, axle + 21],
+        [pivot - 32, axle + 40],
+        [pivot - 39, axle + 33],
+      ]
+      poly(claw, '#e6ad57', '#201e1a')
+      box(pivot - 42, axle + 30, 13, 13, '#ffe697', 7, '#201e1a', 2)
+    }
+    for (const dir of [-1, 1]) chain(x, hook + 10, x + dir * (width / 2 - 12), y - 2)
+    box(x - 10, hook - 6, 20, 21, '#ba802f', 10, '#251a10', 3)
+    box(x - 4, hook - 1, 8, 10, '#1f3531', 5)
+    brush.beginPath()
+    brush.arc(x, hook + 13, 8, -0.5, Math.PI * 1.6)
+    brush.strokeStyle = '#f4d17a'
+    brush.lineWidth = 4
+    brush.stroke()
+    deck(x - width / 2, y, width)
+    // The brass inlays show the actual live load, including riders on a box.
+    for (let n = 0; n < 3; n++) {
+      const lit = loads[side] > n
+      if (lit) light(x + 18 * n - 18, y + 12, 18, '#ffc63588')
+      box(x + 18 * n - 23, y + 7, 10, 10, lit ? '#ffed83' : '#273532', 5, '#211b13', 2)
+    }
   })
 }
 
@@ -1235,60 +1399,110 @@ function turningGate(gate, amount) {
   box(left - 4, top - span + half - 4, 8, 8, metal[channel], 4)
 }
 
+function gateBody(level, gate, amount) {
+  if (gate.turns) return turningGate(gate, amount)
+  if (gate.slides) return slidingGate(gate, amount)
+  if (gate.sinks) return sinkingGate(level, gate, amount)
+  const { left, top, channel } = gate
+  const span = gateSpan(gate)
+  const offset = span * amount
+  brush.save()
+  brush.beginPath()
+  const room = gateRoom(level, gate)
+  const face = gate.rises && slopeUnder(level, gate)
+  if (face) aboveSlope(face, left, top - room)
+  else brush.rect(left - 20, top - room, 40, room)
+  // A gate that rises stays whole. Behind the stone it passes nobody sees it.
+  if (gate.rises)
+    for (const [upper, lower] of openingsAbove(level, gate, room, top - span - offset))
+      brush.rect(left - 20, upper, 40, lower - upper)
+  brush.clip()
+  const frame = gateFrame(level, gate)
+  // Nothing holds this frame up once the gate is open, so it goes together with it.
+  if (frame.loose && offset < span) {
+    brush.globalAlpha = 1 - amount
+    gateLintel(gate, frame)
+    brush.globalAlpha = 1
+  }
+  if (offset) {
+    if (!frame.loose) light(left, top - room, 38, metal[channel] + '8a')
+    box(left - 16, top - 2, 32, 3, metal[channel], 2)
+  }
+  for (let segment = 0; segment < span / 23; segment++) {
+    const row = top - 23 - segment * 23 - offset
+    if (!gate.rises && row + 23 < top - room) break
+    gateSegment(left, row, channel)
+  }
+  if (gate.rises && offset) {
+    box(left - 15, top - span - offset, 30, 4, '#fff5b5', 1)
+    box(left - 15, top - span - offset + 4, 30, 2, metal[channel], 1)
+  }
+  if (offset > 0 && offset < room) {
+    light(left, top - offset, 30, metal[channel] + '90')
+    box(left - 15, top - offset - 3, 30, 3, '#fff5b5')
+  }
+  brush.restore()
+}
+
+function crateBody({ left, angle, channel, weight = 1 }, top, shown) {
+  if (shown < 1) light(left, top - 23, 60, metal[channel] + 'a0')
+  brush.save()
+  brush.globalAlpha *= shown
+  brush.translate(left, top)
+  brush.rotate(angle)
+  brush.translate(-left, -top)
+  box(left - 23, top - 46, 46, 46, '#965628', 4, '#291d15', 3)
+  box(left - 18, top - 41, 36, 36, '#563620', 2, '#e6ab5e')
+  for (const dir of [-1, 1])
+    poly(
+      [
+        [left - 17 * dir, top - 39],
+        [left - 11 * dir, top - 39],
+        [left + 17 * dir, top - 7],
+        [left + 10 * dir, top - 7],
+      ],
+      '#d49d5b',
+    )
+  // Iron corners tell a heavy crate from an ordinary one.
+  if (weight > 1)
+    for (const x of [-1, 1])
+      for (const y of [-1, 1])
+        poly(
+          [
+            [23, 23],
+            [23, 6],
+            [15, 6],
+            [15, 15],
+            [6, 15],
+            [6, 23],
+          ].map(([across, down]) => [left + x * across, top - 23 + y * down]),
+          '#8fa3a6',
+          '#1c2729',
+          1.5,
+        )
+  for (const x of [-19, 15])
+    for (const y of [-42, -8]) box(left + x, top + y, 5, 5, '#ffc66d', 2, '#422409', 1)
+  brush.restore()
+}
+
 function mechanisms(level, state) {
   machinery(level, state)
   for (const [index, gate] of level.gates.entries()) {
-    const { left, top, channel } = gate
+    const amount = state.gates[index]
+    const { left, top, slides = 0 } = gate
     const span = gateSpan(gate)
-    if (gate.turns) {
-      turningGate(gate, state.gates[index])
-      continue
-    }
-    if (gate.slides) {
-      slidingGate(gate, state.gates[index])
-      continue
-    }
-    if (gate.sinks) {
-      sinkingGate(level, gate, state.gates[index])
-      continue
-    }
-    const offset = span * state.gates[index]
-    brush.save()
-    brush.beginPath()
-    const room = gateRoom(level, gate)
-    const face = gate.rises && slopeUnder(level, gate)
-    if (face) aboveSlope(face, left, top - room)
-    else brush.rect(left - 20, top - room, 40, room)
-    // A gate that rises stays whole. Behind the stone it passes nobody sees it.
-    if (gate.rises)
-      for (const [upper, lower] of openingsAbove(level, gate, room, top - span - offset))
-        brush.rect(left - 20, upper, 40, lower - upper)
-    brush.clip()
-    const frame = gateFrame(level, gate)
-    // Nothing holds this frame up once the gate is open, so it goes together with it.
-    if (frame.loose && offset < span) {
-      brush.globalAlpha = 1 - state.gates[index]
-      gateLintel(gate, frame)
-      brush.globalAlpha = 1
-    }
-    if (offset) {
-      if (!frame.loose) light(left, top - room, 38, metal[channel] + '8a')
-      box(left - 16, top - 2, 32, 3, metal[channel], 2)
-    }
-    for (let segment = 0; segment < span / 23; segment++) {
-      const row = top - 23 - segment * 23 - offset
-      if (!gate.rises && row + 23 < top - room) break
-      gateSegment(left, row, channel)
-    }
-    if (gate.rises && offset) {
-      box(left - 15, top - span - offset, 30, 4, '#fff5b5', 1)
-      box(left - 15, top - span - offset + 4, 30, 2, metal[channel], 1)
-    }
-    if (offset > 0 && offset < room) {
-      light(left, top - offset, 30, metal[channel] + '90')
-      box(left - 15, top - offset - 3, 30, 3, '#fff5b5')
-    }
-    brush.restore()
+    // A plank swings around its pin, the others move by their own height at most.
+    const reach = gate.turns ? span + 24 : 42
+    still(
+      'gate',
+      index,
+      [amount],
+      left + Math.min(0, slides) - reach,
+      top - 2 * span - 24,
+      left + Math.max(0, slides) + reach,
+      top + (gate.sinks || gate.turns ? span : 0) + 34,
+      () => gateBody(level, gate, amount),
+    )
   }
   for (const [index, pad] of level.pads.entries()) {
     const { left, top, channel } = pad
@@ -1296,53 +1510,40 @@ function mechanisms(level, state) {
     if (state.active & (1 << channel)) light(left, top - 10, 45, color + '70')
     if (pad.lever) continue
     const load = state.loads[index] / (plateDwell + plateTravel)
-    buttonPad(pad, state.switches[index], load, padRoom(level, pad))
+    const stroke = state.switches[index]
+    still('button', index, [stroke, load], left - 44, top - 24, left + 44, top + 12, () =>
+      buttonPad(pad, stroke, load, padRoom(level, pad)),
+    )
   }
-  for (const { left, top: base, rise, angle, returned, channel, weight = 1 } of state.crates) {
-    const top = base - rise
+  for (const [index, crate] of state.crates.entries()) {
+    const { left, angle, returned } = crate
+    const top = crate.top - crate.rise
     // A crate that is back on its hatch fades in within a glow of the colour of the lever.
     const shown = returned ? Math.min(1, (state.ticks - returned) / 24) : 1
-    if (shown < 1) light(left, top - 23, 60, metal[channel] + 'a0')
-    brush.save()
-    brush.globalAlpha *= shown
-    brush.translate(left, top)
-    brush.rotate(angle)
-    brush.translate(-left, -top)
-    box(left - 23, top - 46, 46, 46, '#965628', 4, '#291d15', 3)
-    box(left - 18, top - 41, 36, 36, '#563620', 2, '#e6ab5e')
-    for (const dir of [-1, 1])
-      poly(
-        [
-          [left - 17 * dir, top - 39],
-          [left - 11 * dir, top - 39],
-          [left + 17 * dir, top - 7],
-          [left + 10 * dir, top - 7],
-        ],
-        '#d49d5b',
-      )
-    // Iron corners tell a heavy crate from an ordinary one.
-    if (weight > 1)
-      for (const x of [-1, 1])
-        for (const y of [-1, 1])
-          poly(
-            [
-              [23, 23],
-              [23, 6],
-              [15, 6],
-              [15, 15],
-              [6, 15],
-              [6, 23],
-            ].map(([across, down]) => [left + x * across, top - 23 + y * down]),
-            '#8fa3a6',
-            '#1c2729',
-            1.5,
-          )
-    for (const x of [-19, 15])
-      for (const y of [-42, -8]) box(left + x, top + y, 5, 5, '#ffc66d', 2, '#422409', 1)
-    brush.restore()
+    still('crate', index, [left, top, angle, shown], left - 62, top - 86, left + 62, top + 56, () =>
+      crateBody(crate, top, shown),
+    )
   }
   for (const [index, shaft] of (level.platforms || []).entries())
-    if (shaft.pool === undefined) platform(shaft, state.platforms[index].offset, deckRuns(shaft, state))
+    if (shaft.pool === undefined) {
+      const { offset } = state.platforms[index]
+      const active = deckRuns(shaft, state)
+      const { left, top } = deckAt(shaft, offset)
+      const { width } = shaft
+      const over = active ? Math.max(4, width * 0.12 + 2) : 4
+      const above = active ? width * 0.62 : 4
+      const lower = top + 24 + above
+      still(
+        'platform',
+        index,
+        [offset, active ? 1 : 0],
+        left - over,
+        top - above,
+        left + width + over,
+        lower,
+        () => platform(shaft, offset, active),
+      )
+    }
   for (const lift of level.lifts) {
     const top = liftTop(lift.top, state.ticks)
     box(lift.left, top, lift.width, 18, '#74471d', 3, '#161d16', 3)
@@ -1484,9 +1685,85 @@ function basin(shaft, offset, { left: from, width: shown }, time) {
   brush.restore()
 }
 
+// How far the jet of every fan reaches, for the thin slices of its haze and for its streaks.
+const slices = 14
+const streaksOf = (width) => Math.round(width / 9)
+const streakColumn = (left, width, streak) => left + 10 + ((streak * 37) % (width - 20))
+let jets = []
+// Whatever stands in the way shelters only what is right behind it, as in the physics.
+function jetHeights(level, state, fan, index, { left, top, width }) {
+  const jet = (jets[index] ||= newJet(level, fan, { left, width }))
+  const movers = (state.platforms || []).map(({ offset }) => offset)
+  if (fan.facing) {
+    movers.push(...state.gates)
+    for (const crate of state.crates) movers.push(crate.left, crate.top)
+  }
+  if (jet.movers?.length === movers.length && movers.every((value, place) => value === jet.movers[place]))
+    return jet
+  jet.movers = movers
+  const hatches = (level.platforms || []).map((shaft, place) => {
+    const deck = deckAt(shaft, state.platforms?.[place]?.offset || 0)
+    return [deck.left - fan.left, deck.left + shaft.width - fan.left, fan.top - deck.top - platformDepth]
+  })
+  const heightAt = (column, free) => {
+    if (!fan.facing) {
+      let height = free
+      for (const [from, to, distance] of hatches)
+        if (from <= column && to >= column && distance > 0) height = Math.min(height, distance)
+      return height
+    }
+    const across = fan.top + (fan.facing > 0 ? column - left : left + width - column)
+    let height = free
+    for (const ends of barriers(jet.nearby, state, across)) {
+      const [near, far] = ends.map((end) => (end - fan.left) * fan.facing).sort((one, other) => one - other)
+      if (far > 0.01) height = Math.min(height, Math.max(0, near))
+    }
+    return height
+  }
+  jet.heights = jet.columns.map((column, place) => heightAt(column, jet.free[place]))
+  return jet
+}
+// The stone around a fan never moves, so what it leaves free is worked out once for each column.
+function newJet(level, fan, { left, width }) {
+  const columns = []
+  for (let slice = 0; slice < slices; slice++) columns.push(left + ((slice + 0.5) * width) / slices)
+  for (let streak = 0; streak < streaksOf(width); streak++) columns.push(streakColumn(left, width, streak))
+  const crosses = (upper, lower) => lower >= fan.top && upper <= fan.top + width
+  const nearby = {
+    ...level,
+    floors: level.floors.filter((floor) => crosses(floor.top, floor.top + floor.depth)),
+    ramps: (level.ramps || []).filter((ramp) =>
+      crosses(Math.min(ramp.top, ramp.end), Math.max(ramp.top, ramp.end)),
+    ),
+  }
+  const free = columns.map((column) => {
+    let height = fan.reach * 1.12
+    if (fan.facing) return height
+    for (const floor of level.floors) {
+      const distance = fan.top - floor.top - floor.depth
+      const over = floor.left - fan.left <= column && floor.left + floor.width - fan.left >= column
+      if (over && distance > 0) height = Math.min(height, distance)
+    }
+    return height
+  })
+  return { columns, nearby, free }
+}
+// Thin slices that fade towards both edges, so the jet has no visible border.
+function haze({ left, top, width }, power, heights) {
+  for (let slice = 0; slice < slices; slice++) {
+    const strength = Math.sin((Math.PI * (slice + 0.5)) / slices)
+    const height = heights[slice]
+    const mist = brush.createLinearGradient(0, top, 0, top - height)
+    mist.addColorStop(0, 'rgba(201,255,240,' + 0.2 * strength * power + ')')
+    mist.addColorStop(0.7, 'rgba(201,255,240,' + 0.07 * strength * power + ')')
+    mist.addColorStop(1, 'transparent')
+    brush.fillStyle = mist
+    brush.fillRect(left + (slice * width) / slices, top - height, width / slices, height)
+  }
+}
 // The blades flicker in the grille while streaks climb the jet and slow down with it.
-function breeze(level, state, fan, { left, top, width }, time, { power, turn }) {
-  const { reach } = fan
+function breeze(level, state, fan, index, shape, time, { power, turn }) {
+  const { left, top, width } = shape
   const middle = left + width / 2
   for (let blade = 0; blade < 5; blade++) {
     const angle = fan.channel === undefined ? time * 21 : turn
@@ -1494,54 +1771,18 @@ function breeze(level, state, fan, { left, top, width }, time, { power, turn }) 
     box(middle + side * (width / 2 - 14) - 5, top + 2, 10, 4, side > 0 ? '#8fb3ad' : '#55736f', 2)
   }
   if (power < 0.02) return
-  // Whatever stands in the way shelters only what is right behind it, as in the physics.
-  const hatches = (level.platforms || []).map((shaft, index) => ({
-    ...deckAt(shaft, state.platforms?.[index]?.offset || 0),
-    width: shaft.width,
-    depth: platformDepth,
-  }))
-  const blocks = [...level.floors, ...hatches].map((floor) => {
-    const right = floor.left + floor.width
-    const bottom = floor.top + floor.depth
-    return [floor.left - fan.left, right - fan.left, fan.top - bottom]
-  })
-  function heightAt(column) {
-    if (!fan.facing)
-      return Math.min(
-        reach * 1.12,
-        ...blocks
-          .filter(([from, to, distance]) => from <= column && to >= column && distance > 0)
-          .map(([, , distance]) => distance),
-      )
-    const across = fan.top + (fan.facing > 0 ? column - left : left + width - column)
-    return Math.min(
-      reach * 1.12,
-      ...barriers(level, state, across)
-        .map((ends) => ends.map((end) => (end - fan.left) * fan.facing).sort((near, far) => near - far))
-        .filter(([, far]) => far > 0.01)
-        .map(([near]) => Math.max(0, near)),
-    )
-  }
+  const { heights } = jetHeights(level, state, fan, index, shape)
+  const reaches = heights.slice(0, slices)
+  still('haze', index, [power, ...reaches], left, top - Math.max(1, ...reaches), left + width, top, () =>
+    haze(shape, power, reaches),
+  )
   brush.save()
-  // Thin slices that fade towards both edges, so the jet has no visible border.
-  const slices = 14
-  for (let slice = 0; slice < slices; slice++) {
-    const strength = Math.sin((Math.PI * (slice + 0.5)) / slices)
-    const height = heightAt(left + ((slice + 0.5) * width) / slices)
-    const haze = brush.createLinearGradient(0, top, 0, top - height)
-    haze.addColorStop(0, 'rgba(201,255,240,' + 0.2 * strength * power + ')')
-    haze.addColorStop(0.7, 'rgba(201,255,240,' + 0.07 * strength * power + ')')
-    haze.addColorStop(1, 'transparent')
-    brush.fillStyle = haze
-    brush.fillRect(left + (slice * width) / slices, top - height, width / slices, height)
-  }
   brush.lineCap = 'round'
-  const count = Math.round(width / 9)
-  for (let streak = 0; streak < count; streak++) {
+  for (let streak = 0; streak < streaksOf(width); streak++) {
     const phase = (time * (0.42 + ((streak * 7) % 5) * 0.05) + streak * 0.383) % 1
     const climb = 1 - (1 - phase) ** 1.6
-    const column = left + 10 + ((streak * 37) % (width - 20))
-    const height = heightAt(column)
+    const column = streakColumn(left, width, streak)
+    const height = heights[slices + streak]
     const lower = top - 8 - climb * (height - 12)
     const long = 10 + 22 * (1 - phase)
     const sway = 3 * Math.sin(time * 5 + streak * 2 + phase * 7)
@@ -1644,31 +1885,55 @@ function lean(actor, role, time) {
   return last.angle
 }
 
+// A restart online and every redraw of the editor bring a new object, which often holds the same level.
+let drawn = ''
+function follow(level) {
+  const content = JSON.stringify(level)
+  if (!cached || content !== drawn) base(level)
+  cached = level
+  drawn = content
+}
+
 export function render(level, state, me, time, effects) {
   if (!state) return
-  if (cached !== level) base(level)
+  if (cached !== level) follow(level)
+  allowance = 2
   brush.drawImage(backdrop, 0, 0)
+  brush.beginPath()
   for (let count = 0; count < 36; count++) {
     const left = (count * 361 + Math.cos(time + count) * 12) % 1200
     const top = 680 - ((time * 12 + count * 193) % 680)
-    box(left, top, 2, 2, '#ffea8b99', 1)
+    brush.roundRect(left, top, 2, 2, 1)
   }
+  brush.fillStyle = '#ffea8b99'
+  brush.fill()
   const pools = poolsAt(level, state)
-  level.pools.forEach((spot) => pool(spot, time, isDeep(level, spot)))
+  level.pools.forEach((spot, index) => {
+    const { left, top, width } = spot
+    const deep = isDeep(level, spot)
+    const lower = deep ? 684 : top + 21
+    still('pool', index, [0], left - 3, top - 19, left + width + 3, lower, () => poolBody(spot, deep))
+    ripples(spot, time)
+  })
   let next = level.pools.length
   for (const [index, shaft] of (level.platforms || []).entries())
     if (shaft.pool !== undefined) basin(shaft, state.platforms[index].offset, pools[next++], time)
   level.exits.forEach((spot, role) => door(spot, role, state.players[role].door, time))
   level.fans?.forEach((fan, index) =>
     atFan(fan, (shape) =>
-      breeze(level, state, fan, shape, time, state.fans?.[index] || { power: 1, turn: 0 }),
+      breeze(level, state, fan, index, shape, time, state.fans?.[index] || { power: 1, turn: 0 }),
     ),
   )
   mechanisms(level, state)
-  for (const spot of level.pools) if (isDeep(level, spot)) overDeep(spot, time)
+  for (const [index, spot] of level.pools.entries()) {
+    if (!isDeep(level, spot)) continue
+    const { left, top, width } = spot
+    still('veil', index, [0], left, top - 2, left + width, 681, () => veil(spot))
+    ripples(spot, time)
+  }
   for (const [index, pad] of level.pads.entries()) {
     if (pad.lever)
-      lever(pad, state.switches[index], state.leverTicks[index], state.latches & (1 << pad.channel))
+      lever(pad, index, state.switches[index], state.leverTicks[index], state.latches & (1 << pad.channel))
   }
   level.gems.forEach((spot, index) => {
     if (!(state.found & (1 << index))) gem(spot, time)
@@ -1723,7 +1988,11 @@ export function render(level, state, me, time, effects) {
     brush.restore()
   }
   // In front of the characters, or a pushing snout would cover the ball.
-  for (const ball of state.balls || []) stoneBall(ball)
+  for (const [index, ball] of (state.balls || []).entries()) {
+    const { left, top, angle, grade = 0, grounded } = ball
+    const pose = [left, top, angle, grade, grounded ? 1 : 0]
+    still('ball', index, pose, left - 24, top - 36, left + 24, top + 14, () => stoneBall(ball))
+  }
   if (state.dead >= 0) defeat(state.players[state.dead], state.dead, time - effects.deathAt, time)
   for (const actor of state.players) {
     if (actor.pool >= 0 && actor.depth > 0) surface(pools[actor.pool], actor, time)
