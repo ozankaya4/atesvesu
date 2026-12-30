@@ -126,6 +126,67 @@ test('a platform never crushes a player or crate below or a rider under a ceilin
     assert.ok(rider.top - actorHeight >= 450 - 0.01)
   })
 })
+test('a sinking platform pushes a shoulder out from below its edge unless stone is in the way', () => {
+  const beside = (extra = {}) => scene({ pads: [pad], platforms: [{ ...shaft, travel: 70 }], ...extra })
+  const settle = (level, left) => {
+    const state = begin(level)
+    Object.assign(state.players[0], { left })
+    run(level, state, 200)
+    return state
+  }
+  const { left, width: span } = shaft
+  for (const inside of [2, 10, 20]) {
+    for (const [side, edge] of [
+      [-1, left],
+      [1, left + span],
+    ]) {
+      const state = settle(beside(), edge - side * inside + side * actorRadius)
+      assert.equal(state.platforms[0].offset, 70)
+      assert.ok((state.players[0].left - edge) * side >= actorRadius - 0.01)
+      assert.equal(state.players[0].top, 640)
+    }
+    // Between a wall and the platform there is no room, so the platform waits.
+    const wall = { left: left - 40, top: 500, width: 17, depth: 140 }
+    const walled = settle(beside({ floors: [...beside().floors, wall] }), left + inside - actorRadius)
+    assert.ok(walled.platforms[0].offset < 70)
+    assert.equal(walled.players[0].left, left + inside - actorRadius)
+  }
+})
+
+test('a sinking platform never pushes anyone up a slope, off a ledge or off a button', () => {
+  // The slope beside the edge leads down to the way below the platform, and the feet slide clear by themselves.
+  const slope = scene({
+    pads: [pad],
+    platforms: [{ ...shaft, travel: 112 }],
+    floors: [...scene().floors, { left: 200, top: 600, width: 150, depth: 40 }],
+    ramps: [{ left: 350, top: 600, width: 100, end: 640 }],
+  })
+  for (let left = 352; left <= 412; left += 4)
+    for (const keys of [0, 1, 2]) {
+      const state = begin(slope)
+      Object.assign(state.players[0], { left, top: 600 + (left - 350) * 0.4, grounded: true })
+      Object.assign(state.players[1], { left: 120 })
+      run(slope, state, 60, [0, 0])
+      run(slope, state, 500, [keys, 0])
+      assert.ok(state.platforms[0].offset === 112 || state.players[0].left > 412, left + ' with ' + keys)
+    }
+  const ledge = scene({
+    pads: [pad],
+    platforms: [{ ...shaft, travel: 70 }],
+    floors: [...scene().floors, { left: 396, top: 600, width: 200, depth: 40 }],
+  })
+  const state = begin(ledge)
+  Object.assign(state.players[0], { left: 402, top: 600 })
+  run(ledge, state, 200)
+  assert.equal(state.players[0].left, 402)
+  const button = scene({ pads: [{ ...pad, left: 404 }], platforms: [{ ...shaft, travel: 70 }] })
+  const other = begin(button)
+  Object.assign(other.players[0], { left: 404 })
+  Object.assign(other.players[1], { left: 900 })
+  run(button, other, 300)
+  assert.equal(other.players[0].left, 404)
+})
+
 test('platform sides and undersides are solid', () => {
   const level = scene({ platforms: [{ ...shaft, top: 590 }] })
   const state = begin(level)

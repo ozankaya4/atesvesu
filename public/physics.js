@@ -3,6 +3,7 @@ import {
   moveMachines,
   covers,
   covered,
+  deckRuns,
   updraft,
   sidewind,
   along,
@@ -221,11 +222,8 @@ function footingAt(level, { left, top }, spot) {
     .filter((height) => Math.abs(height - top) <= gateReach)
     .sort((one, other) => one - other)[0]
 }
-// Whether a player pushed out on this side finds a place there, and not in a pool that kills them.
-function hasWayOut(level, state, gate, player, role, side) {
-  const spot = gate.left + side * gateReach
-  // A gate that comes down on a head leaves no way up a slope. One that comes up from below does.
-  const feet = (gate.sinks && footingAt(level, player, spot)) || player.top
+// Whether a player pushed out to this spot finds a place there, and not in a pool that kills them.
+function hasWayOut(level, state, player, role, side, spot, feet = player.top) {
   const inTheWay = (height) =>
     barriers(level, state, height, player).some(
       ([left, right]) => left < spot + actorRadius - 0.01 && right > spot - actorRadius + 0.01,
@@ -301,7 +299,52 @@ function gatePush(level, state, role) {
     const offset = player.left - gate.left
     // Right in the middle chance decides. The page and the server draw the same lot from the clock.
     const nearer = Math.abs(offset) > 0.5 ? Math.sign(offset) : (state.ticks * 40503) & 64 ? 1 : -1
-    return [nearer, -nearer].find((side) => hasWayOut(level, state, gate, player, role, side)) || 0
+    const free = (side) => {
+      const spot = gate.left + side * gateReach
+      // A gate that comes down on a head leaves no way up a slope. One that comes up from below does.
+      const feet = (gate.sinks && footingAt(level, player, spot)) || undefined
+      return hasWayOut(level, state, player, role, side, spot, feet)
+    }
+    return [nearer, -nearer].find(free) || 0
+  }
+  return 0
+}
+// Whether these feet can go aside to this spot on level stone. On a slope they slide by themselves.
+function levelPath(level, { left, top }, spot) {
+  const [from, to] = [Math.min(left, spot) - actorRadius, Math.max(left, spot) + actorRadius]
+  return (
+    level.floors.some(
+      (floor) =>
+        Math.abs(floor.top - top) < 0.01 && covers(floor, left, actorRadius - 0.01) && covers(floor, spot),
+    ) &&
+    !(level.ramps || []).some(
+      (ramp) =>
+        !ramp.ceiling &&
+        ramp.left < to &&
+        ramp.left + ramp.width > from &&
+        Math.min(ramp.top, ramp.end) < top - 0.01 &&
+        Math.max(ramp.top, ramp.end) > top - actorHeight,
+    )
+  )
+}
+// The side to which a platform on its way down pushes whoever stands with a shoulder below its edge, or 0.
+// Farther in, on a slope or without firm ground beside them it waits.
+function deckPush(level, state, role) {
+  const player = state.players[role]
+  if (!player.grounded) return 0
+  for (const [index, shaft] of (level.platforms || []).entries()) {
+    const goal = deckRuns(shaft, state) ? shaft.travel : 0
+    const { offset } = state.platforms[index]
+    const gap = player.top - actorHeight - shaft.top - offset - platformDepth
+    if (shaft.sideways || goal <= offset || gap < -0.01 || gap >= Math.min(1, goal - offset)) continue
+    const missing = {
+      '-1': player.left + actorRadius - shaft.left,
+      1: shaft.left + shaft.width - player.left + actorRadius,
+    }
+    const side = missing[-1] < missing[1] ? -1 : 1
+    if (missing[side] <= 0.01 || missing[side] > 2 * actorRadius) continue
+    const spot = player.left + side * missing[side]
+    if (levelPath(level, player, spot) && hasWayOut(level, state, player, role, side, spot)) return side
   }
   return 0
 }
@@ -1274,7 +1317,7 @@ function motion(level, state, role, keys, tracks) {
   if (direction && direction * player.horizontal >= 0) player.face = direction
   resistance(level, state, role, direction)
   if (riding?.fixed) player.slope = -tilt * player.face * 0.38
-  const pushed = gatePush(level, state, role)
+  const pushed = gatePush(level, state, role) || deckPush(level, state, role)
   if (pushed) player.horizontal = pushed * Math.max(speed, player.horizontal * pushed)
   const start = player.left
   const carrier =
