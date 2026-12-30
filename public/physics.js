@@ -817,6 +817,9 @@ function returnCrates(level, state) {
     Object.assign(box, still, { left, top, returned: state.ticks })
   }
 }
+// The part of their walking pace that is left to one who pushes a crate alone, and to two who push together.
+const lonePace = 0.58
+const jointPace = 0.85
 // How hard the players push each crate. Crates that touch pass the push on, so a line of them moves as one,
 // only slower. `line` counts the crates that move together.
 function pushesOn({ crates, players }) {
@@ -951,8 +954,9 @@ function moveCrates(level, state, tracks) {
       const friction = push ? 0.042 : followed ? loose : 0.22 + (loose - 0.22) * slide
       box.horizontal = approach(
         box.horizontal,
-        ((speed * 0.58) / Math.sqrt(line)) * Math.sign(push) + drift,
-        friction * Math.max(1, Math.abs(push)),
+        ((speed * (Math.abs(push) > 1 ? jointPace : lonePace)) / Math.sqrt(line)) * Math.sign(push) + drift,
+        // No quicker than feet get going, or the crate runs away from the hands and stops again.
+        friction,
       )
       if (slide) box.horizontal = clamp(box.horizontal + slope, -3, 3)
     }
