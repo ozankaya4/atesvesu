@@ -146,8 +146,10 @@ function forget() {
   jets = []
 }
 // A phone may empty the pictures of a page that is out of sight. Paint them again when it comes back.
-document.addEventListener('visibilitychange', () => {
+// The picture of the hall has to be read again first, or Safari paints nothing in its place.
+document.addEventListener('visibilitychange', async () => {
   if (document.hidden) return
+  await hall.decode().catch(() => {})
   cached = null
   gemStrips.fill(null)
 })
