@@ -4744,8 +4744,8 @@ export const designs = [
       { left: 0, top: 561, width: 68, channel: 3, sideways: true, travel: -68 },
     ],
     swings: [
-      { top: 36, center: 376, width: 107, drop: 127, start: 0, limit: 0.35 },
-      { top: 161, center: 762, width: 107, drop: 104, start: 0, limit: 0.35 },
+      { top: 36, center: 376, width: 107, drop: 127, start: 0 },
+      { top: 161, center: 762, width: 107, drop: 104, start: 0 },
     ],
     fans: [],
     seesaws: [],

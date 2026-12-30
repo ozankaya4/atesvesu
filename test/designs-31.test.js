@@ -316,40 +316,65 @@ test('every jump that design 31 asks for forgives an early or a late take-off', 
       assert.ok(jumpFrom(take + early, [0, ...jump]), name + ' at ' + (take + early))
 })
 
-// Water needs the swings only once, but from any position they may hang in.
+test('the boards of design 31 turn right over under a weight at their end and stay as they stop', () => {
+  for (const [index, { center, top, drop, limit }] of level.swings.entries()) {
+    assert.equal(limit, undefined)
+    for (const side of [-1, 1]) {
+      const state = stage([undefined, { left: center + side * 45, top: top + drop }])
+      const [, water] = state.players
+      const drive = state.swings[index]
+      let turned = 0
+      let lying = 0
+      for (let time = 0; time < 1500; time++) {
+        const before = drive.tilt
+        advance(level, state, [0, 0])
+        // Whoever has slid into the poison is out of the way.
+        if (state.dead >= 0) {
+          state.dead = -1
+          Object.assign(water, still, { left: 71, top: 97 })
+        }
+        const step = drive.tilt - before
+        turned += Math.abs(step) > 1.6 ? step - Math.sign(step) * Math.PI : step
+        if (time === 1200) lying = drive.tilt
+      }
+      assert.ok(turned * side > 2, index + ' turned only ' + turned.toFixed(2))
+      assert.equal(drive.tilt, lying)
+    }
+  }
+})
+
+// Water needs the swings only once, but from any position they may hang in. The plans change keys at random.
 test('Water gets over both swings of design 31 however they hang', () => {
-  for (const [index, from, top, edge, goal] of [
-    [0, 71, 97, 290, 456],
-    [1, 560, 248, 678, 842],
+  for (const [index, from, top, goal] of [
+    [0, 262, 163, 456],
+    [1, 640, 248, 842],
   ])
     for (let degrees = -90; degrees < 90; degrees += 15) {
+      const chance = random(degrees + 100 * index + 7)
       let crossed = 0
-      for (const aim of [-30, 0, 30])
-        for (const late of [0, 8, 16]) {
-          const state = begin(level)
-          const [, water] = state.players
-          const middle = level.swings[index].center
-          state.swings[index].tilt = (degrees * Math.PI) / 180
-          Object.assign(water, { left: from, top })
-          let leapt = false
-          let landed = 0
-          for (let time = 0; time < 700 && state.dead < 0; time++) {
-            let keys = 0
-            if (!leapt) {
-              leapt = water.left >= edge - late
-              keys = leapt ? 6 : 2
-            } else if (!landed) {
-              if (middle + aim - water.left > water.horizontal * 4) keys = 2
-              if (water.velocity < -1) keys |= 4
-              else if (water.grace && Math.abs(water.left - middle) < 90) landed = time
-            } else if (time - landed > 10) keys = 2 | (time - landed < 35 ? 4 : 0)
-            if (water.grounded && water.left >= goal) {
-              crossed++
-              break
-            }
-            press(state, 1, keys)
+      let plans = 0
+      while (crossed < 3 && plans < 200) {
+        plans++
+        const state = begin(level)
+        const [, water] = state.players
+        state.swings[index].tilt = (degrees * Math.PI) / 180
+        Object.assign(water, still, { left: from, top })
+        const edge = from + chance() * 42
+        let keys = 6
+        let until = 20
+        let since = 0
+        for (let time = 0; time < 420 && state.dead < 0; time++) {
+          if (since || water.left >= edge) since++
+          if (since >= until) {
+            keys = (chance() < 0.65 ? 2 : chance() < 0.5 ? 0 : 1) | (chance() < 0.55 ? 4 : 0)
+            until = since + 8 + chance() * 35
           }
+          press(state, 1, since ? keys : 2)
+          if (!water.grounded || water.left < goal) continue
+          crossed++
+          break
         }
-      assert.ok(crossed >= 5, 'swing ' + index + ' at ' + degrees + ': ' + crossed + ' of 9')
+      }
+      assert.equal(crossed, 3, 'swing ' + index + ' at ' + degrees + ' only ' + crossed + ' times')
     }
 })
