@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validate } from '../admin/model.js'
 import { begin, advance, actorHeight } from '../public/physics.js'
+import { plankCorners, platformDepth, turnedDeck } from '../public/machines.js'
 import { design, player } from './play.js'
 
 const [purple, green, blue, white] = [1, 2, 4, 5]
@@ -161,6 +162,8 @@ test('design 30 can be finished with every gem', () => {
 function jump(level, role, direction, [left, top], from, { active = gate, ...later } = {}) {
   const state = begin(level)
   state.latches = active
+  // What the levers have turned lies in its place already.
+  state.gates = level.gates.map(({ channel }) => Number(!!(active & (1 << channel))))
   Object.assign(state.players[1 - role], { left: level.exits[1 - role].left, top: 668 })
   const actor = Object.assign(state.players[role], { left, top })
   const steer = direction > 0 ? 2 : 1
@@ -397,4 +400,72 @@ test('the lift of design 30 does not crush whoever stands below it', () => {
   until(0, 0, ({ top }) => top === 470)
   assert.equal(level.platforms[1].channel, blue)
   assert.equal(level.platforms[0].channel, purple)
+})
+
+test('the three gates of design 30 turn anticlockwise and fill the gap beside them', () => {
+  const level = design(30)
+  // The gap: from the outer edge of the hanging gate to the stone on the right, right below the stone above.
+  const gaps = [
+    [861, 960, 256],
+    [405, 508, 455],
+    [664, 766, 457],
+  ]
+  assert.deepEqual(
+    level.gates.map(({ channel }) => channel),
+    [green, white, white],
+  )
+  for (const [index, [from, to, ceiling]] of gaps.entries()) {
+    const gate = level.gates[index]
+    assert.ok(gate.turns && !gate.slant)
+    const { left, top, width } = turnedDeck(gate)
+    assert.deepEqual([left, left + width, top], [from, to, ceiling])
+    const stoneAt = (across, down) =>
+      level.floors.some(
+        (floor) =>
+          across > floor.left &&
+          across < floor.left + floor.width &&
+          down > floor.top &&
+          down < floor.top + floor.depth,
+      )
+    for (let across = from + 1; across < to; across += 4) {
+      assert.ok(stoneAt(across, ceiling - 1), 'no stone above ' + across)
+      for (let down = ceiling + 1; down < ceiling + platformDepth; down += 4)
+        assert.ok(!stoneAt(across, down), 'stone in the gap at ' + across + ',' + down)
+    }
+    assert.ok(stoneAt(to + 1, ceiling + platformDepth / 2))
+    // The lower end comes out on the right and rises from there on.
+    const ends = [0, 0.25, 0.5, 0.75, 1].map((amount) => plankCorners(gate, amount)[2])
+    for (let step = 1; step < ends.length; step++)
+      assert.ok(ends[step][0] > ends[step - 1][0] && ends[step][1] < ends[step - 1][1])
+  }
+})
+
+test('the turning gates of design 30 wedge in nobody who jumps below them or leans against them', () => {
+  const lever = 1 << white
+  // From the tops of the two hills below, at any moment while the partner throws the white lever.
+  for (const [index, spots, top] of [
+    [1, [470, 486, 502], 578],
+    [2, [700, 716, 732], 604],
+  ])
+    for (const left of spots)
+      for (let delay = 0; delay <= 40; delay += 8)
+        for (const keys of [4, 5, 6]) {
+          const { state, tick } = player(design(30))
+          Object.assign(state.players[0], { left: 1130, top: 232 })
+          Object.assign(state.players[1], { left, top })
+          for (let time = 0; time < 200; time++) {
+            if (time === delay) state.latches ^= lever
+            tick([0, time < 60 ? keys : 0])
+          }
+          assert.equal(state.gates[index], 1, 'from ' + left + ' after ' + delay + ' with ' + keys)
+        }
+  // Water comes back from the lava, and the green gate is shut. It pushes Water aside, but not into the lava.
+  const { state, tick, wait } = player(design(30))
+  const water = Object.assign(state.players[1], { left: 930, top: 383 })
+  for (let time = 0; time < 60; time++) tick([0, 1])
+  assert.ok(water.left < 900, String(water.left))
+  state.latches |= gate
+  wait(120)
+  assert.equal(state.gates[0], 1)
+  assert.ok(water.left < 940 && water.top === 383, water.left + ',' + water.top)
 })

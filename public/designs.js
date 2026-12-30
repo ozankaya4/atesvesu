@@ -4408,7 +4408,7 @@ export const designs = [
       { left: 608, top: 534, width: 56, depth: 12 },
       { left: 56, top: 335, width: 11, depth: 48 },
       { left: 1160, top: 484, width: 40, depth: 21 },
-      { left: 828, top: 241, width: 237, depth: 19 },
+      { left: 828, top: 241, width: 237, depth: 15 },
       { left: 960, top: 151, width: 147, depth: 21 },
       { left: 566, top: 497.4065934065934, width: 20, depth: 16.995468449076725 },
       { left: 243, top: 540, width: 162, depth: 12 },
@@ -4541,9 +4541,9 @@ export const designs = [
     seesaws: [],
     pulleys: [],
     gates: [
-      { left: 877, top: 335, channel: 2, length: 75 },
-      { left: 421, top: 552, channel: 5, length: 97 },
-      { left: 680, top: 552, channel: 5, length: 95 },
+      { left: 872, top: 355, channel: 2, length: 99, turns: true },
+      { left: 416, top: 558, channel: 5, length: 103, turns: true },
+      { left: 675, top: 559, channel: 5, length: 102, turns: true },
     ],
     pads: [
       { left: 41, top: 60, channel: 1, lever: false, rest: 0 },
