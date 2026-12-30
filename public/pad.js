@@ -1,0 +1,54 @@
+// The touch buttons. Every touch event names all the fingers that are still down, and the keys are read from
+// that list each time. So a finger whose end was never reported cannot hold a button for longer than that.
+export class Pad {
+  constructor(root, changed) {
+    this.root = root
+    this.changed = changed
+    this.buttons = [...root.querySelectorAll('button')]
+    this.touched = 0
+    this.pointers = new Map()
+    const touches = 'ontouchstart' in window
+    for (const name of touches ? ['touchstart', 'touchmove', 'touchend', 'touchcancel'] : [])
+      document.addEventListener(name, (event) => this.read(event), { capture: true, passive: false })
+    root.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'touch' && touches) return
+      event.preventDefault()
+      this.pointers.set(event.pointerId, this.keyOf(event.target, event.clientX))
+      this.update()
+    })
+    for (const name of ['pointerup', 'pointercancel'])
+      window.addEventListener(name, (event) => this.pointers.delete(event.pointerId) && this.update(), true)
+    root.addEventListener('contextmenu', (event) => event.preventDefault())
+  }
+  // A thumb may slide from one direction to the other without letting go, but never onto the jump.
+  keyOf(target, left) {
+    const button = target.closest?.('#pad button')
+    if (!button || !this.root.contains(button)) return 0
+    const key = Number(button.dataset.key)
+    if (key === 4) return key
+    const [back, forth] = this.buttons.map((control) => control.getBoundingClientRect())
+    return left < (back.right + forth.left) / 2 ? 1 : 2
+  }
+  read(event) {
+    // Without this a long press selects text and brings up the magnifier.
+    if (event.cancelable && this.root.parentElement.contains(event.target)) event.preventDefault()
+    this.touched = 0
+    for (const touch of event.touches) this.touched |= this.keyOf(touch.target, touch.clientX)
+    this.update()
+  }
+  get keys() {
+    let keys = this.touched
+    for (const key of this.pointers.values()) keys |= key
+    return keys
+  }
+  update() {
+    for (const button of this.buttons)
+      button.classList.toggle('pressed', !!(this.keys & Number(button.dataset.key)))
+    this.changed()
+  }
+  clear() {
+    this.touched = 0
+    this.pointers.clear()
+    this.update()
+  }
+}

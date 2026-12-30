@@ -113,6 +113,17 @@ async function open({ delay = 0, script, watch, faults = [], ...options } = {}) 
   await page.goto(origin)
   return page
 }
+const phone = { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }
+// Every mask of keys that the page sends.
+function noteKeys() {
+  window.keys = []
+  const original = WebSocket.prototype.send
+  WebSocket.prototype.send = function (text) {
+    const packet = JSON.parse(text)
+    if (packet.type === 'input') window.keys.push(packet.keys)
+    return original.call(this, text)
+  }
+}
 // From the menu to the ways to play the first level.
 async function choose(page) {
   await click(page, 'map')
@@ -530,17 +541,127 @@ const scenarios = {
     assert.ok(pushed.length > 2 && frames.at(-1)[2].left < 573, pushed.length + ' frames')
     assert.ok(Math.max(...pushed) < 32, 'a gap of ' + Math.max(...pushed))
   },
-  'a touch screen explains the shared keyboard and still lets one in': async () => {
-    const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
-    await playHere(page)
-    await visible(page, '[data-action=keyboard1]')
-    await page.locator('dialog [data-action=invite1]').click()
-    await visible(page, '[data-action=create]')
-    await click(page, 'map')
+  'a phone offers no shared keyboard until a key is pressed': async () => {
+    const page = await open(phone)
+    await choose(page)
+    await visible(page, '[data-action=invite1]')
+    await visible(page, '[data-action=match1]')
+    assert.equal(await page.locator('[data-action=local1]').count(), 0)
+    await click(page, 'close')
+    await page.keyboard.press('KeyA')
     await click(page, 'stone1')
     await click(page, 'local1')
-    await click(page, 'keyboard1')
     await visible(page, '#game')
+  },
+  'a phone held upright asks to be turned, whatever is on the screen': async () => {
+    const page = await open(phone)
+    const turned = (width, height) => page.setViewportSize({ width, height })
+    const notice = page.locator('#turn')
+    assert.equal(await notice.isVisible(), false)
+    await turned(390, 844)
+    await visible(page, '#turn')
+    await turned(844, 390)
+    await choose(page)
+    await turned(390, 844)
+    await visible(page, '#turn')
+    assert.equal(await page.locator('dialog').isVisible(), false)
+    await turned(844, 390)
+    await visible(page, '[data-action=invite1]')
+    const desktop = await open({ viewport: { width: 600, height: 900 } })
+    assert.equal(await desktop.locator('#turn').isVisible(), false)
+  },
+  'a long press on a phone selects nothing in the game': async () => {
+    const [host] = await pair(phone)
+    const ends = await host.evaluate(() =>
+      ['#pad button', '#game', '#playfield'].map((selector) => {
+        const target = document.querySelector(selector)
+        const touch = new Touch({ identifier: 7, target, clientX: 5, clientY: 5 })
+        const event = new TouchEvent('touchstart', { touches: [touch], bubbles: true, cancelable: true })
+        return target.dispatchEvent(event)
+      }),
+    )
+    assert.deepEqual(ends, [false, false, false])
+    assert.equal(
+      await host.evaluate(() => getComputedStyle(document.querySelector('#hud')).userSelect),
+      'none',
+    )
+  },
+  'a finger whose end is never reported holds a button only until the next touch': async () => {
+    const [host] = await pair({ ...phone, script: noteKeys })
+    await wait(1500)
+    const keys = () => host.evaluate(() => window.keys.at(-1))
+    // Only the fingers named here are down.
+    const touch = (type, ...fingers) =>
+      host.evaluate(
+        ([name, list]) => {
+          const buttons = document.querySelectorAll('#pad button')
+          const touches = list.map(([identifier, index, over = index]) => {
+            const { left, top, width } = buttons[over].getBoundingClientRect()
+            return new Touch({
+              identifier,
+              target: buttons[index],
+              clientX: left + width / 2,
+              clientY: top + width / 2,
+            })
+          })
+          const target = touches.at(-1)?.target || buttons[0]
+          target.dispatchEvent(new TouchEvent(name, { touches, bubbles: true, cancelable: true }))
+        },
+        [type, fingers],
+      )
+    await touch('touchstart', [1, 0])
+    assert.equal(await keys(), 1)
+    // The first finger is gone without a word.
+    await touch('touchstart', [2, 1])
+    assert.equal(await keys(), 2)
+    await touch('touchstart', [2, 1], [3, 2])
+    assert.equal(await keys(), 6)
+    await touch('touchend', [2, 1])
+    assert.equal(await keys(), 2)
+    // The thumb slides over to the other direction, and away from it onto the jump.
+    await touch('touchmove', [2, 1, 0])
+    assert.equal(await keys(), 1)
+    await touch('touchmove', [2, 1, 2])
+    assert.equal(await keys(), 2)
+    await touch('touchcancel')
+    assert.equal(await keys(), 0)
+    assert.equal(await host.locator('#pad .pressed').count(), 0)
+  },
+  'a mouse can hold the buttons of a narrow window': async () => {
+    const [host] = await pair({ viewport: { width: 690, height: 420 }, script: noteKeys })
+    await wait(1500)
+    const box = await host.locator('#pad button').nth(1).boundingBox()
+    await host.mouse.move(box.x + 20, box.y + 20)
+    await host.mouse.down()
+    assert.equal(await host.evaluate(() => window.keys.at(-1)), 2)
+    await host.mouse.move(300, 100)
+    await host.mouse.up()
+    assert.equal(await host.evaluate(() => window.keys.at(-1)), 0)
+  },
+  'a line that dies without a word is dialled again, and the keys work': async () => {
+    const lines = []
+    const host = await open()
+    // The first line of the guest goes silent on demand. Nobody is told that it is closed.
+    const guest = await open()
+    await guest.routeWebSocket(/\/play$/, (client) => {
+      const line = { dead: false }
+      lines.push(line)
+      const server = client.connectToServer()
+      client.onMessage((message) => line.dead || server.send(message))
+      server.onMessage((message) => line.dead || client.send(message))
+      client.onClose(() => {})
+      server.onClose((code) => line.dead || client.close({ code }))
+    })
+    await guest.goto(await invite(host))
+    await Promise.all([visible(host, '#game'), visible(guest, '#game')])
+    await wait(1500)
+    lines[0].dead = true
+    for (let turn = 0; turn < 80 && lines.length < 2; turn++) await wait(100)
+    assert.equal(lines.length, 2)
+    await visible(guest, '#game')
+    await wait(1500)
+    await guest.keyboard.down('KeyD')
+    await guest.waitForFunction(() => document.querySelector('#found')?.innerText[0] === '1')
   },
   'blocked site data leaves the game playable': async () => {
     const faults = []

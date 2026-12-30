@@ -56,13 +56,6 @@ export function options(wasd, sound, musical, fireWasd, mode) {
     ${button('music', 'Müzik <b>' + (musical ? 'Açık' : 'Kapalı') + '</b>', musical ? 'music' : 'volume-x', 'tool wide')}
     ${button('close', 'Tamam', 'check')}`
 }
-export function keyboardNeeded(id) {
-  return `<h2>Bu mod için klavye gerekiyor</h2>
-    <p>İki oyuncu aynı klavyeyi paylaşır. Telefondan oynamak için arkadaşını davet et, ikinizde de ekran tuşları çıkar.</p>
-    ${button('invite' + id, 'Arkadaşını Davet Et', 'users-round')}
-    ${button('keyboard' + id, 'Klavyem Var, Başla', 'keyboard', 'big alt')}
-    ${button('close', 'Geri', 'arrow-left', 'minor')}`
-}
 export function help() {
   return `<h2>Nasıl oynanır?</h2>
   <p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>
@@ -137,13 +130,14 @@ export function tree(scores, inRoom, local) {
       .join('')}</div>`
 }
 // Two players who are already together skip this and start at once.
-export function levelDetails(id, record) {
+// Two can share a keyboard only where there is one.
+export function levelDetails(id, record, shared) {
   const level = course(id)
   return `<h2>${id}. ${level.name}</h2>
     <div class="row facts"><span>${kindNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</span>
     ${finished(record) ? '<span class="meter">En iyi süre &nbsp; ' + formatTime(record.ticks) + ' · ' + record.rank + '</span>' : ''}</div>
     ${button('invite' + id, 'Arkadaşını Davet Et', 'users-round')}
-    ${button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt')}
+    ${shared ? button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt') : ''}
     ${button('match' + id, 'Rastgele Eşleş', 'shuffle', 'big alt')}
     ${button('close', 'Geri', 'arrow-left', 'minor')}`
 }

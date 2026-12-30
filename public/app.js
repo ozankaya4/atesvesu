@@ -5,7 +5,6 @@ import { cleanScores, combine, renew } from './tree.js'
 import {
   formatTime,
   elapsed,
-  predict,
   stepMs,
   closeAfter,
   leverStrike,
@@ -13,9 +12,11 @@ import {
   plateDwell,
   plateTravel,
 } from './physics.js'
-import { ballRadius, basketTop, deckAt, gateLeft, poolsAt } from './machines.js'
+import { poolsAt } from './machines.js'
 import { render, dust } from './render.js'
 import { Music, pieceFor } from './music.js'
+import { Netplay } from './netplay.js'
+import { Pad } from './pad.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
 const find = (selector) => document.querySelector(selector)
@@ -76,27 +77,28 @@ let screen,
   room,
   socket,
   rejoin,
+  // Since when an answer of the server is due, or 0.
+  silent = 0,
+  giveUp,
   attempt = 0,
   localKeys = 0,
   sequence = 0,
   audio,
   toastTimer
 let frame,
-  previous,
   effects,
-  frameAt,
-  localAt,
   readyAt = 0,
   lastCue = '',
-  sent = [],
   lastHud = '',
   modal = '',
   clickedView = '',
   invited = ''
 const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
+// Tablets may still have a keyboard attached. The first key tells.
 let keyboardSeen = false
-const held = new Set(),
-  pointers = new Map()
+const held = new Set()
+const net = new Netplay()
+const pad = new Pad(find('#pad'), controls)
 function toast(message) {
   clearTimeout(toastTimer)
   find('#toast').textContent = message
@@ -187,7 +189,7 @@ function motionCues(game, level, time) {
     falls,
   }
 }
-document.addEventListener('pointerdown', enableAudio)
+for (const name of ['pointerdown', 'pointerup', 'touchend']) document.addEventListener(name, enableAudio)
 function modalView(type, content) {
   modal = type
   release()
@@ -230,11 +232,6 @@ function playLocal(id) {
   const next = startLocal(id, scores, performance.now())
   if (next) showRoom(next)
 }
-// The shared mode has no touch controls. Tablets may still have a keyboard attached.
-function offerLocal(id) {
-  if (!touchOnly || keyboardSeen) return playLocal(id)
-  modalView('keyboard', view.keyboardNeeded(id))
-}
 function command(data) {
   if (room?.mode === 'game' && room.game.finishedAt) return
   if (!room?.local) return send(data)
@@ -249,9 +246,9 @@ function forget() {
   clearTimeout(rejoin)
   save('seat', null, 'sessionStorage')
   const active = socket
-  socket = room = frame = previous = null
+  socket = room = frame = null
   active?.close()
-  sent = []
+  silent = 0
   release()
 }
 function quit() {
@@ -282,6 +279,8 @@ function connect(packet) {
   connection.onmessage = (event) => {
     if (socket !== connection) return
     const message = JSON.parse(event.data)
+    silent = 0
+    if (message.type === 'pong') return
     attempt = 0
     if (message.type === 'queued') pending('Oyuncu aranıyor…')
     if (message.type === 'seat') {
@@ -289,7 +288,7 @@ function connect(packet) {
       save('seat', message.key, 'sessionStorage')
     }
     if (message.type === 'room') showRoom(message)
-    if (message.type === 'frame' && room) updateFrame(message.game, message.acks[role])
+    if (message.type === 'frame' && room) updateFrame(message)
     if (message.type === 'ended') {
       forget()
       home()
@@ -303,9 +302,11 @@ function connect(packet) {
       if (reason[message.reason]) toast(reason[message.reason])
     }
   }
-  connection.onclose = (event) => {
+  connection.onclose = (event) => lost(event.code)
+  silent = performance.now()
+  function lost(code) {
     if (socket !== connection) return
-    if (event.code === 4001 || attempt >= 12) {
+    if (code === 4001 || attempt >= 16) {
       forget()
       home()
       toast('Bağlantı kapandı.')
@@ -315,10 +316,27 @@ function connect(packet) {
     const key = load('seat', null, 'sessionStorage')
     rejoin = setTimeout(
       () => connect(key ? { type: 'resume', key, drawn: designs.length } : packet),
-      Math.min(500 * 2 ** attempt++, 5000),
+      Math.min(250 * 2 ** attempt++, 5000),
     )
   }
+  giveUp = () => {
+    lost()
+    connection.close()
+  }
 }
+// When a phone changes networks or wakes up, the line can be dead without either side being told. The game
+// would stand still until the page is loaded again. So ask for an answer now and then, and dial again without one.
+const patience = 3000
+function checkLine() {
+  if (!socket || document.hidden || socket.readyState > WebSocket.OPEN) return
+  const now = performance.now()
+  const waiting = socket.readyState === WebSocket.CONNECTING ? 2 * patience : patience
+  if (silent && now - silent > waiting) return giveUp()
+  if (socket.readyState !== WebSocket.OPEN) return
+  silent ||= now
+  send({ type: 'ping' })
+}
+setInterval(checkLine, 1000)
 // Pasting a link into a tab that already runs the game only changes the hash.
 function followInvite() {
   const token = location.hash.slice(1)
@@ -338,7 +356,7 @@ function join(token) {
 }
 function openRoom(packet) {
   forget()
-  attempt = transit = 0
+  attempt = 0
   pending('Bağlanılıyor…')
   connect(packet)
 }
@@ -383,16 +401,18 @@ function showRoom(message) {
   <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
   <div class="corner">${round('restart', 'Tekrar başlat', 'rotate-ccw')}${round('pause', 'Duraklat', 'pause')}</div>`
   lastHud = ''
-  sent = []
-  settled = 0
-  effects = frame = previous = null
-  drift = { left: 0, top: 0 }
+  effects = null
   readyAt = performance.now() + (room.game.ticks === 0 ? 650 : wasPlaying ? 720 : 1000)
   if (room.local) {
     frame = room.game
     if (!frame.ticks) room.clock = readyAt
     updateHud(frame)
-  } else updateFrame(room.game, 0)
+  } else {
+    const { game, wait, paused } = room
+    net.begin(course(room.level), role, game, { wait, paused, now: performance.now() })
+    frame = net.frame
+    updateHud(game)
+  }
   if (room.game.dead >= 0) tone([220, 147, 98], 0.15, 1.7)
   if (room.paused) pauseMenu()
   // The server clears both inputs with every start.
@@ -407,76 +427,12 @@ function pauseMenu() {
     <div class="row">${button('map', 'Bölümler', 'map', 'minor')}${button('askQuit', 'Ayrıl', 'house', 'minor')}</div>`,
   )
 }
-let transit = 0
-// The last keys the server confirmed. They hold until the first change still in flight.
-let settled = 0
-// How closely the partner is tied to a moving machine or a ball, from 0 to 1.
-let coupled = 0
-// What the last snapshots corrected in the partner's predicted position, fading out.
-let drift = { left: 0, top: 0 }
-function nearMachine(level, state, actor) {
-  const close = (middle, width, top) =>
-    Math.abs(actor.left - middle) < width / 2 + 60 && Math.abs(actor.top - top) < 150
-  return (
-    (level.platforms || []).some((deck, index) => {
-      const { left, top } = deckAt(deck, state.platforms[index].offset)
-      return close(left + deck.width / 2, deck.width, top)
-    }) ||
-    level.gates.some(
-      (gate, index) => gate.slides && close(gateLeft(gate, state.gates[index]), 32, gate.top),
-    ) ||
-    (level.swings || []).some(({ center, top, width, drop }, index) => {
-      const { angle } = state.swings[index]
-      return close(center + drop * Math.sin(angle), width, top + drop * Math.cos(angle))
-    }) ||
-    (level.pulleys || []).some((pulley, index) =>
-      pulley.centers.some((middle, side) =>
-        close(middle, pulley.width, basketTop(pulley, side, state.pulleys[index].travel)),
-      ),
-    ) ||
-    (level.seesaws || []).some(({ center, width, top }) => close(center, width, top)) ||
-    state.crates.some((crate) => close(crate.left, 60, crate.top)) ||
-    (state.balls || []).some(
-      (ball) => Math.abs(actor.top - ball.top) < 60 && close(ball.left, 2 * ballRadius, ball.top),
-    )
-  )
-}
-function updateFrame(game, ack) {
+function updateFrame({ game, acks, heard }) {
+  if (screen !== 'play' || !frame) return
   // The predicted frame may already hold the gem. Compare confirmed states only.
-  if (frame && game.found !== room.game.found) tone([880, 1320], 0.085)
-  const before = frame
-  previous = frame ? room.game : null
+  if (game.found !== room.game.found) tone([880, 1320], 0.085)
   room.game = game
-  frame = structuredClone(game)
-  frameAt = localAt = performance.now()
-  const confirmed = sent.find((item) => item.number === ack)
-  if (confirmed && previous) {
-    const elapsed = frameAt - confirmed.stamp
-    if (elapsed < 400) {
-      const estimate = Math.max(0, elapsed - 25)
-      transit = transit ? transit * 0.7 + estimate * 0.3 : estimate
-    }
-  }
-  if (confirmed) settled = confirmed.keys
-  sent = sent.filter((item) => item.number > ack)
-  // Replay changes still in flight, but never let speculative movement decide a result.
-  if (game.ticks > 0 && game.dead < 0 && !room.paused) {
-    const start = Math.max(frameAt - 160, Math.min(frameAt - transit, sent[0]?.stamp ?? frameAt))
-    for (let stamp = start; stamp < frameAt; stamp += stepMs) {
-      const item = sent.findLast((input) => input.stamp <= stamp)
-      predict(course(room.level), frame, role, item?.keys ?? settled)
-    }
-  }
-  if (before) {
-    const guess = before.players[1 - role]
-    const actor = frame.players[1 - role]
-    // A rider stays on the machine. Only a jump the prediction could not know is eased in.
-    if (!guess.grounded || !actor.grounded)
-      for (const key of ['left', 'top']) {
-        drift[key] += guess[key] - actor[key]
-        if (Math.abs(drift[key]) > 120 || game.dead >= 0) drift[key] = 0
-      }
-  }
+  net.receive(game, acks[role], heard?.[role], performance.now())
   updateHud(game)
 }
 function updateHud(game) {
@@ -512,43 +468,14 @@ function loop(stamp) {
   if (screen !== 'play' || !frame) return
   const level = course(room.level),
     game = room.game
+  let pose = frame
   if (room.local) {
     if (stepLocal(stamp)) return
-  } else if (game.dead < 0 && !room.paused && stamp >= readyAt) {
-    while (localAt + stepMs <= Math.min(stamp, frameAt + 100)) {
-      predict(level, frame, role, localKeys)
-      localAt += stepMs
-    }
-  }
-  // Keep interpolated positions separate from the next physics prediction.
-  let pose = frame
-  if (previous) {
-    const portion = Math.min(1, Math.max(0, (stamp - frameAt) / 50))
-    const smooth = (before, now) => before + (now - before) * portion
-    const other = 1 - role
-    const players = frame.players.map((actor) => ({ ...actor }))
-    // Render riders and their support at the same predicted instant.
-    const beside = nearMachine(level, frame, players[other])
-    // Change over gradually, before the feet reach the machine.
-    coupled = Math.max(0, Math.min(1, coupled + (beside ? 0.08 : -0.08)))
-    for (const key of ['top', 'left', 'distance', 'depth', 'horizontal', 'strain', 'slope', 'load']) {
-      const past = smooth(previous.players[other][key], game.players[other][key])
-      players[other][key] = past + (players[other][key] + (drift[key] || 0) - past) * coupled
-    }
-    for (const key of ['left', 'top']) drift[key] *= 0.85
-    for (const i of [0, 1]) players[i].door = smooth(previous.players[i].door, game.players[i].door)
-    const switches = game.switches.map((amount, i) => {
-      const pad = level.pads[i]
-      const local = pad.lever
-        ? frame.drivers[i] === role
-        : Math.abs(players[role].left - pad.left) < 54 && Math.abs(players[role].top - pad.top) < 22
-      return local ? frame.switches[i] : smooth(previous.switches[i], amount)
-    })
-    // A sliding block touches the players, so it belongs to the same instant as they do.
-    const gates = game.gates.map((amount, i) =>
-      level.gates[i].slides ? frame.gates[i] : smooth(previous.gates[i], amount),
-    )
-    pose = { ...frame, players, switches, gates }
+    pose = frame
+  } else {
+    net.advance(stamp)
+    frame = net.frame
+    pose = net.pose(stamp)
   }
   motionCues(game, level, stamp / 1000)
   followMusic()
@@ -693,13 +620,13 @@ document.addEventListener('click', (event) => {
     actions[action]()
     return
   }
-  const found = action.match(/^(stone|select|invite|local|keyboard|match)(\d+)$/)
+  const found = action.match(/^(stone|select|invite|local|match)(\d+)$/)
   if (!found) return
   const id = Number(found[2])
   if (room) command({ type: 'level', id })
-  else if (found[1] === 'stone') modalView('level', view.levelDetails(id, scores[id]))
-  else if (found[1] === 'local') offerLocal(id)
-  else if (found[1] === 'keyboard') playLocal(id)
+  else if (found[1] === 'stone')
+    modalView('level', view.levelDetails(id, scores[id], !touchOnly || keyboardSeen))
+  else if (found[1] === 'local') playLocal(id)
   else if (found[1] === 'match') openRoom({ type: 'match', level: id, scores, drawn: designs.length })
   else {
     selected = id
@@ -714,24 +641,26 @@ function controls() {
   }
   let keys = 0
   for (const code of held) keys |= binding(code)
-  for (const value of pointers.values()) keys |= value
+  keys |= pad.keys
   if (keys === localKeys) return
   if (!(localKeys & 4) && keys & 4 && frame?.players[role].grounded) tone([355, 520], 0.06)
   localKeys = keys
   if (screen === 'play' && !room?.paused) transmit()
 }
 function transmit() {
-  const input = { type: 'input', keys: localKeys, number: ++sequence }
-  send(input)
-  sent.push({ ...input, stamp: performance.now() })
-  if (sent.length > 50) sent.shift()
+  send({ type: 'input', keys: localKeys, number: ++sequence, steady: true })
+  net.press(sequence, localKeys, performance.now())
 }
+// Repeat the keys, so that both sides agree on them again soon whatever happened on the way. The server lets
+// go of keys that are no longer repeated.
+setInterval(() => {
+  if (screen !== 'play' || !room || room.local || room.paused) return
+  if (room.game.dead < 0 && !room.game.finishedAt) transmit()
+}, 200)
 function release() {
   held.clear()
   keyboard.clear()
-  pointers.clear()
-  document.querySelectorAll('#pad button').forEach((control) => control.classList.remove('pressed'))
-  controls()
+  pad.clear()
 }
 function binding(code) {
   if (room?.local) return direction(code, true) || direction(code, false)
@@ -762,28 +691,16 @@ window.addEventListener('keyup', (event) => {
   held.delete(event.code)
   controls()
 })
-for (const control of document.querySelectorAll('#pad button')) {
-  const key = Number(control.dataset.key)
-  control.innerHTML = icon({ 1: 'move-left', 2: 'move-right', 4: 'arrow-up' }[key])
-  control.onpointerdown = (event) => {
-    event.preventDefault()
-    control.setPointerCapture(event.pointerId)
-    pointers.set(event.pointerId, key)
-    control.classList.add('pressed')
-    controls()
-  }
-  control.onlostpointercapture = (event) => {
-    pointers.delete(event.pointerId)
-    control.classList.remove('pressed')
-    controls()
-  }
-  control.oncontextmenu = (event) => event.preventDefault()
-}
+for (const control of document.querySelectorAll('#pad button'))
+  control.innerHTML = icon({ 1: 'move-left', 2: 'move-right', 4: 'arrow-up' }[control.dataset.key])
 // Keys let go of elsewhere are never reported here. The game itself goes on.
 window.addEventListener('blur', release)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) release()
-  else stepHidden()
+  if (document.hidden) return release()
+  stepHidden()
+  // What was silent while the page slept says nothing.
+  if (silent) silent = performance.now()
+  checkLine()
 })
 window.addEventListener('storage', (event) => {
   if (event.key === 'av-scores') scores = cleanScores(load('scores', {}))
