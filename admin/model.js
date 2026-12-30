@@ -24,7 +24,7 @@ export const ballRadius = 16
 export const gateLength = 138
 // Half the thickness of a gate. One that turns is as thick as a platform.
 export const gateHalf = (gate) => (gate.turns ? platformDepth / 2 : 16)
-export const channels = 7
+export const channels = 8
 const max = {
   floors: 160,
   slopes: 32,

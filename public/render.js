@@ -35,7 +35,7 @@ const image = (path) => {
 const hall = image('hall.webp')
 const tone = ['#ff6030', '#20daff', '#91f147']
 const glow = ['#ffd14b', '#adffff', '#efff56']
-export const metal = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493', '#6f9dff', '#f4f8ff', '#ff8421']
+export const metal = ['#ffcf45', '#df80ff', '#5ef6c5', '#ff7493', '#6f9dff', '#f4f8ff', '#ff8421', '#19b9dc']
 const context = document.querySelector('#game').getContext('2d')
 let brush = context
 const backdrop = document.createElement('canvas')

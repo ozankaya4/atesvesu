@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { createGame } from '../server.js'
 import { DatabaseSync } from 'node:sqlite'
 import { encode, editorStore } from '../editor-server.js'
-import { ballRadius, collections, normalize, validate, platformDepth } from '../admin/model.js'
+import { ballRadius, channels, collections, normalize, validate, platformDepth } from '../admin/model.js'
 import { palette, create, magnet, move, placement, hits, handles, resize } from '../admin/geometry.js'
 import { ballRadius as gameRadius, platformDepth as gameDepth } from '../public/machines.js'
 import { levels } from '../public/levels.js'
@@ -378,7 +378,7 @@ test('a crate that returns to its hatch keeps its channel and needs a platform o
   assert.deepEqual(check(plain), [plain, []])
   for (const change of [{ channel: 2 }, { top: 640 }, { left: 390 }])
     assert.match(check({ ...crate, ...change })[1][0].message, /aynı renkteki bir platformun/)
-  for (const wrong of [-1, 7, 1.5, 'red']) assert.throws(() => check({ ...crate, channel: wrong }))
+  for (const wrong of [-1, channels, 1.5, 'red']) assert.throws(() => check({ ...crate, channel: wrong }))
 })
 
 test('a side fan snaps its mouth to the face of any wall, however thin or close to the edge', () => {

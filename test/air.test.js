@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { begin, advance, speed } from '../public/physics.js'
 import { along, basketTop, fanRuns, swingBar } from '../public/machines.js'
-import { normalize, validate } from '../admin/model.js'
+import { channels, normalize, validate } from '../admin/model.js'
 
 const scene = (parts = {}) => ({
   id: 1,
@@ -600,7 +600,7 @@ test('the editor keeps the fields of side fans and of switched fans, and checks 
   assert.deepEqual(messages({ ...fan, facing: -1 }), ['Yan fanı bir duvarın yüzüne oturt.'])
   assert.ok(messages({ ...fan, channel: 2 }).includes('Fana aynı renkte bir kol veya düğme bağla.'))
   assert.throws(() => normalize({ ...level, fans: [{ ...fan, facing: 2 }] }, level))
-  assert.throws(() => normalize({ ...level, fans: [{ ...fan, channel: 7 }] }, level))
+  assert.throws(() => normalize({ ...level, fans: [{ ...fan, channel: channels }] }, level))
   // Orange, the seventh colour, has a bit of its own like the others.
   const orange = { ...level, pads: [{ ...level.pads[0], channel: 6 }] }
   const switched = normalize({ ...orange, fans: [{ ...fan, channel: 6, running: false }] }, level)
@@ -612,7 +612,7 @@ test('the editor keeps the fields of side fans and of switched fans, and checks 
   const tinted = { ...plain, tint: 1 }
   assert.deepEqual(normalize({ ...level, fans: [tinted] }, level).fans, [tinted])
   assert.equal(normalize({ ...level, fans: [{ ...fan, tint: 1 }] }, level).fans[0].tint, undefined)
-  assert.throws(() => normalize({ ...level, fans: [{ ...plain, tint: 7 }] }, level))
+  assert.throws(() => normalize({ ...level, fans: [{ ...plain, tint: channels }] }, level))
 })
 
 // The bar held at one angle, to measure the feet alone.
