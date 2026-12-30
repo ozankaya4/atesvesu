@@ -126,6 +126,7 @@ export function createGame({
     room.players[role] = seat
     seat.client = client
     seat.drawn = client.drawn
+    seat.ticket ??= client.ticket
     seat.input = seat.number = seat.tap = seat.heard = 0
     seat.steady = false
     client.seat = seat
@@ -201,6 +202,13 @@ export function createGame({
   function decline(client, reason) {
     send(client, { type: 'ended', reason })
   }
+  // A page whose line died before it had the key of its seat asks again with the same ticket.
+  const seatOf = ({ type, key, ticket }) =>
+    type === 'resume'
+      ? seats.get(key)
+      : typeof ticket === 'string' && ticket.length > 20
+        ? [...seats.values()].find((seat) => seat.ticket === ticket)
+        : null
   function receive(client, packet) {
     const { type } = packet
     if (type === 'ping') return send(client, { type: 'pong' })
@@ -214,8 +222,9 @@ export function createGame({
     if (!seat) {
       if (queue.has(client)) return
       client.drawn = pageKnows(packet)
-      if (type === 'resume') {
-        const previous = seats.get(packet.key)
+      client.ticket = packet.ticket
+      const previous = seatOf(packet)
+      if (previous || type === 'resume') {
         if (!previous) return decline(client, 'expired')
         const { room, role } = previous
         if (previous.client) {
@@ -247,6 +256,11 @@ export function createGame({
       } else if (type === 'match') {
         client.scores = currentScores(packet)
         client.wish = packet.level
+        for (const waiting of queue)
+          if (packet.ticket && waiting.ticket === packet.ticket) {
+            queue.delete(waiting)
+            waiting.terminate()
+          }
         const partner = queue.values().next().value
         if (!partner) {
           queue.add(client)
@@ -356,7 +370,8 @@ export function createGame({
         start(room, level)
         continue
       }
-      for (const seat of players) if (seat.steady && now - seat.heardAt > keysExpire) seat.input = 0
+      for (const seat of players)
+        if (seat.steady && now - seat.heardAt > keysExpire) seat.input = seat.tap = 0
       advance(
         room.layout,
         game,
