@@ -38,7 +38,10 @@ body {
   margin: 0;
   background: #041e1f;
   overflow: hidden;
+  /* Safari only knows the prefixed name. A long press would select the texts otherwise. */
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
 }
 body,
 main,
@@ -58,7 +61,7 @@ main,
   filter: saturate(1.06);
 }
 #scenery:after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse at center, #01232622 20%, transparent 52%, #02110d44 100%);
@@ -234,7 +237,7 @@ p {
 .caption:before,
 .caption:after,
 .rule {
-  content: '';
+  content: "";
   height: 3px;
   width: 3.4em;
   background: linear-gradient(90deg, transparent, #ffdc76);
@@ -269,7 +272,7 @@ p {
 }
 .big:before,
 .big:after {
-  content: '';
+  content: "";
   width: 0.28em;
   height: 0.28em;
   transform: rotate(45deg);
@@ -480,6 +483,7 @@ input {
   text-align: left;
 }
 input {
+  -webkit-user-select: all;
   user-select: all;
   outline-color: var(--gold);
   font-weight: 700;
@@ -663,13 +667,20 @@ body.map main {
 }
 #pad button {
   border-radius: 50%;
-  width: clamp(54px, 12vmin, 85px);
+  width: clamp(68px, 17vmin, 110px);
   aspect-ratio: 1;
   border: 2px solid #ffecb8b0;
-  background: #041f23aa;
-  font-size: 26px;
+  background: #041f2385;
+  font-size: 32px;
   color: #fff8ca;
   touch-action: none;
+}
+/* A thumb that lands just beside a button still means it. */
+#pad button:before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
 }
 #pad button:last-child {
   margin-left: auto;
@@ -712,7 +723,7 @@ body.map main {
     transform: none;
   }
   #scenery:before {
-    content: '';
+    content: "";
     position: absolute;
     inset: 0;
     background: url(art/orbit.webp) center 46%/116% auto no-repeat;
@@ -815,7 +826,7 @@ body.map main {
   }
 }
 
-.pick img[src*='water'] {
+.pick img[src*="water"] {
   transform: scaleX(-1);
 }
 @media (pointer: coarse) and (orientation: landscape) {
@@ -839,11 +850,11 @@ body.map main {
   #pad {
     bottom: max(4px, env(safe-area-inset-bottom));
     justify-content: flex-start;
-    gap: 8px;
-    padding: 0 max(8px, env(safe-area-inset-left));
+    gap: 10px;
+    padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
   }
   #pad button {
-    width: clamp(42px, 12vmin, 70px);
+    width: clamp(60px, 18vmin, 100px);
   }
 }
 @media (max-width: 500px) {
@@ -895,6 +906,53 @@ body.map main {
 }
 body:not(.map):not(.dim) #main:not([hidden]) ~ #update {
   display: block;
+}
+#turn {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5em;
+  padding: 2em;
+  text-align: center;
+  font-size: 1.15em;
+  touch-action: none;
+  background:
+    linear-gradient(#041d17e6, #021b1bee),
+    url(art/hall.webp) center/cover;
+}
+#turn h2,
+#turn p {
+  margin: 0;
+}
+#turn svg {
+  width: 9em;
+  fill: #0c3c36;
+  stroke: #edc276;
+  stroke-width: 5;
+  stroke-linecap: round;
+  animation: turn 2.6s ease-in-out infinite;
+}
+@keyframes turn {
+  0%,
+  22% {
+    transform: none;
+  }
+  55%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+/* A phone or tablet held upright. The dialogs lie above everything else, so they make way. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #turn {
+    display: grid;
+  }
+  dialog[open] {
+    display: none;
+  }
 }
 /* Without touch buttons beside it, the scene leaves the strip above it to the clock. */
 @media (orientation: landscape) and (pointer: fine) {
