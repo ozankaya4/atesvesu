@@ -111,7 +111,9 @@ export function mechanisms(level) {
 export const boards = (level, basket, x, margin) =>
   covers(basket, x) ||
   (covers(basket, x, margin) &&
-    !level.floors.some((floor) => Math.abs(floor.top - basket.previous) < 0.01 && covers(floor, x)))
+    !around(level, x).floors.some(
+      (floor) => Math.abs(floor.top - basket.previous) < 0.01 && covers(floor, x),
+    ))
 function loadsOn(state, surface, level) {
   const loads = []
   const resting = (body, y, margin = 0) =>
@@ -177,7 +179,9 @@ export function rampUnderside({ left, top, width, end }, x, reach) {
 // The lowest point of a tilted plank above a body of the given half width, or where that was before it moved.
 export const plankUnderside = (plank, x, reach, past = false) =>
   Math.max(along(plank, x - reach, past), along(plank, x + reach, past)) + platformDepth
-export const ceilings = (level) => (level.ramps || []).filter((ramp) => ramp.ceiling)
+export const ceilings = (level) => level.roofs || (level.ramps || []).filter((ramp) => ramp.ceiling)
+// The part of a surveyed level that a body at this spot can touch (see layout.js), or else the whole level.
+export const around = (level, spot) => (level.near ? level.near(spot) : level)
 
 // Where a linked platform is. Its offset runs down, or to the right when it slides sideways.
 export const deckAt = ({ left, top, sideways }, offset) =>
@@ -241,8 +245,10 @@ function inTheWay(level, state, shaft, from, to) {
   const { left, top } = deckAt(shaft, to)
   const middle = shaft.left + from + shaft.width / 2
   const onStone = ({ left: center, feet, reach }) =>
-    level.floors.some((floor) => covers(floor, center, reach) && Math.abs(feet - floor.top) < 0.01) ||
-    (level.ramps || []).some(
+    around(level, center).floors.some(
+      (floor) => covers(floor, center, reach) && Math.abs(feet - floor.top) < 0.01,
+    ) ||
+    (around(level, center).ramps || []).some(
       ({ left: start, top: crest, width, end, ceiling }) =>
         !ceiling &&
         center >= start &&
@@ -305,10 +311,10 @@ function obstructed(level, state, shaft, from, to) {
     return (
       // The upper edge of the scene is a ceiling as well.
       hits(0) ||
-      level.floors.some(
+      around(level, body.left).floors.some(
         (floor) => over(body, floor.left + slack, floor.width - 2 * slack) && hits(floor.top + floor.depth),
       ) ||
-      (level.ramps || []).some(
+      (around(level, body.left).ramps || []).some(
         (ramp) =>
           (ramp.ceiling
             ? over(body, ramp.left, ramp.width)
@@ -425,7 +431,9 @@ export function updraft(level, state, body, reach, feet, gravity) {
     if (feet > fan.top + 0.01 || body.left + reach <= fan.left || body.left - reach >= right) continue
     const beneath = (top, bottom) => top >= feet - 0.01 && bottom < fan.top
     const sheltered =
-      level.floors.some((floor) => covers(floor, body.left) && beneath(floor.top, floor.top + floor.depth)) ||
+      around(level, body.left).floors.some(
+        (floor) => covers(floor, body.left) && beneath(floor.top, floor.top + floor.depth),
+      ) ||
       (level.platforms || []).some((shaft, order) => {
         const { left, top } = deckAt(shaft, state.platforms?.[order]?.offset || 0)
         return covers({ left, width: shaft.width }, body.left) && beneath(top, top + platformDepth)
@@ -754,9 +762,10 @@ export const passesOver = (plank, left, reach, head, slack = 0.02) =>
 // the body meets pushes it aside, out from under the stone behind it.
 const brush = 4
 function stoneAbove(level, left, reach, head) {
+  const { floors } = around(level, left)
   const over = (part, margin = 0.01) =>
     left + reach > part.left + margin && left - reach < part.left + part.width - margin
-  const slants = ceilings(level).filter((ramp) => over(ramp))
+  const slants = ceilings(around(level, left)).filter((ramp) => over(ramp))
   const eased = (floor) =>
     slants.some(
       (ramp) => !covers(ramp, left) && Math.abs(Math.min(ramp.top, ramp.end) - floor.top - floor.depth) < 1,
@@ -764,7 +773,7 @@ function stoneAbove(level, left, reach, head) {
   return Math.max(
     ...[
       -Infinity,
-      ...level.floors
+      ...floors
         .filter((floor) => over(floor, eased(floor) ? brush : 0.01))
         .map((floor) => floor.top + floor.depth),
       ...slants
@@ -795,10 +804,8 @@ function restingAngles(level, state, plank, { center, top, limit }) {
   return [lowest, highest]
 }
 
-export function moveMachines(level, state, gravity) {
-  // A server that is still running the previous release sends no fans.
-  state.fans ||= mechanisms(level).fans
-  level.fans?.forEach((fan, index) => turnFan(fan, state.fans[index], state.active))
+// The slopes and ramps as tracks. They never move.
+export function fixedTracks(level) {
   const tracks = (level.slopes || []).map(({ left, top, width, end }) => {
     const grade = (end - top) / width
     return { left, top, width, grade, previous: top, oldGrade: grade, fixed: true, slick: true, ice: true }
@@ -819,6 +826,18 @@ export function moveMachines(level, state, gravity) {
         stone: ramp,
       })
   }
+  return tracks
+}
+export const moveMachines = (level, state, gravity) => [
+  ...fixedTracks(level),
+  ...moveParts(level, state, gravity),
+]
+// Moves every machine by one tick and returns the tracks of those that carry somebody.
+export function moveParts(level, state, gravity) {
+  // A server that is still running the previous release sends no fans.
+  state.fans ||= mechanisms(level).fans
+  level.fans?.forEach((fan, index) => turnFan(fan, state.fans[index], state.active))
+  const tracks = []
   for (const [index, shaft] of (level.platforms || []).entries())
     tracks.push(movePlatform(level, state, shaft, state.platforms[index]))
   for (const [index, gate] of level.gates.entries()) {
@@ -907,13 +926,10 @@ function roomFor(level, left, feet, step = 3) {
   const beside = (from, span) => from < left + actorRadius && from + span > left - actorRadius
   const between = (top, bottom) => top < feet - 0.01 && bottom > head + 0.01
   if (left < 16 || left > 1200 - 16) return false
-  if (
-    level.floors.some(
-      (floor) => beside(floor.left, floor.width) && between(floor.top, floor.top + floor.depth),
-    )
-  )
+  const { floors, ramps } = around(level, left)
+  if (floors.some((floor) => beside(floor.left, floor.width) && between(floor.top, floor.top + floor.depth)))
     return false
-  return !(level.ramps || []).some((ramp) => {
+  return !(ramps || []).some((ramp) => {
     const { top, end } = ramp
     if (!beside(ramp.left, ramp.width)) return false
     if (ramp.ceiling) return between(Math.min(top, end), rampUnderside(ramp, left, actorRadius))

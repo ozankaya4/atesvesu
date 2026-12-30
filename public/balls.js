@@ -4,6 +4,7 @@ import {
   actorHeight,
   actorRadius,
   along,
+  around,
   ballRadius,
   ceilings,
   crown,
@@ -74,13 +75,14 @@ export const standsOn = (ball, actor, left = ball.left, top = ball.top) =>
   Math.abs(actor.top - crown(top, actor.left - left)) < 0.05
 
 export function hasRoom(level, left, feet) {
+  const here = around(level, left)
   const over = (item) => left + actorRadius > item.left && left - actorRadius < item.left + item.width
   const head = feet - actorHeight + 0.01
   // The top of the scene stops a head as well.
   return !(
     head < 0 ||
-    level.floors.some((floor) => over(floor) && feet > floor.top + 0.01 && head < floor.top + floor.depth) ||
-    ceilings(level).some(
+    here.floors.some((floor) => over(floor) && feet > floor.top + 0.01 && head < floor.top + floor.depth) ||
+    ceilings(here).some(
       (ramp) =>
         over(ramp) &&
         feet > Math.min(ramp.top, ramp.end) + 0.01 &&
@@ -190,23 +192,21 @@ function touch(shape, ball, share) {
   return shape.plate ? touchPlate(shape, ball) : touchPlayer(shape, ball)
 }
 
-// Everything within reach of a ball during this tick.
-function surroundings(level, state, { tracks, gates, plates }, ball) {
-  const margin = ballRadius + topSpeed * 1.5 + 4
-  const middleTop = ball.top - ballRadius
-  const close = (left, right, top, bottom) =>
-    ball.left + margin > left &&
-    ball.left - margin < right &&
-    middleTop + margin > top &&
-    middleTop - margin < bottom
-  const shapes = []
-  for (const { left, top, width, depth } of level.floors)
-    if (close(left, left + width, top, top + depth)) shapes.push(slab(left, left + width, top, top + depth))
+// The stone of a level as blocks. Nothing changes a block, so the ticks can share them.
+function blocksOf(level) {
+  if (level.blocks) return level.blocks
+  const blocks = level.floors.map(({ left, top, width, depth }) => ({
+    left,
+    right: left + width,
+    upper: top,
+    lower: top + depth,
+    shape: slab(left, left + width, top, top + depth),
+  }))
   for (const { left, top, width, end, ceiling } of level.ramps || []) {
     const right = left + width
     const upper = Math.min(top, end)
     const lower = Math.max(top, end)
-    if (upper === lower || !close(left, right, upper, lower)) continue
+    if (upper === lower) continue
     const third = ceiling ? [top > end ? left : right, lower] : [top > end ? right : left, lower]
     const slanted = ceiling
       ? [
@@ -217,8 +217,23 @@ function surroundings(level, state, { tracks, gates, plates }, ball) {
           [left, top],
           [right, end],
         ]
-    shapes.push(block([...slanted, third]))
+    blocks.push({ left, right, upper, lower, shape: block([...slanted, third]) })
   }
+  if (level.near) level.blocks = blocks
+  return blocks
+}
+// Everything within reach of a ball during this tick.
+function surroundings(level, state, { tracks, gates, plates }, ball) {
+  const margin = ballRadius + topSpeed * 1.5 + 4
+  const middleTop = ball.top - ballRadius
+  const close = (left, right, top, bottom) =>
+    ball.left + margin > left &&
+    ball.left - margin < right &&
+    middleTop + margin > top &&
+    middleTop - margin < bottom
+  const shapes = []
+  for (const { left, right, upper, lower, shape } of blocksOf(around(level, ball.left)))
+    if (close(left, right, upper, lower)) shapes.push(shape)
   for (const { left, half, top, bottom, turning } of gates)
     if (turning) shapes.push(block(turning))
     else if (bottom > top && close(left - half, left + half, top, bottom))

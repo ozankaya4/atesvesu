@@ -1,6 +1,7 @@
 import {
   mechanisms,
-  moveMachines,
+  moveParts,
+  around,
   covers,
   covered,
   deckRuns,
@@ -41,6 +42,7 @@ import {
 } from './machines.js'
 import { ballHasRoom, clearance, hasRoom, moveBalls, placeBalls, playerClearance, standsOn } from './balls.js'
 import { width, height } from './levels.js'
+import { layoutOf } from './layout.js'
 
 export const leftKey = 1,
   rightKey = 2,
@@ -227,7 +229,7 @@ function footingAt(level, { left, top }, spot) {
 // Whether a player pushed out to this spot finds a place there, and not in a pool that kills them.
 function hasWayOut(level, state, player, role, side, spot, feet = player.top) {
   const inTheWay = (height) =>
-    barriers(level, state, height, player).some(
+    barriers(around(level, spot), state, height, player).some(
       ([left, right]) => left < spot + actorRadius - 0.01 && right > spot - actorRadius + 0.01,
     )
   return (
@@ -436,7 +438,7 @@ const stands = (level, left, top) =>
   left >= 16 &&
   left <= width - 16 &&
   hasRoom(level, left, top) &&
-  !(level.ramps || []).some(
+  !(around(level, left).ramps || []).some(
     (ramp) =>
       !ramp.ceiling &&
       covers(ramp, left) &&
@@ -452,7 +454,7 @@ const plankBodies = (level, state) => [
     fits: (left, top) =>
       stands(level, left, top) &&
       [2, actorHeight / 2, actorHeight - 2].every((up) =>
-        barriers(level, state, top - up, null).every(([from, to]) => {
+        barriers(around(level, left), state, top - up, null).every(([from, to]) => {
           // The foot of whoever stands beside a slope reaches into it. They may still go away from there.
           const overlap = (spot) => Math.min(to - spot, spot - from) + actorRadius
           return overlap(left) <= Math.max(0.6, overlap(body.left))
@@ -464,7 +466,7 @@ const plankBodies = (level, state) => [
     radius: 23,
     tall: 46,
     fits: (left, top) =>
-      !level.floors.some(
+      !around(level, left).floors.some(
         (floor) =>
           covers(floor, left, 22.9) && top > floor.top + 0.01 && top - 46 < floor.top + floor.depth - 0.01,
       ),
@@ -559,7 +561,7 @@ function slideGate(level, state, gate, index, open) {
     fits(spot, body.top) &&
     spot >= radius &&
     spot <= width - radius &&
-    barriers(level, stone, feetOf(body) - tall / 2, body).every(
+    barriers(around(level, spot), stone, feetOf(body) - tall / 2, body).every(
       ([from, to]) => from >= spot + radius - 0.6 || to <= spot - radius + 0.6,
     )
   const moves = new Map()
@@ -714,16 +716,17 @@ function handover(track, next, position) {
 const easing = (track) =>
   track && !track.fixed && !track.pivot && !track.shift && (!track.solid || track.basket) ? 1.5 : 0
 // Where a basket leaves the middle of a rider that it carries down or up beside a ledge.
-function easedOut(level, tracks, actor) {
+function easedOut(level, moving, actor) {
+  const { floors, tracks } = around(level, actor.left)
   const ease =
     actor.grounded &&
     easing(
-      tracks.find(
+      [...tracks, ...moving].find(
         (track) => covered(track, actor.left) && Math.abs(actor.top - along(track, actor.left, true)) < 0.01,
       ),
     )
   if (!ease) return actor.left
-  for (const { left, top, width: span, depth } of level.floors) {
+  for (const { left, top, width: span, depth } of floors) {
     if (actor.top <= top || actor.top - actorHeight >= top + depth) continue
     const right = left + span
     if (actor.left <= left && actor.left + actorRadius > left)
@@ -736,9 +739,10 @@ function easedOut(level, tracks, actor) {
 const depthOf = (deck) => deck.depth ?? platformDepth
 // The first underside a crate or its rider meets on the way up, anywhere across its width.
 function crateCeiling(level, decks, start, target, head, nextHead, half = 23) {
+  const { floors, ramps } = around(level, target)
   const undersides = [
-    ...level.floors.map((floor) => [floor, floor.top + floor.depth]),
-    ...(level.ramps || []).map((ramp) =>
+    ...floors.map((floor) => [floor, floor.top + floor.depth]),
+    ...ramps.map((ramp) =>
       ramp.ceiling
         ? [ramp, rampUnderside(ramp, target, half), rampUnderside(ramp, start, half)]
         : [ramp, Math.max(ramp.top, ramp.end)],
@@ -774,11 +778,11 @@ function drags(level, track, x, margin) {
   if (!track.shift || !track.solid) return covered(track, x)
   return (
     covers(track.before, x, margin) &&
-    !level.floors.some((floor) => Math.abs(floor.top - track.top) < 0.01 && covers(floor, x))
+    !around(level, x).floors.some((floor) => Math.abs(floor.top - track.top) < 0.01 && covers(floor, x))
   )
 }
 const standsOnStone = (level, x, feet) =>
-  level.floors.some((floor) => Math.abs(floor.top - feet) < 0.01 && covers(floor, x))
+  around(level, x).floors.some((floor) => Math.abs(floor.top - feet) < 0.01 && covers(floor, x))
 // Of the crates that hold up this one, the one that carries most of it.
 const supportOf = ({ crates }, { oldX, oldY }) =>
   crates
@@ -853,31 +857,6 @@ function pushesOn({ crates, players }) {
     }),
   )
 }
-// Slopes that hang in the air on their own. A crate can fall past their lower end.
-function wedges({ ramps = [], floors }) {
-  const spans = [
-    ...floors.map((floor) => ({ ...floor, bottom: floor.top + floor.depth })),
-    ...ramps.map((ramp) => ({
-      ...ramp,
-      top: Math.min(ramp.top, ramp.end),
-      bottom: Math.max(ramp.top, ramp.end),
-      ramp,
-    })),
-  ]
-  return ramps.filter(
-    (wedge) =>
-      !wedge.ceiling &&
-      wedge.top !== wedge.end &&
-      !spans.some(
-        ({ left, width, top, bottom, ramp }) =>
-          ramp !== wedge &&
-          left <= wedge.left + wedge.width + 1 &&
-          left + width >= wedge.left - 1 &&
-          top <= Math.max(wedge.top, wedge.end) + 1 &&
-          bottom >= Math.min(wedge.top, wedge.end) - 1,
-      ),
-  )
-}
 // The corner of a falling crate strikes a wedge and glances off, down the slope. Returns how low the crate may get.
 function glance(slopes, box, feet) {
   for (const wedge of slopes) {
@@ -912,21 +891,27 @@ function glance(slopes, box, feet) {
 }
 const wedgeBounce = 0.3
 const tipKick = 1
-function moveCrates(level, state, tracks) {
+// As far as a body gets within one tick while the stone around the place it comes from is all it can meet.
+// See `sight` in layout.js: at most 36 px beyond that the farthest reach of a check ends.
+const stride = 24
+function moveCrates(level, state, moving) {
   // Resolve simultaneous pushes before either player moves. Opposite inputs cancel.
   for (const box of state.crates) {
     box.oldX = box.left
     box.oldY = box.top - box.rise
   }
+  if (!state.crates.length) return
   const lifts = liftDecks(level, state.ticks)
-  const decks = [...tracks, ...lifts]
-  const eased = state.players.map((actor) => easedOut(level, tracks, actor))
+  const decks = [...moving, ...lifts]
+  const eased = state.players.map((actor) => easedOut(level, moving, actor))
   const pushes = pushesOn(state)
-  const hanging = state.crates.length ? wedges(level) : []
+  const { hanging } = level
   // Lower crates move first, and of those in one line the one in front.
   const lead = (box) => pushes.get(box).total * box.oldX
   for (const box of [...state.crates].sort((a, b) => b.oldY - a.oldY || lead(b) - lead(a))) {
     const { oldX: x, oldY: feet } = box
+    let here = around(level, x)
+    let tracks = [...here.tracks, ...moving]
     const track = tracks.find((t) => drags(level, t, x, 0) && Math.abs(along(t, x, true) - feet) < 0.01)
     const grade = track?.oldGrade || 0
     const { total: push, line } = pushes.get(box)
@@ -965,6 +950,11 @@ function moveCrates(level, state, tracks) {
     const support = box.grounded && !track && !standsOnStone(level, x, feet) && supportOf(state, box)
     const carry = support ? support.left - support.oldX : (box.grounded && track?.shift?.(x)) || 0
     let target = clamp(x + box.horizontal + carry, 23, width - 23)
+    // From here on the crate is only held back, by at most a hair past where it stood.
+    if (!(Math.abs(target - x) <= stride)) {
+      here = level
+      tracks = [...level.tracks, ...moving]
+    }
     const block = (left, right, top, bottom, margin = 23) => {
       if (top >= bottom || feet <= top + 0.01 || feet - 46 >= bottom - 0.01) return
       const ease = easing(track)
@@ -972,7 +962,7 @@ function moveCrates(level, state, tracks) {
       if (x >= right) target = Math.max(target, Math.min(x + ease, right + margin))
     }
     const stones = () => {
-      for (const floor of level.floors) {
+      for (const floor of here.floors) {
         if (track?.fixed && joins(track, floor.left, floor.left + floor.width, floor.top)) continue
         block(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth)
       }
@@ -1049,7 +1039,7 @@ function moveCrates(level, state, tracks) {
       block(spot, spot, top - actorHeight, top, 38)
       stones()
     }
-    for (const ramp of ceilings(level)) {
+    for (const ramp of ceilings(here)) {
       if (target + 23 <= ramp.left || target - 23 >= ramp.left + ramp.width) continue
       const head = (track ? along(track, target) : feet) - 46
       if (head < rampUnderside(ramp, target, 23) - 0.01 && feet - 46 >= rampUnderside(ramp, x, 23) - 0.01)
@@ -1093,7 +1083,7 @@ function moveCrates(level, state, tracks) {
       if (feet <= previous + 0.01 && (next >= top || (settled && Math.abs(feet - previous) < 0.01)))
         surface = Math.min(surface, top)
     }
-    for (const floor of level.floors) {
+    for (const floor of here.floors) {
       if (target < floor.left || target > floor.left + floor.width) continue
       if (settled && track?.fixed && leadsTo(track, target, floor)) surface = Math.min(surface, floor.top)
       else land(floor.top)
@@ -1179,8 +1169,8 @@ const liftDecks = (level, ticks) =>
     depth: liftDepth,
   }))
 // The moving parts of a level as the balls meet them during this tick.
-const surroundings = (level, state, tracks, before) => ({
-  tracks: [...tracks, ...liftDecks(level, state.ticks)],
+const surroundings = (level, state, moving, before) => ({
+  tracks: [...level.decks, ...moving, ...liftDecks(level, state.ticks)],
   gates: level.gates.map((gate, index) => ({
     left: gateLeft(gate, state.gates[index]),
     half: gateHalf(gate),
@@ -1203,37 +1193,11 @@ const surroundings = (level, state, tracks, before) => ({
 })
 
 // Level decks that move up during this tick.
-function rising(level, state, tracks) {
-  const baskets = tracks.filter((track) => !track.fixed && !track.pivot)
+function rising(level, state, moving) {
+  const baskets = moving.filter((track) => !track.fixed && !track.pivot)
   return [...liftDecks(level, state.ticks), ...baskets].filter((deck) => deck.top < deck.previous)
 }
 
-// Where a slope ends in mid-air, as the edge of an opening does. Null if other stone goes on from its lower tip.
-function looseTip(level, stone) {
-  const tip = stone.end > stone.top ? stone.left + stone.width : stone.left
-  const base = Math.max(stone.top, stone.end)
-  const goesOn =
-    level.floors.some(
-      (floor) => covers(floor, tip) && base > floor.top - 0.01 && base < floor.top + floor.depth,
-    ) ||
-    level.ramps.some(
-      (ramp) =>
-        ramp !== stone &&
-        !ramp.ceiling &&
-        ((ramp.left === tip && Math.abs(ramp.top - base) < 0.01) ||
-          (ramp.left + ramp.width === tip && Math.abs(ramp.end - base) < 0.01)),
-    )
-  return goesOn ? null : { tip, base, side: Math.sign(stone.end - stone.top) }
-}
-// Such a slope holds the edge of a foot at its lower tip, just as a ledge does.
-function reachTip(level, track) {
-  const { stone, grade } = track
-  if (!stone || !grade || !looseTip(level, stone)) return track
-  const width = track.width + actorRadius
-  if (grade > 0) return { ...track, width }
-  const top = track.top - grade * actorRadius
-  return { ...track, left: track.left - actorRadius, width, top, previous: top }
-}
 // Whether feet that were not below a slope would be pressed into it.
 const sinksInto = (slope, [from, feet], [left, top]) =>
   covers(slope, left) &&
@@ -1253,8 +1217,10 @@ const steepSlip = 3
 const windGrip = 0.8
 const standGrip = 1.5
 const crateGrip = 4
-function motion(level, state, role, keys, tracks) {
+function motion(level, state, role, keys, moving) {
   const player = state.players[role]
+  let here = around(level, player.left)
+  let tracks = [...here.walkable, ...moving]
   const direction = directionOf(keys)
   const jumping = !!(keys & jumpKey)
   for (const effect of ['bump', 'landing']) player[effect] = Math.max(0, player[effect] - 1)
@@ -1344,6 +1310,13 @@ function motion(level, state, role, keys, tracks) {
   const carry =
     slide + (carrier ? carrier.left - carrier.oldX : (player.grounded && riding?.shift?.(start)) || 0)
   let target = clamp(start + player.horizontal + carry, 16, width - 16)
+  // Whoever is thrown far within one tick meets the stone of the whole level.
+  function look() {
+    if (here === level || Math.abs(target - start) <= stride) return
+    here = level
+    tracks = [...level.walkable, ...moving]
+  }
+  look()
   function wall(left, right, top, bottom) {
     if (riding?.fixed && joins(riding, left, right, top)) return
     if (top >= bottom || player.top <= top || player.top - actorHeight >= bottom) return
@@ -1355,7 +1328,7 @@ function motion(level, state, role, keys, tracks) {
   // A head that glides along a sloped ceiling goes on below the slab whose underside meets its lower end.
   function guides() {
     const head = player.top - actorHeight
-    return ceilings(level).filter(
+    return ceilings(here).filter(
       (ramp) => covers(ramp, start, actorRadius) && head >= rampUnderside(ramp, start, actorRadius) - 0.01,
     )
   }
@@ -1376,7 +1349,7 @@ function motion(level, state, role, keys, tracks) {
     })
   function walls() {
     const above = player.grounded ? [] : guides()
-    for (const floor of level.floors)
+    for (const floor of here.floors)
       if (!glidesUnder(above, floor))
         wall(floor.left, floor.left + floor.width, floor.top, floor.top + floor.depth)
     for (const track of tracks)
@@ -1416,7 +1389,7 @@ function motion(level, state, role, keys, tracks) {
   // Whether the ground under these feet leaves too little room below a sloped ceiling.
   function squeezed(position) {
     const grounds = [
-      ...level.floors.filter((floor) => covers(floor, position, actorRadius)).map((floor) => floor.top),
+      ...here.floors.filter((floor) => covers(floor, position, actorRadius)).map((floor) => floor.top),
       ...tracks
         .filter((track) => track.stone && covers(track, position))
         .map((track) => along(track, position)),
@@ -1426,7 +1399,7 @@ function motion(level, state, role, keys, tracks) {
       player.top - actorHeight >= roof - 3 &&
       grounds.some((ground) => ground - actorHeight < roof - 0.01)
     return (
-      ceilings(level).some((ramp) => lowRoof(ramp, rampUnderside(ramp, position, actorRadius))) ||
+      ceilings(here).some((ramp) => lowRoof(ramp, rampUnderside(ramp, position, actorRadius))) ||
       planks.some((plank) => lowRoof(plank, plankUnderside(plank, position, actorRadius)))
     )
   }
@@ -1450,7 +1423,7 @@ function motion(level, state, role, keys, tracks) {
       )
         target = start
     }
-  if (!player.grounded && (level.ramps?.length || planks.length) && squeezed(target) && !squeezed(start))
+  if (!player.grounded && (here.ramps.length || planks.length) && squeezed(target) && !squeezed(start))
     target = start
   const closing =
     !player.grounded &&
@@ -1462,7 +1435,7 @@ function motion(level, state, role, keys, tracks) {
         covers(track, target, foot) &&
         player.top <= track.previous + 0.01,
     )
-  for (const ramp of level.ramps || []) {
+  for (const ramp of here.ramps) {
     const { top, end } = ramp
     const right = ramp.left + ramp.width
     if (ramp.ceiling) {
@@ -1484,7 +1457,7 @@ function motion(level, state, role, keys, tracks) {
       continue
     }
     const base = Math.max(top, end)
-    const surface = tracks.find((track) => track.stone === ramp)
+    const surface = level.surfaces.get(ramp)
     // Its lower tip reaches as far as the edge of the foot does.
     const [from, to] = [surface.left, surface.left + surface.width]
     if (player.grounded && riding?.fixed && meets(riding, surface)) continue
@@ -1504,7 +1477,7 @@ function motion(level, state, role, keys, tracks) {
     }
   }
   // Ease a rider out from under a ledge while the lift closes in on it, before the head gets there.
-  const supports = rising(level, state, tracks)
+  const supports = rising(level, state, moving)
   const support =
     ground &&
     supports.find((deck) => covers(deck, start, actorRadius) && Math.abs(player.top - deck.previous) < 0.01)
@@ -1512,8 +1485,8 @@ function motion(level, state, role, keys, tracks) {
     // A platform waits for whoever comes too late to get out at a walk. A lift or basket goes on.
     const hurry = support.solid && !support.basket ? easeStep : Infinity
     const undersides = [
-      ...level.floors,
-      ...ceilings(level).map((ramp) => {
+      ...here.floors,
+      ...ceilings(here).map((ramp) => {
         const top = Math.min(ramp.top, ramp.end)
         return { ...ramp, top, depth: rampUnderside(ramp, start, actorRadius) - top }
       }),
@@ -1531,9 +1504,9 @@ function motion(level, state, role, keys, tracks) {
     }
     // The same below the slanted edge of an opening, which reaches farther out. Here the feet move on at an
     // even pace from the start. Whoever comes too late for that holds the platform up.
-    for (const stone of level.ramps || []) {
+    for (const stone of here.ramps) {
       if (stone.ceiling || stone.end === stone.top) continue
-      const edge = looseTip(level, stone)
+      const edge = level.tips.get(stone)
       if (!edge) continue
       const { tip, base, side } = edge
       const gap = support.top - actorHeight - base
@@ -1605,8 +1578,10 @@ function motion(level, state, role, keys, tracks) {
     }
   }
   // A crate or ball must not press anyone into the stone.
+  look()
   walls()
   target = clamp(target, 16, width - 16)
+  look()
   // Held by a wall while the platform slides on underneath.
   if (riding?.solid && riding.shift && target === start && Math.abs(player.horizontal + carry) > 0.01)
     player.horizontal = 0
@@ -1627,7 +1602,7 @@ function motion(level, state, role, keys, tracks) {
       if (player.top - actorHeight >= previous - 0.01 && next - actorHeight < bottom)
         ceiling = Math.max(ceiling, bottom)
     }
-    for (const floor of level.floors) {
+    for (const floor of here.floors) {
       underside(floor.left, floor.width, floor.top + floor.depth)
     }
     for (const lift of level.lifts)
@@ -1640,7 +1615,7 @@ function motion(level, state, role, keys, tracks) {
     for (const track of tracks)
       if (track.solid)
         underside(track.left, track.width, track.top + platformDepth, track.previous + platformDepth)
-    for (const ramp of level.ramps || [])
+    for (const ramp of here.ramps)
       if (!ramp.ceiling) underside(ramp.left, ramp.width, Math.max(ramp.top, ramp.end))
     for (const [index, gate] of level.gates.entries())
       if (gateStands(gate, state.gates[index]))
@@ -1679,7 +1654,7 @@ function motion(level, state, role, keys, tracks) {
     }
   }
   if (!player.grounded)
-    for (const ramp of ceilings(level)) {
+    for (const ramp of ceilings(here)) {
       if (target + actorRadius <= ramp.left || target - actorRadius >= ramp.left + ramp.width) continue
       const bottom = rampUnderside(ramp, target, actorRadius)
       // Whoever glides over from the piece before arrives a little above the edge of this one.
@@ -1755,6 +1730,7 @@ function motion(level, state, role, keys, tracks) {
       target = clamp(target + clamp(goal - target, -steepSlip, steepSlip), 16, width - 16)
       const moved = target
       const feet = Math.min(next, crown(ball.top, target - ball.left))
+      look()
       walls()
       const free = state.balls.every(
         (other) => other === ball || Math.abs(target - other.left) >= playerClearance(other, feet),
@@ -1795,7 +1771,8 @@ function motion(level, state, role, keys, tracks) {
       )
   if (ground && player.grounded && sinking && covers(sinking, target, actorRadius))
     next = Math.max(next, along(sinking, target))
-  for (const floor of level.floors) {
+  look()
+  for (const floor of here.floors) {
     // At a join the centre of the foot transfers the weight, not the outer edge.
     if (
       (target < floor.left || target > floor.left + floor.width) &&
@@ -1890,8 +1867,8 @@ function motion(level, state, role, keys, tracks) {
     )
   if (landed && next < player.top && lifted) {
     const undersides = [
-      ...level.floors.filter(beneath).map((floor) => floor.top + floor.depth),
-      ...ceilings(level)
+      ...here.floors.filter(beneath).map((floor) => floor.top + floor.depth),
+      ...ceilings(here)
         .filter(beneath)
         .map((ramp) => rampUnderside(ramp, target, actorRadius)),
     ]
@@ -1912,7 +1889,7 @@ function motion(level, state, role, keys, tracks) {
   // Landing where a sloped ceiling or a platform leaves no room to stand stops the jump short of it.
   if (landed && !player.grounded) {
     const roofs = [
-      ...ceilings(level)
+      ...ceilings(here)
         .filter(beneath)
         .map((ramp) => (position) => rampUnderside(ramp, position, actorRadius)),
       ...tracks
@@ -1999,14 +1976,15 @@ export function advance(level, state, inputs, guess = false) {
     }
     return
   }
+  level = layoutOf(level)
   for (const [role, player] of state.players.entries()) player.keys = inputs[role]
   const before = [...state.switches]
   switches(level, state)
   returnCrates(level, state)
-  const tracks = moveMachines(level, state, gravity)
-  moveCrates(level, state, tracks)
+  const moving = moveParts(level, state, gravity)
+  moveCrates(level, state, moving)
   if (state.balls.length)
-    moveBalls(level, state, surroundings(level, state, tracks, before), gravity, width, height)
+    moveBalls(level, state, surroundings(level, state, moving, before), gravity, width, height)
   const inside = (left, top, half, tall) =>
     level.floors.some(
       (floor) =>
@@ -2028,14 +2006,14 @@ export function advance(level, state, inputs, guess = false) {
   if (level.gates.some((gate, index) => gate.turns && state.gates[index] % 1))
     for (const { body, ...size } of plankBodies(level, { ...state, players: [], balls: [] }))
       meetPlanks(level, state, body, size)
-  const walkable = [...tracks.map((track) => reachTip(level, track)), ...handles(level, state)]
+  const carrying = [...moving, ...handles(level, state)]
   for (const [role, player] of state.players.entries()) {
     motion(
       level,
       state,
       role,
       inputs[role],
-      walkable.filter((track) => track.pusher !== role),
+      carrying.filter((track) => track.pusher !== role),
     )
     const [from, feet] = [player.left, player.top]
     meetBoards(level, state, player, {
@@ -2045,7 +2023,9 @@ export function advance(level, state, inputs, guess = false) {
         left >= 16 &&
         left <= width - 16 &&
         hasRoom(level, left, top) &&
-        !tracks.some((track) => track.stone && sinksInto(track, [from, feet], [left, top])),
+        !around(level, left).tracks.some(
+          (track) => track.stone && sinksInto(track, [from, feet], [left, top]),
+        ),
     })
     meetPlanks(level, state, player, {
       radius: actorRadius,
