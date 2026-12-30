@@ -20,6 +20,8 @@ const grip = 0.6
 const wallGrip = 0.1
 const iceGrip = 0.03
 const rollingDrag = 0.004
+// On the polished stone of a level with `smooth` they roll four times as far.
+const smoothDrag = 0.001
 // A pressed plate forms a shallow dish that holds a slow ball.
 const plateDrag = 0.06
 const bevelPull = 0.018
@@ -390,7 +392,7 @@ function collide(balls) {
   return hit
 }
 
-function roll(ball, { support }, amount) {
+function roll(ball, { support }, amount, rolling) {
   if (!support) return
   const { across, up, flowLeft, flowTop, shape } = support
   const speed = (flowLeft - ball.horizontal) * up + (ball.velocity - flowTop) * across
@@ -398,7 +400,7 @@ function roll(ball, { support }, amount) {
   const dished = shape.plate && !ball.urged && Math.abs(offset) <= 16
   if (offset && !dished) ball.horizontal += Math.sign(offset) * bevelPull * amount
   // The weight of a second ball squeezes this one out, so two balls never form an arch across a gap.
-  const drag = dished ? plateDrag : ball.loaded ? 0 : rollingDrag
+  const drag = dished ? plateDrag : ball.loaded ? 0 : rolling
   const change = clamp(-speed, -drag * amount, drag * amount)
   ball.horizontal -= change * up
   ball.velocity += change * across
@@ -529,7 +531,7 @@ export function moveBalls(level, state, scene, gravity, width, height) {
     for (const { ball, shapes, step } of plans) {
       // Pinched between a deck and a slab, the stone has the last word.
       settle(ball, shapes, share, step, true)
-      roll(ball, step, 1 / steps)
+      roll(ball, step, 1 / steps, level.smooth ? smoothDrag : rollingDrag)
     }
   }
   for (const { ball, still, step } of plans) {

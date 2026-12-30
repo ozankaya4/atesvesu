@@ -110,6 +110,16 @@ try {
   await action('open')
   await action('slot12')
   await page.locator('#chapter').filter({ hasText: levels[11].name }).waitFor()
+  // An empty scene drops the polished stone of the last level together with its parts.
+  await action('open')
+  await action('slot32')
+  await page.locator('#chapter').filter({ hasText: levels[31].name }).waitFor()
+  await action('file')
+  await action('empty')
+  await action('accept')
+  await sync()
+  const emptied = (await get('/admin/slot/32')).draft
+  assert.deepEqual([emptied.balls, emptied.smooth], [[], undefined])
   await action('account')
   await action('logout')
   await page.waitForSelector('[name=username]')

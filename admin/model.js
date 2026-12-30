@@ -174,6 +174,8 @@ export function normalize(src, base) {
     kind: base.kind,
     name: label(src.name, 48),
     par: num(src.par, 1, 3600),
+    // Only levels with polished stone carry the field, so older drafts stay as they were.
+    ...(src.smooth === true ? { smooth: true } : {}),
   }
   check(Number.isInteger(level.par))
   for (const key of collections) {

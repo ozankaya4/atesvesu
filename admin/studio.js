@@ -1395,6 +1395,7 @@ const fileActions = {
         edit(() => {
           selection = []
           for (const k of collections) level[k] = []
+          delete level.smooth
           level.floors = [{ left: 0, top: 640, width: 1200, depth: 40 }]
           level.spawns = [80, 160].map((left) => ({ left, top: 640, face: 1 }))
           level.exits = [1040, 1130].map((left) => ({ left, top: 640 }))
