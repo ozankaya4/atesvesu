@@ -47,9 +47,13 @@ function assets() {
   return files
 }
 const send = (socket, data) => {
-  if (socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 65536)
+  if (socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 1048576)
     socket.send(JSON.stringify(data))
 }
+// Over a slow line old frames must not pile up. The next one replaces them.
+const crowded = 4096
+// Pages that repeat their keys have lost the line once they stop doing so.
+const keysExpire = 1000
 
 export function createGame({
   origin = process.env.ORIGIN,
@@ -110,12 +114,20 @@ export function createGame({
   function tell(room, data) {
     for (const seat of room.players) send(seat?.client, data)
   }
+  function tellFrame({ game, players }) {
+    const acks = players.map((seat) => seat.number)
+    const heard = players.map((seat) => seat.heard)
+    const message = JSON.stringify({ type: 'frame', game, acks, heard })
+    for (const { client } of players)
+      if (client?.readyState === WebSocket.OPEN && client.bufferedAmount < crowded) client.send(message)
+  }
   function attach(room, role, client) {
     const seat = room.players[role] ?? { role, room, key: token() }
     room.players[role] = seat
     seat.client = client
     seat.drawn = client.drawn
-    seat.input = seat.number = seat.tap = 0
+    seat.input = seat.number = seat.tap = seat.heard = 0
+    seat.steady = false
     client.seat = seat
     seats.set(seat.key, seat)
     send(client, { type: 'seat', key: seat.key, role, host: room.host === role })
@@ -132,6 +144,7 @@ export function createGame({
       invite,
       paused,
       until,
+      wait: Math.max(0, until - Date.now()),
       game,
       missing: players.some((seat) => seat && !seat.client),
       alone: players.includes(null),
@@ -190,6 +203,7 @@ export function createGame({
   }
   function receive(client, packet) {
     const { type } = packet
+    if (type === 'ping') return send(client, { type: 'pong' })
     const seat = client.seat
     if (type === 'leave') {
       queue.delete(client)
@@ -257,7 +271,8 @@ export function createGame({
     }
     const { room } = seat
     if (room.deadline || room.mode === 'wait' || (room.mode === 'game' && room.game.finishedAt)) return
-    room.active = Date.now()
+    // Keys that are only repeated do not keep a forgotten room alive.
+    if (type !== 'input' || packet.keys !== seat.input) room.active = Date.now()
     if (type === 'input' && room.mode === 'game' && !room.paused) {
       if (
         !Number.isInteger(packet.keys) ||
@@ -269,6 +284,10 @@ export function createGame({
       if (packet.keys & 4 && !(seat.input & 4)) seat.tap = 4
       seat.input = packet.keys
       seat.number = packet.number
+      // How far the game was when these keys came. The page finds out from it how far ahead it has to run.
+      seat.heard = room.game.ticks
+      seat.steady = packet.steady === true
+      seat.heardAt = Date.now()
     } else if (
       type === 'pause' &&
       room.mode === 'game' &&
@@ -337,6 +356,7 @@ export function createGame({
         start(room, level)
         continue
       }
+      for (const seat of players) if (seat.steady && now - seat.heardAt > keysExpire) seat.input = 0
       advance(
         room.layout,
         game,
@@ -352,7 +372,7 @@ export function createGame({
         room.until = now + 1150
         snapshot(room)
       } else if (game.ticks % 3 === 0) {
-        tell(room, { type: 'frame', game, acks: players.map((seat) => seat.number) })
+        tellFrame(room)
       }
     }
   }

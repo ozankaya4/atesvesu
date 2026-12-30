@@ -204,3 +204,24 @@ test('a page from before a level was drawn is sent home instead of into that lev
       assert.equal(layout.hint, '')
     }
 })
+
+test('the server answers a ping, says when keys came, and lets go of keys that are no longer repeated', async (context) => {
+  const player = await connect(context)
+  const host = await player({ type: 'create', role: 0, level: 1 })
+  host.send({ type: 'ping' })
+  await host.get('pong')
+  const { invite } = await host.get('room')
+  const guest = await player({ type: 'join', invite })
+  const { wait: held } = await guest.get('room')
+  assert.ok(held > 500 && held <= 800)
+  const { game } = await guest.get('frame')
+  guest.send({ type: 'input', keys: 2, number: 1, steady: true })
+  const frame = await guest.get('frame', ({ acks }) => acks[1] === 1)
+  assert.ok(frame.heard[1] >= game.ticks && frame.heard[1] <= frame.game.ticks)
+  // A page of the previous release sends its keys only when they change.
+  host.send({ type: 'input', keys: 2, number: 1 })
+  await wait(1300)
+  guest.received.length = 0
+  const later = await guest.get('frame')
+  assert.deepEqual([later.game.players[0].keys, later.game.players[1].keys], [2, 0])
+})
