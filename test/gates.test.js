@@ -565,6 +565,36 @@ test('a turning gate pushes whoever is in its way and never passes through them'
     }
 })
 
+test('a turning gate swings back for a player it lifts against the stone and then opens after all', () => {
+  const level = course({
+    floors: [floor(0, 600, 1200, 80), floor(400, 380, 400, 20), floor(691, 400, 40, 120)],
+    gates: [{ left: 600, top: 502, channel: 2, length: 102, turns: true }],
+    pads: [{ left: 1100, top: 600, channel: 2, lever: false }],
+    spawns: [{ left: 676, top: 600, face: 1 }, holding],
+  })
+  const state = begin(level)
+  const [fire] = state.players
+  play(level, state, [0, 0], 12)
+  Object.assign(fire, { left: 678, top: 452, grounded: false })
+  let back = 0
+  for (let tick = 0; tick < 200; tick++) {
+    const before = state.gates[0]
+    advance(level, state, [0, 0])
+    if (state.gates[0] < before) back++
+  }
+  assert.ok(back > 10, 'swung back for ' + back + ' ticks')
+  assert.equal(state.gates[0], 1)
+  assert.equal(fire.top, 600)
+})
+
+test('a turning gate also moves on a snapshot from a server of the previous release', () => {
+  const level = doorway({ spawns: [{ left: 500, top: 600, face: 1 }, holding] })
+  const state = begin(level)
+  delete state.yields
+  play(level, state, [0, 0], 120)
+  assert.equal(state.gates[0], 1)
+})
+
 test('a turning gate moves the same way in prediction and on the server', () => {
   const level = pit({ balls: [{ left: 660, top: 600 }], spawns: [{ left: 630, top: 600, face: 1 }, holding] })
   const [server, client] = [begin(level), begin(level)]

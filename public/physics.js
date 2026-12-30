@@ -103,6 +103,8 @@ export function begin(level) {
     switches: level.pads.map((pad) => pad.rest),
     leverTicks: level.pads.map(() => leverDuration),
     gates: level.gates.map(() => 0),
+    // How long a gate that turns still swings back for somebody it has wedged in.
+    yields: level.gates.map(() => 0),
     active: 0,
     pressed: 0,
     players: level.spawns.map((start) => ({
@@ -450,9 +452,11 @@ const plankBodies = (level, state) => [
     fits: (left, top) =>
       stands(level, left, top) &&
       [2, actorHeight / 2, actorHeight - 2].every((up) =>
-        barriers(level, state, top - up, null).every(
-          ([from, to]) => from >= left + actorRadius - 0.6 || to <= left - actorRadius + 0.6,
-        ),
+        barriers(level, state, top - up, null).every(([from, to]) => {
+          // The foot of whoever stands beside a slope reaches into it. They may still go away from there.
+          const overlap = (spot) => Math.min(to - spot, spot - from) + actorRadius
+          return overlap(left) <= Math.max(0.6, overlap(body.left))
+        }),
       ),
   })),
   ...state.crates.map((body) => ({
@@ -482,10 +486,14 @@ function shove(body, contact, [aside, down]) {
   body.velocity += pace * up
 }
 // The plank takes along whoever is in its way. It waits for those who cannot give way,
-// and never shuts anybody in who is standing on its own button.
+// and never shuts anybody in who is standing on its own button. Where it has lifted a player
+// against the stone above, it swings back for a moment, so that they drop out, and then tries again.
+const yieldTicks = 24
 function turnGate(level, state, gate, index, open) {
   const amount = state.gates[index]
-  const next = approach(amount, open ? 1 : 0, 1 / turnTicks)
+  const yields = open && state.yields[index] > 0
+  state.yields[index] = yields ? state.yields[index] - 1 : 0
+  const next = approach(amount, open && !yields ? 1 : 0, 1 / turnTicks)
   if (next === amount) return
   const deck = turnedDeck(gate)
   const presses = (player) =>
@@ -504,7 +512,10 @@ function turnGate(level, state, gate, index, open) {
     const contact = meetPlank(gate, next, body, radius, tall)
     if (!contact) continue
     const way = shoved(contact, body, fits)
-    if (!way) return
+    if (!way) {
+      if (open && !yields && state.players.includes(body)) state.yields[index] = yieldTicks
+      return
+    }
     moves.push([body, contact, way])
   }
   for (const move of moves) shove(...move)
@@ -1970,6 +1981,7 @@ export function advance(level, state, inputs) {
   if (state.rank || state.dead !== -1) return
   // A server that is still running the previous release sends no balls.
   state.balls ||= []
+  state.yields ||= level.gates.map(() => 0)
   state.ticks++
   if (state.finishedAt) {
     const passed = state.ticks - state.finishedAt
