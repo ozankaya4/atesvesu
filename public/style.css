@@ -833,6 +833,8 @@ body.map main {
   #game {
     width: min(100vw, 158dvh);
     align-self: end;
+    /* On a tablet there is room for the buttons below the scene. */
+    margin-bottom: clamp(0px, 88dvh - min(100vw, 158dvh) / 1.7647, 18vmin + 12px);
   }
   /* The strip above the scene holds the clock, so that it covers no gem. */
   #hud {
@@ -947,10 +949,10 @@ body:not(.map):not(.dim) #main:not([hidden]) ~ #update {
 }
 /* A phone or tablet held upright. The dialogs lie above everything else, so they make way. */
 @media (pointer: coarse) and (orientation: portrait) {
-  #turn {
+  html:not(.part) #turn {
     display: grid;
   }
-  dialog[open] {
+  html:not(.part) dialog[open] {
     display: none;
   }
 }

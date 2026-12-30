@@ -13,10 +13,16 @@ export class Pad {
     root.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'touch' && touches) return
       event.preventDefault()
-      this.pointers.set(event.pointerId, this.keyOf(event.target, event.clientX))
+      try {
+        event.target.setPointerCapture(event.pointerId)
+      } catch {}
+      this.pointers.set(event.pointerId, {
+        key: this.keyOf(event.target, event.clientX),
+        pen: event.pointerType === 'pen',
+      })
       this.update()
     })
-    for (const name of ['pointerup', 'pointercancel'])
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
       window.addEventListener(name, (event) => this.pointers.delete(event.pointerId) && this.update(), true)
     root.addEventListener('contextmenu', (event) => event.preventDefault())
   }
@@ -32,13 +38,15 @@ export class Pad {
   read(event) {
     // Without this a long press selects text and brings up the magnifier.
     if (event.cancelable && this.root.parentElement.contains(event.target)) event.preventDefault()
+    // Some pens report touches as well. Those follow the pen from one button to the other.
+    for (const [id, { pen }] of this.pointers) if (pen) this.pointers.delete(id)
     this.touched = 0
     for (const touch of event.touches) this.touched |= this.keyOf(touch.target, touch.clientX)
     this.update()
   }
   get keys() {
     let keys = this.touched
-    for (const key of this.pointers.values()) keys |= key
+    for (const { key } of this.pointers.values()) keys |= key
     return keys
   }
   update() {
