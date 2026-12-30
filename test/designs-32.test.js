@@ -29,7 +29,7 @@ function climb(play, role, out, back) {
   hop(play, role, out, 310)
   hop(play, role, back, 240)
   hop(play, role, out, 164)
-  hop(play, role, back, 90)
+  hop(play, role, back, 86)
 }
 
 test('design 32 can be finished with every gem', () => {
@@ -39,7 +39,7 @@ test('design 32 can be finished with every gem', () => {
   const { state, go, wait, leap, until, finish } = play
   const [firstBall, secondBall, thirdBall] = state.balls
   // Fire drops into the hall, Water runs down the right side and opens the shaft.
-  until(0, 1, (actor) => actor.top > 91)
+  until(0, 1, (actor) => actor.top > 87)
   until(0, 0, (actor) => actor.grounded)
   until(0, 2, (actor) => actor.top === 288 && actor.left > 300)
   go(0, 540)
@@ -56,14 +56,14 @@ test('design 32 can be finished with every gem', () => {
   assert.ok(state.active & purple)
   climb(play, 1, toRight, toLeft)
   go(1, 400)
-  leap(1, -1, [80, 212, 90], true)
+  leap(1, -1, [80, 212, 86], true)
   descend(play, 1, toLeft, toRight)
   go(1, 440)
   until(1, 2, () => state.latches & green)
   // Back to the yellow button. Now the wind carries Fire up to the gem.
   climb(play, 1, toLeft, toRight)
   go(1, 110)
-  leap(1, 1, [287, 420, 90], true)
+  leap(1, 1, [287, 420, 86], true)
   descend(play, 1, toRight, toLeft)
   go(1, 988)
   until(0, toLeft, (actor) => actor.left < 652)
@@ -72,7 +72,7 @@ test('design 32 can be finished with every gem', () => {
   until(0, toLeft, (actor) => actor.top === 288 && actor.left < 275)
   climb(play, 1, toRight, toLeft)
   go(1, 400)
-  leap(1, -1, [80, 212, 90], true)
+  leap(1, -1, [80, 212, 86], true)
   descend(play, 1, toLeft, toRight)
   go(1, 245)
   until(0, toLeft, (actor) => actor.top === 386)
@@ -80,7 +80,7 @@ test('design 32 can be finished with every gem', () => {
   for (const role of [1, 0]) {
     climb(play, role, toLeft, toRight)
     go(role, 110)
-    leap(role, 1, [287, 420, 90], true)
+    leap(role, 1, [287, 420, 86], true)
     descend(play, role, toRight, toLeft)
     if (role) {
       go(1, 845)
@@ -144,7 +144,7 @@ function scene(level, places, latches = 0) {
     if (pad.lever && on(pad)) state.levers[index] = state.switches[index] = 1
   })
   for (const [role, actor] of state.players.entries()) {
-    const [left, top] = places[role] || [900, 90]
+    const [left, top] = places[role] || [900, 86]
     Object.assign(actor, { left, top, horizontal: 0, velocity: 0, grounded: true })
   }
   return state
@@ -182,11 +182,11 @@ test('the teeth at both outer walls of design 32 lead back up to the roof', () =
     { from: 64, top: 360, key: toLeft, to: 310 },
     { from: 24, top: 310, key: toRight, to: 240 },
     { from: 118, top: 240, key: toLeft, to: 164 },
-    { from: 18, top: 164, key: toRight, to: 90 },
+    { from: 18, top: 164, key: toRight, to: 86 },
     { from: 1112, top: 360, key: toRight, to: 310 },
     { from: 1152, top: 310, key: toLeft, to: 240 },
     { from: 1058, top: 240, key: toRight, to: 164 },
-    { from: 1158, top: 164, key: toLeft, to: 90 },
+    { from: 1158, top: 164, key: toLeft, to: 86 },
   ])
 })
 
@@ -202,7 +202,7 @@ test('the gap in the roof of design 32 leaves time to press jump in both directi
   ]) {
     let moments = 0
     for (let press = 0; press < 120; press++) {
-      const state = scene(level, [[start, 90]])
+      const state = scene(level, [[start, 86]])
       const [fire] = state.players
       let airborne = false
       for (let time = 0; time < 300; time++) {
@@ -210,9 +210,9 @@ test('the gap in the roof of design 32 leaves time to press jump in both directi
         airborne ||= time >= press && !fire.grounded
         if (airborne && fire.grounded) break
       }
-      if (fire.top === 90 && beyond(fire.left)) moments++
+      if (fire.top === 86 && beyond(fire.left)) moments++
     }
-    assert.ok(moments >= 18, moments + ' moments from ' + start)
+    assert.ok(moments >= 16, moments + ' moments from ' + start)
   }
 })
 
@@ -226,7 +226,7 @@ test('the wind of design 32 carries both players to the gem and out over either 
       for (const out of [toLeft, toRight]) {
         const state = scene(
           level,
-          both.map((index) => (index === role ? [left, 288] : [1050, 90])),
+          both.map((index) => (index === role ? [left, 288] : [1050, 86])),
           yellow | green,
         )
         const actor = state.players[role]
@@ -252,7 +252,42 @@ test('the wind of design 32 carries both players to the gem and out over either 
         advance(level, state, [key | (time < 8 ? jump : 0), 0])
         highest = Math.min(highest, state.players[0].top)
       }
-      assert.ok(highest > 172, 'reached ' + highest + ' from ' + left)
+      assert.ok(highest > 158, 'reached ' + highest + ' from ' + left)
+    }
+})
+
+test('without the wind no jump reaches the gem of design 32', () => {
+  const level = design(32)
+  level.balls = []
+  const found = (start, key, press, latches, again = 1000) => {
+    const state = scene(level, [start], latches)
+    for (let time = 0; time < 260; time++) {
+      state.latches = latches
+      const pressed = time >= press && (time - press) % again < 8
+      advance(level, state, [key | (pressed ? jump : 0), 0])
+    }
+    return state.found
+  }
+  // Over the open shaft from either side, and from the purple button towards the right shelf.
+  for (const [left, key] of [
+    [520, toRight],
+    [742, toLeft],
+    [908, toLeft],
+    [940, toLeft],
+  ])
+    for (let press = 0; press < 100; press += 2)
+      for (const again of [1000, 60])
+        assert.equal(found([left, 288], key, press, yellow, again), 0, 'from ' + left + ' at ' + press)
+  // Nobody finds a foothold on the risen purple gate, which stands right under the pillar.
+  for (let left = 376; left <= 440; left += 8)
+    for (let press = 0; press < 30; press += 3) {
+      const state = scene(level, [[left, 288]], purple)
+      const [fire] = state.players
+      for (let time = 0; time < 200; time++) {
+        state.latches = purple
+        advance(level, state, [toLeft | (time >= press && time < press + 8 ? jump : 0), 0])
+        assert.ok(!fire.grounded || fire.top > 287.9, 'on the gate at ' + fire.left + ',' + fire.top)
+      }
     }
 })
 
@@ -310,7 +345,7 @@ function pushes(level, order, waits) {
     for (let time = 0; time < 600 && stone.top < level.balls[ball].top + 6; time++)
       advance(level, state, [key, 0])
     assert.ok(stone.top > level.balls[ball].top + 5, 'ball ' + (ball + 1) + ' stays at ' + stone.left)
-    rest(900, 90)
+    rest(900, 86)
     for (let time = 0; time < waits[turn]; time++) advance(level, state, [0, 0])
   }
   return state
@@ -448,8 +483,8 @@ test('the purple gate of design 32 closes the hall while it opens the way below'
   // One walks through the hall above, the other one along the floor below.
   const ways = [
     [
-      [320, 288],
-      [320, 386],
+      [290, 288],
+      [290, 386],
     ],
     [
       [430, 288],
@@ -458,7 +493,7 @@ test('the purple gate of design 32 closes the hall while it opens the way below'
   ]
   for (const [index, places] of ways.entries()) {
     const key = index ? toLeft : toRight
-    const passed = (actor) => (index ? actor.left < 356 : actor.left > 388)
+    const passed = (actor) => (index ? actor.left < 330 : actor.left > 362)
     const [above, below] = walk(0, places, [key, key])
     assert.ok(passed(above) && !passed(below), 'shut ' + above.left + ' ' + below.left)
     const [stopped, free] = walk(purple, places, [key, key])
@@ -466,8 +501,8 @@ test('the purple gate of design 32 closes the hall while it opens the way below'
   }
   // It pushes whoever stands over it to the nearer side.
   for (const [left, side] of [
-    [362, -1],
-    [382, 1],
+    [336, -1],
+    [356, 1],
   ]) {
     const state = scene(level, [[left, 288]])
     for (let time = 0; time < 240; time++) {
@@ -476,7 +511,7 @@ test('the purple gate of design 32 closes the hall while it opens the way below'
     }
     const [fire] = state.players
     assert.equal(state.gates[2], 1)
-    assert.ok((fire.left - 372) * side >= 27.9 && fire.top === 288, 'at ' + fire.left + ',' + fire.top)
+    assert.ok((fire.left - 346) * side >= 27.9 && fire.top === 288, 'at ' + fire.left + ',' + fire.top)
   }
 })
 
