@@ -58,7 +58,7 @@
   --thumb: clamp(68px, 18vmin, 110px);
   /* A sheet fits into the lowest and the narrowest window without a rule of its own. */
   font:
-    clamp(11.5px, min(3.75vw, 3.6vh, max(15px, 2.1vmin)), 20px)/1.4 Alegreya Sans,
+    clamp(12px, min(3.75vw, 3.6vh, max(15px, 2.1vmin)), 20px)/1.4 Alegreya Sans,
     sans-serif;
   font-variant-numeric: lining-nums;
   color: var(--lamp);
@@ -714,6 +714,17 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
     order: -1;
     margin-inline: 10%;
     font-size: 4.3rem;
+  }
+}
+/* A small phone whose browser keeps its bars. */
+@media (max-height: 330px) and (orientation: landscape) {
+  .panel,
+  dialog {
+    gap: 0.45rem;
+    padding: 1.2rem 1.6rem 0.8rem;
+  }
+  .window {
+    width: 26vh;
   }
 }
 /* A phone held sideways: the strip above the scene holds the bar, so that it covers no gem. */
