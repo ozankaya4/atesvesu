@@ -249,8 +249,8 @@ function run(cut, family, length, half, seed) {
   const small = half < narrow
   const bold = small ? 1.3 : 1
   const wide = half * family.pitch * (small ? 1.12 : 1)
-  const count = Math.max(1, Math.round(length / (half * 34)))
-  const parts = Array.from({ length: count }, (_, branch) => 0.6 + 0.8 * chance(seed * 90, branch))
+  const count = Math.max(1, Math.round(length / (half * 38)))
+  const parts = Array.from({ length: count }, (_, branch) => 0.7 + 0.6 * chance(seed * 90, branch))
   const whole = parts.reduce((sum, part) => sum + part)
   let place = 0
   parts.forEach((part, branch) => {

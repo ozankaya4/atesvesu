@@ -49,13 +49,10 @@ export const tales = {
     tip: 2.1,
     lap: 0.5,
     beat(cut, { pitch, half, ripe }) {
-      const high = half * (0.3 + 0.56 * ripe)
-      const wide = ((pitch - Math.max(1.3, half * 0.3)) / 1.67) * (0.5 + 0.5 * ripe)
+      const high = half * (0.28 + 0.5 * ripe)
+      const wide = ((pitch - Math.max(1.3, half * 0.3)) / 1.67) * (0.44 + 0.5 * ripe)
       stairs(cut, pitch / 2, high, wide, high * 1.8)
-      // An eye against envy hangs on the foot.
-      const eye = cut.leave().at(pitch / 2, high * 0.42)
-      if (ripe > 0.45)
-        plate(eye, [-1, 0, 0, -1, 1, 0, 0.25, 0.75, 0.25, 9, -0.25, 9, -0.25, 0.75], half * 0.2)
+      if (ripe > 0.4) stairs(cut.leave(), pitch / 2, high + 0.5, wide * 0.5, high * 1.15 + 0.5)
     },
     bloom(cut, size) {
       plate(cut, [0.04, 0, 0.2, -0.15, 0.36, 0, 0.2, 0.15], size)
@@ -85,7 +82,7 @@ export const tales = {
       const grow = 0.45 + 0.55 * ripe
       const [foot, tip] = [side * half * 0.84 * grow, side * half * (0.46 - 0.33 * slat) * grow]
       const lean = (foot - tip) * 0.16 * side
-      const thick = pitch * 0.25
+      const thick = pitch * 0.22
       cut.facet([
         [pitch / 2 - thick - lean, foot],
         [pitch / 2 + thick - lean, foot],
@@ -178,28 +175,34 @@ export const tales = {
   },
   // The feathers of the simurg: a drop with an eye, bent up and bent down by turns.
   drops: {
-    pitch: 1.9,
+    pitch: 1.75,
     tip: 2.1,
     lap: 0.4,
     beat(cut, { pitch, half, ripe, bold }) {
-      const grow = 0.4 + 0.6 * ripe
-      const eye = half > 4 && ripe > 0.5 ? 0.42 : 0
-      const tear = cut.at(pitch * 0.04, half * 0.42 * grow, -0.2)
-      drop(tear, pitch * (0.5 + 0.42 * ripe), half * 0.68 * grow, { bend: -0.16, eye })
-      if (ripe > 0.3) cut.hole(pitch * 0.2, -half * 0.56, half * 0.11 * bold)
+      const grow = 0.45 + 0.55 * ripe
+      const eye = half > 4 && ripe > 0.5 ? 0.4 : 0
+      const tear = cut.at(-pitch * 0.06, half * 0.3 * grow, 0.1)
+      drop(tear, pitch * (0.62 + 0.46 * ripe), half * 0.86 * grow, { bend: -0.2, eye })
+      if (bold === 1 && ripe > 0.4) drop(cut.at(pitch * 0.1, -half * 0.3, -0.5), pitch * 0.42, half * 0.3)
     },
     bloom(cut, size) {
-      drop(cut.at(size * 0.1, 0), size * 0.9, size * 0.34, { eye: 0.5 })
-      both((side) => drop(cut.at(size * 0.06, side * size * 0.05, side * 0.72), size * 0.44, size * 0.1))
+      drop(cut.at(size * 0.1, 0), size * 0.9, size * 0.36, { eye: 0.46 })
+      both((side) => drop(cut.at(size * 0.06, side * size * 0.05, side * 0.72), size * 0.5, size * 0.14))
     },
     knot(cut, radius) {
       const crest = cut.at(0, radius * 0.8, up)
-      for (const turn of [-1, -0.5, 0, 0.5, 1]) {
-        const [feather, long] = [crest.at(0, 0, turn), radius * (1.62 - 0.24 * Math.abs(turn))]
-        feather.slit(radius * 0.42, 0, long - radius * 0.2, 0, 0, Math.max(0.5, radius * 0.06))
-        feather.hole(long, 0, radius * 0.16)
+      // Small ones are three feathers, large ones a crest of five with a pearl on each.
+      if (radius < 10)
+        for (const turn of [-0.95, 0, 0.95])
+          drop(crest.at(0, 0, turn), radius * (1.72 - 0.3 * Math.abs(turn)), radius * 0.44)
+      else {
+        for (const turn of [-1, -0.5, 0, 0.5, 1]) {
+          const [feather, long] = [crest.at(0, 0, turn), radius * (1.62 - 0.24 * Math.abs(turn))]
+          feather.slit(radius * 0.42, 0, long - radius * 0.2, 0, 0, radius * 0.06)
+          feather.hole(long, 0, radius * 0.16)
+        }
+        drop(crest.at(radius * -0.06, 0), radius * 0.36, radius * 0.24)
       }
-      drop(crest.at(radius * -0.06, 0), radius * 0.36, radius * 0.24)
     },
     petal: (cut, long) => cut.blade(times([0.3, 0, 0.5, 0, 0.98, 0, 1, 0], long), long * 0.03, long * 0.19),
     arm: (cut, room) =>
