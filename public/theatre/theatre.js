@@ -171,7 +171,8 @@ function portray(canvas, density, [pictures, parts] = ofPage()) {
     const { left, top, width, height } = part.getBoundingClientRect()
     const edge = part.matches('.stone') ? width * 0.13 : 0
     const [wide, high] = [width - 2 * edge, height - 2 * edge]
-    pen.roundRect(left + edge, top + edge, wide, high, Math.min(wide, high, 90) / 2)
+    // A button ends round, the corners of a sheet are only cut off.
+    pen.roundRect(left + edge, top + edge, wide, high, part.matches('.panel') ? 18 : Math.min(wide, high) / 2)
   }
   pen.fill()
   return canvas
@@ -210,7 +211,7 @@ function change(duration) {
   move(parting, sharply, 'linear', duration * 0.75)
   move(coming, travel(0, 0.85, 0), 'ease-out', duration).onfinish = release
   // A friend who has just come is on his own way to the cloth, and there both make room for the level.
-  const giving = [{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }]
+  const giving = [{ opacity: 1 }, { opacity: 1, offset: 0.65 }, { opacity: 0, offset: 0.95 }, { opacity: 0 }]
   if (page === 'play') move(players, giving, 'linear', duration)
   else
     for (const element of [figures, audience, players]) move(element, travel(0, 0.2, 1), 'ease-out', duration)
