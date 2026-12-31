@@ -4,7 +4,7 @@ import { letGoOnReturn } from './renew.js'
 
 export const ink = '#140a08'
 export const rim = '#6d2f10'
-export const lamp = '#ffe9b8'
+const lamp = '#ffe9b8'
 export const full = Math.PI * 2
 
 // Pixels per unit of the scene. The pieces on the bench are cut for it.

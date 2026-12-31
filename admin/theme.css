@@ -84,8 +84,7 @@ select,
 a {
   cursor: pointer;
 }
-button,
-.btn {
+button {
   display: inline-flex;
   align-items: center;
   justify-content: center;

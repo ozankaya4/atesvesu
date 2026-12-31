@@ -1543,7 +1543,7 @@ const simurg = {
   ],
 }
 
-export const sceneries = [quarter, galleon, chimneys, garden, tree, deep, caravan, mills, tower, simurg]
+const sceneries = [quarter, galleon, chimneys, garden, tree, deep, caravan, mills, tower, simurg]
 // Planes from far to near. The farther a plane hangs behind the cloth, the smaller it is painted, because
 // stretching it makes it soft, and the paler is its shadow.
 const depth = [

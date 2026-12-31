@@ -12,7 +12,7 @@ function bend(before, from, to, after, share) {
   )
 }
 // The curve as a list of points, each with its half width and its direction.
-export function spine(points, steps = 10) {
+function spine(points, steps = 10) {
   const line = []
   for (let index = 0; index < points.length - 1; index++) {
     const [before, from, to, after] = [-1, 0, 1, 2].map(
