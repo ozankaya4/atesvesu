@@ -79,7 +79,8 @@ body {
   box-shadow: none;
   outline: 0;
 }
-/* The light of a friend who is not there is out. The film leaves the curl of the frame alone. */
+/* The light of a friend who is not there is out. The film leaves the curl of the frame alone, and it is one shade
+   brighter than the hide, because a browser rounds it down. */
 .panel {
   position: relative;
   isolation: isolate;
@@ -92,7 +93,7 @@ body {
   bottom: calc(0.45rem * var(--cut));
   width: calc(8.3rem * var(--cut));
   height: calc(11.2rem * var(--cut));
-  background: #140a08a8;
+  background: #150a09a8;
   clip-path: polygon(0 0, 100% 0, 100% 86%, 79% 100%, 0 100%);
 }
 .panel[data-alone="1"]::after {
@@ -125,7 +126,7 @@ puppet-portrait canvas {
   }
   .result {
     min-height: 19rem;
-    padding: 1.6rem 1.3rem 1rem calc(var(--half) * 0.86);
+    padding: 1.6rem 1.75rem 1rem calc(var(--half) * 0.86);
   }
   .result .score {
     inset: 0 57% 0 0;
