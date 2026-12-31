@@ -75,7 +75,7 @@ const ripple = drawn(
 const drop = drawn('-.62,-.62 -.44,-.62 -.32,-.5 -.32,-.36 -.48,-.3 -.62,-.4 -.62,-.62')
 // The places of a breaker's root and of its lee that come close to the one before it, and all its ends.
 const root = drawn('-1.9,.92 -1.7,.83 -1.5,.75 -1.3,.67 -1.14,.61 -.9,.51 -.62,.4 -.2,-.18 -.62,-.62')
-const ends = drawn('-1.9,.92 -1.2,.96 -.52,.92 .06,.66 1,-.46 .25,-.95 -.62,-.62')
+const ends = drawn('-1.9,.92 -1.2,.96 -.52,.92 .06,.66 1,-.46 .82,-.87 .25,-.95 -.62,-.62')
 // Its round back, and three places within it. The third number is how far the breaker reaches around them.
 const body = drawn(
   '-.2,.77,0 .06,.66,0 .28,.55,0 .5,.41,0 .69,.24,0 .84,.04,0 .95,-.2,0 1,-.46,0 .96,-.7,0 .82,-.87,0 .6,-.97,0 ' +
