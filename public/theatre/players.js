@@ -93,8 +93,8 @@ function showFar(time) {
   const { from, to, start, span } = journey
   const share = between(0, (time - start) / span, 1)
   distance = from + (to - from) * (1 - (1 - share) ** 3)
-  // So soft and slow a figure needs only every second picture.
-  if (share < 1 || turns++ % 2 === 0) softenFar()
+  // So soft and slow a figure needs only every second picture, but without motion there is no other one.
+  if (quiet || share < 1 || turns++ % 2 === 0) softenFar()
   // The hand that holds him is never quite still, and close to the lamp that is a long way on the cloth.
   const sway = Math.sin(time * 0.53) + Math.sin(time * 0.31 + 1.7)
   const [outward, turn] = [away ? 1 : -1, (sway + Math.sin(time * 0.71)) * 0.012 * distance]
