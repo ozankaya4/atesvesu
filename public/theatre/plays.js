@@ -112,8 +112,9 @@ const swish = simple({ tail: '0,0 .4,.34 .9,-.22 1.35,.14 1.9,0' })
 // Dizzy: the body sways, and the eyes go on turning.
 const dizzy = (start) => ({
   ...simple({
-    head: '0,0 .16,.2 .42,-.24 .7,.2 .96,-.12 1.25,0',
-    lean: '.06,0 .26,.08 .52,-.1 .8,.08 1.05,-.03 1.3,0',
+    head: '0,0 .16,.3 .42,-.36 .7,.3 .96,-.18 1.25,0',
+    lean: '.06,0 .26,.14 .52,-.17 .8,.13 1.05,-.05 1.3,0',
+    sink: '.1,0 .3,1.8 .56,.2 .84,1.6 1.1,0',
   })(start),
   looks: Array.from({ length: 11 }, (blank, index) => {
     const turn = (index * Math.PI) / 2
@@ -207,17 +208,17 @@ export const plays = {
     // After you. No, after you. And so they go together.
     [
       play(
-        look('0 friend, 2 us, 3.9 friend, 5 us'),
-        nod(0.15, 1.1),
-        wonder(1.15, 0.8, 0.5),
-        bow(1.98, { stay: 0.6, pace: 1 }),
-        swish(3.8, 0.9, 0.7),
+        look('0 friend, 1.7 us, 3.6 friend, 4.7 us'),
+        nod(0.12, 1.7, 1.1),
+        wonder(1, 0.9, 0.45),
+        bow(1.66, { stay: 0.64, pace: 1 }),
+        swish(3.5, 0.9, 0.7),
       ),
       play(
-        look('0 us, .4 friend, 2.1 us, 4.2 friend, 5.2 us'),
-        nod(0.85, 1.1, 1.1),
-        bow(2.1, { depth: 1.05, stay: 0.64, pace: 1.1 }),
-        nod(4.4, 0.5),
+        look('0 us, .3 friend, 1.8 us, 3.9 friend, 4.9 us'),
+        nod(0.68, 1.8, 1.15),
+        bow(1.8, { depth: 1.05, stay: 0.64, pace: 1.1 }),
+        nod(4.1, 0.6),
       ),
     ],
   ],
@@ -240,7 +241,7 @@ export const plays = {
   ],
 }
 // Without motion there is one picture of a bow: the moment in which both are down.
-const together = { bow: plays.B[1], moment: 3.2 }
+const together = { bow: plays.B[1], moment: 2.88 }
 export const stills = { A: together, B: together, C: { bow: plays.C[0], moment: 1.75 } }
 // Small things that somebody does who stands and waits.
 export const habits = [
