@@ -1,5 +1,5 @@
-// The skeleton of a shape: the middle line of every band, the joints where bands meet, the thick blocks and the
-// scraps that are left. All of it is read from the depth field, whose ridges are the middle lines.
+// The skeleton of a shape: the middle line of every band, the joints where bands meet, the thick blocks and
+// the scraps that are left. All of it is read from the depth field, whose ridges are the middle lines.
 const pace = 3
 const thinnest = 5
 const narrow = 5.6
@@ -53,7 +53,8 @@ export function skeleton(depth, width, height) {
         if (column >= 0 && row >= 0 && column < width && row < height) taken[square(column, row)] = 1
       }
   }
-  // One pace ahead and back onto the ridge, until the band ends, forks, turns a corner or, on a ring, reaches `goal`.
+  // One pace ahead and back onto the ridge, until the band ends, forks, turns a corner or, on a ring,
+  // reaches `goal`.
   function follow(start, [across, down], lowest, goal = start) {
     let [left, top] = start
     const points = []
@@ -76,8 +77,8 @@ export function skeleton(depth, width, height) {
       ;[across, down] = [ahead / length, aside / length]
       ;[left, top] = [nextLeft, nextTop]
       points.push([left, top, here])
-      if (turns(points) || (distance([left, top], goal) < pace * 2 && (goal !== start || points.length > 12)))
-        break
+      const closed = distance([left, top], goal) < pace * 2 && (goal !== start || points.length > 12)
+      if (closed || turns(points)) break
     }
     return points
   }
@@ -95,12 +96,8 @@ export function skeleton(depth, width, height) {
   }
   function line(left, top, lowest, heading) {
     const ahead = follow([left, top], heading, lowest)
-    const back = follow(
-      [left, top],
-      [-heading[0], -heading[1]],
-      lowest,
-      ahead.length > 12 ? ahead.at(-1) : undefined,
-    )
+    const goal = ahead.length > 12 ? ahead.at(-1) : undefined
+    const back = follow([left, top], [-heading[0], -heading[1]], lowest, goal)
     return [...back.reverse(), [left, top, at(left, top)], ...ahead]
   }
   // The tops of the ground, from the deepest one on.
@@ -110,15 +107,15 @@ export function skeleton(depth, width, height) {
       for (let column = 2; column < width - 2; column += 2) {
         const cell = row * width + column
         const value = depth[cell]
-        if (value < least || value < depth[cell - 2] || value < depth[cell + 2]) continue
-        if (value < depth[cell - 2 * width] || value < depth[cell + 2 * width] || taken[square(column, row)])
-          continue
+        if (value < least || taken[square(column, row)]) continue
+        if (value < depth[cell - 2] || value < depth[cell + 2]) continue
+        if (value < depth[cell - 2 * width] || value < depth[cell + 2 * width]) continue
         found.push([value, column + 0.5, row + 0.5])
       }
     return found.sort((one, other) => other[0] - one[0])
   }
 
-  // Thick places: connected ground that is nearly as deep as its deepest point, with nothing deeper beside it.
+  // Thick places: connected ground nearly as deep as its deepest point, with nothing deeper beside it.
   const flooded = new Uint8Array(width * height)
   function plateau(value, startLeft, startTop) {
     const cells = [[startLeft, startTop]]
@@ -150,14 +147,8 @@ export function skeleton(depth, width, height) {
   for (const [value, left, top] of peaks(thick)) {
     if (flooded[Math.floor(top) * width + Math.floor(left)]) continue
     const block = plateau(value, left, top)
-    if (
-      block &&
-      blocks.every(
-        (other) =>
-          distance([block.left, block.top], [other.left, other.top]) > other.radius * 2.5 + block.radius,
-      )
-    )
-      blocks.push(block)
+    const apart = (other) => Math.hypot(other.left - block.left, other.top - block.top) - block.radius
+    if (block && blocks.every((other) => apart(other) > other.radius * 2.5)) blocks.push(block)
   }
   for (const { left, top, radius } of blocks) claim(left, top, radius * 0.8)
 
@@ -169,37 +160,34 @@ export function skeleton(depth, width, height) {
     for (const [across, down, radius] of points) claim(across, down, Math.max(3, radius * 0.6))
     bands.push({ points })
   }
-  for (let row = 3; row < height - 3; row++)
-    for (let column = 3; column < width - 3; column += row % 6 ? width : 1) {
-      const cell = row * width + column
-      if (depth[cell] >= thinnest && depth[cell] >= depth[cell - 1] && depth[cell] > depth[cell + 1])
-        visit(column + 0.5, row + 0.5)
-    }
-  for (let row = 3; row < height - 3; row++)
-    for (let column = 3; column < width - 3; column += 6) {
-      const cell = row * width + column
-      if (depth[cell] >= thinnest && depth[cell] >= depth[cell - width] && depth[cell] > depth[cell + width])
-        visit(column + 0.5, row + 0.5)
-    }
+  // Every band crosses a line of this grid: first the rows, then the columns, six apart.
+  function search(top, down, across, beside) {
+    for (let row = top; row < height - 3; row += down)
+      for (let column = 3; column < width - 3; column += across) {
+        const cell = row * width + column
+        const value = depth[cell]
+        if (value >= thinnest && value >= depth[cell - beside] && value > depth[cell + beside])
+          visit(column + 0.5, row + 0.5)
+      }
+  }
+  search(6, 6, 1, 1)
+  search(3, 1, 6, width)
 
   const scraps = []
+  const around = [
+    [4, 0],
+    [-4, 0],
+    [0, 4],
+    [0, -4],
+    [3, 3],
+    [-3, 3],
+    [3, -3],
+    [-3, -3],
+  ]
   for (const [value, left, top] of peaks(6.5)) {
-    if (
-      taken[square(left, top)] ||
-      blocks.some((block) => distance([left, top], [block.left, block.top]) < block.radius * 2)
-    )
-      continue
-    const highest = [
-      [4, 0],
-      [-4, 0],
-      [0, 4],
-      [0, -4],
-      [3, 3],
-      [-3, 3],
-      [3, -3],
-      [-3, -3],
-    ].every(([across, down]) => at(left + across, top + down) <= value)
-    if (!highest) continue
+    if (taken[square(left, top)]) continue
+    if (blocks.some((block) => Math.hypot(left - block.left, top - block.top) < block.radius * 2)) continue
+    if (around.some(([across, down]) => at(left + across, top + down) > value)) continue
     scraps.push({ left, top, radius: value, heading: grain(left, top, value * 0.6) })
     claim(left, top, value * 1.5)
   }
@@ -215,14 +203,14 @@ function connect(bands, blocks, scraps, at) {
   // From a point uphill to the deepest place close by.
   function settle(left, top) {
     for (let step = 0; step < 6; step++) {
-      const around = [
-        [0, 0],
-        [1.5, 0],
-        [-1.5, 0],
-        [0, 1.5],
-        [0, -1.5],
-      ].map(([across, down]) => [left + across, top + down])
-      ;[left, top] = around.reduce((best, place) => (at(...place) > at(...best) + 0.01 ? place : best))
+      const places = [
+        [left, top],
+        [left + 1.5, top],
+        [left - 1.5, top],
+        [left, top + 1.5],
+        [left, top - 1.5],
+      ]
+      ;[left, top] = places.reduce((best, place) => (at(...place) > at(...best) + 0.01 ? place : best))
     }
     return { left, top, radius: at(left, top) }
   }
@@ -244,8 +232,8 @@ function connect(bands, blocks, scraps, at) {
     const first = meet(band.points[0])
     band.ends = [first, meet(band.points.at(-1), first)]
   }
-  // The arms of a joint: `angle` is the direction in which one sees the band from the joint, `course` the direction in
-  // which the band itself runs a little further on.
+  // The arms of a joint: `angle` is the direction in which one sees the band from the joint, `course` the
+  // direction in which the band itself runs a little further on.
   const heading = (from, to) => Math.atan2(to[1] - from[1], to[0] - from[0])
   const armsOf = (joint) =>
     bands.flatMap((band) =>
@@ -255,10 +243,8 @@ function connect(bands, blocks, scraps, at) {
           const points = end ? band.points.slice().reverse() : band.points
           const middle = [joint.left, joint.top]
           const goal = points.find((point) => distance(point, middle) > joint.radius * 1.5) || points.at(-1)
-          const course = heading(
-            points[Math.min(4, points.length - 2)],
-            points[Math.min(10, points.length - 1)],
-          )
+          const [near, far] = [Math.min(4, points.length - 2), Math.min(10, points.length - 1)]
+          const course = heading(points[near], points[far])
           return { band, end, angle: heading(middle, goal), course }
         }),
     )
@@ -288,7 +274,7 @@ function connect(bands, blocks, scraps, at) {
   }
   for (const joint of joints) joint.arms = armsOf(joint)
   const crossing = ({ block, scrap, arms }) => block || arms.length > (scrap ? 0 : 1)
-  // Rounds off the bends, but stays in the middle: every pass smooths the line and then takes it a little uphill.
+  // Rounds off the bends, but stays in the middle: every pass smooths the line and takes it a little uphill.
   function smooth(line) {
     let points = even(line)
     for (let pass = 0; pass < 8; pass++)
@@ -312,13 +298,8 @@ function connect(bands, blocks, scraps, at) {
       if (depth > usual * 1.08) return
       const count = index - start
       const [before, from, to, after] = [start - 4, start, index, index + 4].map((place) => points[place])
-      if (
-        count > 1 &&
-        count * pace < usual * 8 &&
-        before &&
-        after &&
-        Math.cos(heading(before, from) - heading(to, after)) > 0.98
-      )
+      const short = count > 1 && count * pace < usual * 8 && before && after
+      if (short && Math.cos(heading(before, from) - heading(to, after)) > 0.98)
         for (let step = 1; step < count; step++) {
           const [left, top] = [0, 1].map((axis) => from[axis] + ((to[axis] - from[axis]) * step) / count)
           line[start + step] = [left, top, at(left, top)]
@@ -327,8 +308,8 @@ function connect(bands, blocks, scraps, at) {
     })
     return line
   }
-  // Where a band gets too narrow for the knife it ends, and behind that place another one begins. An end without a
-  // joint is free.
+  // Where a band gets too narrow for the knife it ends, and behind that place another one begins. An end
+  // without a joint is free.
   const parts = bands.flatMap(({ points, ends }) => {
     const pieces = [[]]
     for (const point of bridge(smooth(points))) {
@@ -344,10 +325,6 @@ function connect(bands, blocks, scraps, at) {
     }))
   })
   // A scrap at the end of a band is its corner. Only those that stay alone are scraps.
-  return {
-    at,
-    bands: parts,
-    joints: joints.filter(crossing),
-    scraps: joints.filter(({ scrap, arms }) => scrap && !arms.length),
-  }
+  const alone = ({ scrap, arms }) => scrap && !arms.length
+  return { at, bands: parts, joints: joints.filter(crossing), scraps: joints.filter(alone) }
 }

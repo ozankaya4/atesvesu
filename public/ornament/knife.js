@@ -1,7 +1,7 @@
-// One knife cuts every opening. A cut is two strokes from point to point along a bent line, so it swells in the
-// middle and is sharp at both ends. `place` tells where a point of the drawing lies in the scene, `open` collects the
-// openings and `stay` the hide that is left standing inside of them. A drawing that is bent on its way into the scene
-// brings `depth` along, which tells how far the edge is from a point of the scene.
+// One knife cuts every opening. A cut is two strokes from point to point along a bent line, so it swells in
+// the middle and is sharp at both ends. `place` tells where a point of the drawing lies in the scene, `open`
+// collects the openings and `stay` the hide that is left standing inside of them. A drawing that is bent on
+// its way into the scene brings `depth` along, which tells how far the edge is from a point of the scene.
 const quarter = Math.PI / 2
 const middle = (one, other) => [(one[0] + other[0]) / 2, (one[1] + other[1]) / 2]
 const beside = (point, normal, reach) => [point[0] + normal[0] * reach, point[1] + normal[1] * reach]
@@ -26,8 +26,8 @@ function shrink(points, amount) {
 
 export function knife(open, stay, place, depth) {
   const start = (point) => open.moveTo(...place(...point))
-  // Around a bend in two halves, so that a long cut follows its band. They meet half-way between the two points beside
-  // the seam, wherever those have gone: so there is no kink.
+  // Around a bend in two halves, so that a long cut follows its band. They meet half-way between the two
+  // points beside the seam, wherever those have gone: so there is no kink.
   function curve(from, leave, arrive, to) {
     if (!depth) return open.bezierCurveTo(...place(...leave), ...place(...arrive), ...place(...to))
     const second = middle(leave, arrive)
@@ -49,16 +49,13 @@ export function knife(open, stay, place, depth) {
     ]
     for (let index = 0; index < steps; index++) {
       const [one, other] = [from + index * step, from + (index + 1) * step]
-      open.bezierCurveTo(
-        ...place(...point(one, reach)),
-        ...place(...point(other, -reach)),
-        ...place(...point(other, 0)),
-      )
+      const way = [point(one, reach), point(other, -reach), point(other, 0)]
+      open.bezierCurveTo(...way.flatMap((corner) => place(...corner)))
     }
   }
   return {
-    // Along the cubic curve of `way`, four points in a row. `one` and `other` are the reach to the left at a third and
-    // at two thirds of the way, `back` and `end` the same to the right.
+    // Along the cubic curve of `way`, four points in a row. `one` and `other` are the reach to the left at a
+    // third and at two thirds of the way, `back` and `end` the same to the right.
     blade(way, one, other = one, back = one, end = other) {
       const [from, leave, arrive, to] = [0, 2, 4, 6].map((index) => [way[index], way[index + 1]])
       const [first, second] = [normal(from, arrive), normal(leave, to)]
@@ -106,23 +103,18 @@ export function knife(open, stay, place, depth) {
         depth,
       )
     },
-    // The same knife at one place of a bent drawing, for a figure that must not be bent itself. It becomes smaller where
-    // the hide has no room for `reach` to every side.
+    // The same knife at one place of a bent drawing, for a figure that must not be bent itself. It becomes
+    // smaller where the hide has no room for `reach` to every side.
     still(along, reach) {
       const [left, top] = place(along, 0)
       const [ahead, foot] = place(along + 1, 0)
       const [right, down] = place(along, 1)
       const flip = Math.sign((ahead - left) * (down - top) - (foot - top) * (right - left))
       const size = Math.min(1, (depth(left, top) - 1.6) / reach)
-      return knife(open, stay, (left, top) => [left, top]).at(
-        left,
-        top,
-        Math.atan2(foot - top, ahead - left),
-        size,
-        flip,
-      )
+      const straight = knife(open, stay, (across, down) => [across, down])
+      return straight.at(left, top, Math.atan2(foot - top, ahead - left), size, flip)
     },
-    // What this one draws is left standing in an opening. It has to reach the edge of it, or it would fall out.
+    // What this one draws is left standing in an opening. It has to reach the edge, or it would fall out.
     leave: () => knife(stay, stay, place, depth),
   }
 }

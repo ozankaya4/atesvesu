@@ -72,7 +72,6 @@ const lampAt = [sceneWidth / 2, sceneHeight * 0.52]
 export const moods = [
   {
     name: 'lamp',
-    lamp: lampAt,
     light: [
       [0, '#ffe3aa'],
       [0.3, '#f6c47a'],
@@ -84,7 +83,6 @@ export const moods = [
   },
   {
     name: 'moon',
-    lamp: lampAt,
     light: [
       [0, '#e9f1e4'],
       [0.3, '#b3cccd'],
@@ -96,7 +94,6 @@ export const moods = [
   },
   {
     name: 'dawn',
-    lamp: lampAt,
     light: [
       [0, '#ffe5d0'],
       [0.3, '#f5b7a0'],
@@ -108,7 +105,6 @@ export const moods = [
   },
   {
     name: 'dusk',
-    lamp: lampAt,
     light: [
       [0, '#fbdcca'],
       [0.3, '#d7a3b6'],
@@ -120,7 +116,6 @@ export const moods = [
   },
   {
     name: 'ember',
-    lamp: lampAt,
     light: [
       [0, '#ffe2a0'],
       [0.3, '#fba955'],
@@ -130,7 +125,7 @@ export const moods = [
     far: '#9a2f1e',
     shine: '#ffdf9c',
   },
-].map((mood) => ({ carried: 0.8, penumbra: 0.5, ornament: mood.name, ...mood }))
+].map((mood) => ({ lamp: lampAt, carried: 0.8, penumbra: 0.5, ornament: mood.name, ...mood }))
 // Every branch of the tree has its own hour, and every level belongs to a branch.
 export const branches = [
   { from: 1, hour: 0 },

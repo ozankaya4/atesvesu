@@ -1,22 +1,8 @@
-import {
-  both,
-  ring,
-  polar,
-  times,
-  tulip,
-  carnation,
-  rosette,
-  moon,
-  star,
-  octagram,
-  spark,
-  balls,
-  flame,
-  saz,
-} from './motifs.js'
+import { both, ring, polar, times, tulip, carnation, rosette, saz } from './motifs.js'
+import { moon, star, octagram, spark, balls, flame } from './motifs.js'
 
-// The large pieces in the middle of thick places, about `room` in every direction. Two for every hour, so that a level
-// with many thick places does not show the same one again and again.
+// The large pieces in the middle of thick places. They reach a tenth further than `room` at the most. Three
+// for every hour, so that a level with many thick places does not show the same one again and again.
 const turn = Math.PI * 2
 const up = -Math.PI / 2
 
@@ -42,8 +28,8 @@ function medallion(cut, room) {
     step / 2,
   )
 }
-// The almond of old book covers, with a tulip at each end. It lies, or stands where the place is higher than wide, and
-// stretches where the place is longer than wide.
+// The almond of old book covers, with a tulip at each end. It lies, or stands where the place is higher than
+// wide, and stretches where the place is longer than wide.
 function almond(scene, room, { upright, lengthy }) {
   const cut = scene.at(0, 0, upright ? up : 0, lengthy ? 1.14 : 0.94)
   const edge = (along) => [along * room * 0.84, room * 0.6 * (1 - along * along)]
@@ -64,10 +50,8 @@ function almond(scene, room, { upright, lengthy }) {
     const end = cut.at(0, 0, side > 0 ? 0 : Math.PI)
     tulip(end.at(room * 0.27, 0), room * 0.36)
     tulip(end.at(room * 0.9, 0), room * 0.27)
-    for (const flip of [1, -1])
-      end
-        .at(0, 0, 0, 1, flip)
-        .blade(times([0.17, 0.2, 0.18, 0.43, 0.38, 0.41, 0.5, 0.22], room), room * 0.052, room * 0.032)
+    const leaf = times([0.17, 0.2, 0.18, 0.43, 0.38, 0.41, 0.5, 0.22], room)
+    both((flip) => end.at(0, 0, 0, 1, flip).blade(leaf, room * 0.052, room * 0.032))
   })
 }
 // An oil lamp on its chains, and the light around it.
@@ -104,26 +88,16 @@ function lantern(cut, room) {
       [side * 0.14, -0.16],
       [side * 0.07, -0.16],
     ])
-    cut.blade(
-      times([side * 0.06, -0.12, side * 0.32, 0.02, side * 0.32, 0.36, side * 0.06, 0.5], room),
-      room * 0.08,
-    )
-    cut.blade(
-      times([side * 0.12, -0.13, side * 0.66, -0.06, side * 0.66, 0.44, side * 0.12, 0.51], room),
-      room * 0.06,
-    )
+    cut.blade(times([0.06, -0.12, 0.32, 0.02, 0.32, 0.36, 0.06, 0.5], side * room, room), room * 0.08)
+    cut.blade(times([0.12, -0.13, 0.66, -0.06, 0.66, 0.44, 0.12, 0.51], side * room, room), room * 0.06)
+    const glow = (radius, angle) => [side * radius * Math.cos(angle), 0.18 + 0.9 * radius * Math.sin(angle)]
     for (const [angle, long] of [
       [-0.1, 0.98],
       [0.32, 0.84],
       [0.72, 0.98],
       [1.12, 0.84],
-    ]) {
-      const [near, far] = [polar(0.62, angle), polar(long, angle)].map(([across, down]) => [
-        side * across,
-        0.18 + down * 0.9,
-      ])
-      line(near, far, 0.03, 0.02)
-    }
+    ])
+      line(glow(0.62, angle), glow(long, angle), 0.03, 0.02)
   })
 }
 
@@ -171,31 +145,29 @@ function compass(cut, room) {
     turn / 16,
   )
 }
-// A comet: a star that draws its long hair behind it.
+// A comet: a star that draws its long hair behind it. Each hair leaves at one angle and arrives at another.
+const hair = [
+  [1.5, 1.52, 0.045],
+  [1.95, 1.9, 0.065],
+  [2.4, 2.34, 0.08],
+  [2.85, 2.76, 0.065],
+  [3.3, 3.2, 0.045],
+]
 function comet(cut, room) {
+  const small = room < 20
   const [left, top] = [0.42, -0.42]
   star(cut.at(left * room, top * room, 0.2), room * 0.42, room > 24 ? 12 : 8)
-  for (const [leave, arrive, wide] of [
-    [1.5, 1.52, 0.035],
-    [1.95, 1.9, 0.055],
-    [2.4, 2.34, 0.07],
-    [2.85, 2.76, 0.055],
-    [3.3, 3.2, 0.035],
-  ]) {
-    const [across, down] = polar(0.54, leave)
-    const [far, low] = polar(1.06, arrive)
-    const [from, to] = [
-      [left + across, top + down],
-      [far, low],
-    ]
-    cut.slit(...times([...from, ...to], room), -0.16, room * wide, room * wide * 0.7)
+  for (const [leave, arrive, wide] of small ? hair.filter((_, index) => index % 2 === 0) : hair) {
+    const [across, down] = polar(0.56, leave)
+    const half = room * wide * (small ? 1.5 : 1)
+    cut.slit(...times([left + across, top + down, ...polar(1.06, arrive)], room), -0.16, half, half * 0.7)
   }
   for (const [far, low, size] of [
     [-0.62, -0.62, 0.1],
     [-0.14, -0.86, 0.06],
     [0.72, 0.5, 0.08],
   ])
-    spark(cut.at(room * far, room * low, 0.2), room * size)
+    spark(cut.at(room * far, room * low, 0.2), room * size * (small ? 1.3 : 1))
 }
 
 // A bunch of flowers that springs from one root and leans a little, as on the tiles.
@@ -204,7 +176,7 @@ function bunch(cut, room) {
   stem(0.02, 0.94, 0.08, 0.6, -0.06, 0.3, 0.06, -0.06)
   carnation(cut.at(room * 0.07, -room * 0.1, up + 0.1), room * 0.9)
   saz(cut.at(-room * 0.09, room * 0.97, up - 1.12), room * 0.98, -1)
-  saz(cut.at(room * 0.14, room * 0.97, up + 1.24), room * 0.88, 1)
+  saz(cut.at(room * 0.14, room * 0.97, up + 1.16), room * 0.82, 1)
   stem(-0.06, 0.7, -0.14, 0.46, -0.44, 0.4, -0.43, 0.12)
   tulip(cut.at(-room * 0.43, room * 0.05, up - 0.14), room * 0.5)
   stem(0.08, 0.74, 0.18, 0.5, 0.5, 0.52, 0.52, 0.29)
@@ -246,10 +218,8 @@ function cypress(cut, room) {
       ]
       tree.slit(...times([...from, ...to], room), side * 0.14, room * 0.018, room * 0.04)
     }
-    cut.blade(
-      times([side * 0.05, 0.98, side * 0.34, 0.98, side * 0.62, 0.92, side * 0.64, 0.64], room),
-      Math.max(0.6, room * 0.026),
-    )
+    const stem = times([0.05, 0.98, 0.34, 0.98, 0.62, 0.92, 0.64, 0.64], side * room, room)
+    cut.blade(stem, Math.max(0.6, room * 0.026))
     tulip(cut.at(side * room * 0.65, room * 0.56, up + side * 0.14), room * 0.46)
   })
 }
@@ -264,11 +234,8 @@ function pulpit(cut, room) {
     cut,
     count,
     (ray) => {
-      const [one, other] = [-step / 2, step / 2]
-      ray.facet(
-        [[notch, 0], polar(tip, one), polar(fork, one), [peak, 0], polar(fork, other), polar(tip, other)],
-        strap,
-      )
+      const flank = (angle) => [polar(tip, angle), polar(fork, angle)]
+      ray.facet([[notch, 0], ...flank(-step / 2), [peak, 0], ...flank(step / 2).reverse()], strap)
       // A splinter of hide hangs from the outer point of every large piece.
       const half = Math.max(0.7, room * 0.036)
       ray.leave().facet([
@@ -285,13 +252,13 @@ function pulpit(cut, room) {
     ray.facet([[fork, 0], polar(peak, -step / 2), [edge, 0], polar(peak, step / 2)], strap),
   )
 }
-// A plaited star: every line runs from tip to tip, under the first one it meets, over the next and so on. `leap` tells
-// how many tips a line passes by.
-function plait(cut, room, count, leap) {
+// Every line runs from tip to tip, under the first one it meets, over the next and so on. `leap` tells how
+// many tips a line passes by.
+function braid(cut, room, count, leap) {
   const step = turn / count
-  const near = room * 1.1 * Math.cos((leap * step) / 2)
+  const near = room * 1.06 * Math.cos((leap * step) / 2)
   const [half, strap] = [Math.max(0.55, room * (leap > 2 ? 0.028 : 0.05)), Math.max(1.15, room * 0.042)]
-  // Where a line stops before the one it dives under, or goes on behind it. Both ends lie along that other line.
+  // Where a line stops before the one it dives under, or goes on behind it. Both ends lie along that line.
   const beside = (aside, other, before) => {
     const reach = near + Math.sign(other) * (before ? -1 : 1) * (half + strap)
     return (reach - aside * Math.cos(other * step)) / Math.sin(other * step)
@@ -313,20 +280,23 @@ function plait(cut, room, count, leap) {
       ])
     }
   })
-  if (leap > 2)
-    ring(cut, count, (ray) => spark(ray.at(room * 0.84, 0), room * 0.055), ((leap % 2) * step) / 2)
   if (room > 28) star(cut, near * 0.72, count)
   else octagram(cut, near * 0.66, count)
 }
-const knot = (cut, room) => plait(cut, room, room > 42 ? 12 : room > 28 ? 10 : 8, room > 42 ? 4 : 3)
+// A plaited star with a spark between its tips.
+function plait(cut, room) {
+  const [count, leap] = room > 42 ? [12, 4] : room > 28 ? [10, 3] : [8, 3]
+  braid(cut, room, count, leap)
+  ring(cut, count, (ray) => spark(ray.at(room * 0.84, 0), room * 0.055), ((leap % 2) * turn) / count / 2)
+}
 // Two squares laid crosswise and plaited: the star of the Seljuks.
-const seal = (cut, room) => plait(cut, room, 8, 2)
+const seal = (cut, room) => braid(cut, room, 8, 2)
 
 // Three balls in a wheel of flames, long ones and short ones in turn.
 function wheel(cut, room) {
-  balls(cut, room * 0.52)
+  balls(cut, room * 0.5)
   const count = room > 42 ? 11 : room > 24 ? 9 : 7
-  ring(cut, count, (ray) => flame(ray.at(room * 0.58, 0, -0.5), room * 0.62))
+  ring(cut, count, (ray) => flame(ray.at(room * 0.59, 0, -0.5), room * 0.56))
   ring(cut, count, (ray) => flame(ray.at(room * 0.6, 0, -0.5), room * 0.32), Math.PI / count)
 }
 // Two leaves that hold the three balls between them, and fire above.
@@ -345,23 +315,17 @@ function embrace(cut, room) {
 // A pomegranate with its seeds. The crown is on fire.
 function pomegranate(cut, room) {
   const fruit = cut.at(0, 0, up)
-  for (const [along, aside] of [
-    [0.2, 0.12],
-    [0.2, -0.12],
-    [0, 0],
-    [0, 0.24],
-    [0, -0.24],
-    [-0.2, 0.12],
-    [-0.2, -0.12],
-  ])
+  const seed = (along, aside) =>
     fruit.at(room * along, room * aside).slit(-room * 0.09, 0, room * 0.09, 0, 0, room * 0.06, room * 0.04)
+  for (const aside of [-0.24, 0, 0.24]) seed(0, aside)
+  for (const along of [-0.2, 0.2]) both((side) => seed(along, side * 0.12))
   flame(fruit.at(room * 0.5, 0), room * 0.58)
   fruit.blade(times([-0.88, 0, -0.8, 0.03, -0.7, 0.03, -0.59, 0], room), room * 0.045)
   both((side) => {
     const half = cut.at(0, 0, up, 1, side)
     half.blade(times([-0.52, 0.03, -0.46, 0.72, 0.34, 0.74, 0.44, 0.12], room), room * 0.07)
     flame(half.at(room * 0.46, room * 0.13, 0.62), room * 0.42)
-    saz(half.at(-room * 0.96, room * 0.05, 1.12), room * 1.02, -1)
+    saz(half.at(-room * 0.92, room * 0.05, 0.96), room * 0.92, -1)
   })
 }
 
@@ -369,6 +333,6 @@ export const centres = {
   lamp: [medallion, almond, lantern],
   moon: [crescent, compass, comet],
   dawn: [bunch, spray, cypress],
-  dusk: [pulpit, knot, seal],
+  dusk: [pulpit, plait, seal],
   ember: [wheel, embrace, pomegranate],
 }

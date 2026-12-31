@@ -5,12 +5,12 @@ import { families, joint as jointPiece } from './families.js'
 import { centres } from './centres.js'
 
 // What the knife takes out of the leather: a line of stitches under every edge that carries feet, a running
-// ornament along the bands, a piece for every joint and one large figure for every block. The rest stays black.
+// ornament along the bands, a piece for every joint and one large figure for every block. The rest is black.
 const stitchInset = 4.6
 const spare = 3.2
 // Hide that is thinner than this carries no running ornament.
 const thinnest = 19
-// Cuts that reach less far than this to both sides are small ones: they are bolder and have more rest around them.
+// Cuts that reach less far than this to both sides are small: they are bolder and have more rest around them.
 const narrow = 6.5
 
 const distance = (one, other) => Math.hypot(one[0] - other[0], one[1] - other[1])
@@ -78,9 +78,8 @@ function within(line, inside, room) {
     const steps = Math.max(1, Math.round(length))
     for (let step = 0; step <= steps; step++) {
       const place = [left + ((right - left) * step) / steps, top + ((foot - top) * step) / steps]
-      const free =
-        inside(...place) && around.every(([across, down]) => inside(place[0] + across, place[1] + down))
-      if (free) (part ||= []).push(place)
+      const holds = ([across, down]) => inside(place[0] + across, place[1] + down)
+      if (inside(...place) && around.every(holds)) (part ||= []).push(place)
       else if (part) {
         parts.push(part)
         part = null
@@ -123,18 +122,18 @@ export const chance = (left, top, salt = 0) => {
   return value - Math.floor(value)
 }
 
-// Two more points straight ahead, up to the edge.
+// Two more points straight ahead, not quite up to the edge: an ornament needs a little more hide at its end.
 function prolong(points, at) {
   const goal = points.at(-1)
   const before = points.at(-4) || points[0]
-  const share = (goal[2] - spare) / distance(before, goal)
+  const share = (goal[2] - spare * 1.5) / distance(before, goal)
   return [0.5, 1].map((part) => {
     const [left, top] = [0, 1].map((axis) => goal[axis] + (goal[axis] - before[axis]) * share * part)
     return [left, top, at(left, top)]
   })
 }
-// A band as a straight strip: `along` is the way on its middle line, `aside` the way off it. Where there is less than
-// `half` to each side the strip is squeezed.
+// A band as a straight strip: `along` is the way on its middle line, `aside` the way off it. Where there is
+// less than `half` to each side the strip is squeezed.
 function ribbon(line, half) {
   const marks = [0]
   for (let index = 1; index < line.length; index++)
@@ -170,24 +169,23 @@ function ribbon(line, half) {
 
 // The shortest way through the hide at this place, from edge to edge. At the border of the picture it ends.
 function thickness(left, top, { cover, width, height }) {
-  const inside = (column, row) =>
-    column >= 0 &&
-    row >= 0 &&
-    column < width &&
-    row < height &&
-    cover[Math.floor(row) * width + Math.floor(column)] > 127
+  const inside = (across, down) => {
+    const [column, row] = [Math.floor(across), Math.floor(down)]
+    return column >= 0 && row >= 0 && column < width && row < height && cover[row * width + column] > 127
+  }
   let least = Infinity
   for (let turn = 0; turn < 12; turn++) {
     const [across, down] = [Math.cos((turn / 12) * Math.PI) / 2, Math.sin((turn / 12) * Math.PI) / 2]
+    const holds = (step) => inside(left + across * step, top + down * step)
     let way = 0
-    for (const side of [-1, 1])
-      for (let step = side; way < least && inside(left + across * step, top + down * step); step += side)
-        way += 0.5
+    for (const side of [-1, 1]) for (let step = side; way < least && holds(step); step += side) way += 0.5
     least = Math.min(least, way)
   }
   return least
 }
 // Whether the right half of a shape is the mirror image of the left one, as with a frame around a stage.
+// What is `nearly` at the axis lies on it.
+const nearly = 4
 function mirrored(cover, width, height) {
   for (let row = 0; row < height; row += 3)
     for (let column = 0; column < width / 2; column++)
@@ -203,7 +201,7 @@ export function arrange({ cover, width, height }, seams, { largest = 54, covered
   pen.lineWidth = 2
   pen.beginPath()
   for (const seam of seams)
-    seam.forEach(([left, top], index) => (index ? pen.lineTo(left, top) : pen.moveTo(left, top)))
+    seam.forEach((point, index) => (index ? pen.lineTo(...point) : pen.moveTo(...point)))
   pen.stroke()
   for (const spot of covered) pen.fillRect(...spot)
   const { data } = pen.getImageData(0, 0, width, height)
@@ -213,10 +211,10 @@ export function arrange({ cover, width, height }, seams, { largest = 54, covered
   for (let row = 0; row < height; row++) free[row * width] = free[row * width + width - 1] = 0
   const axis = mirrored(cover, width, height) ? width / 2 : null
   if (axis)
-    for (let row = 0; row < height; row++)
-      for (let column = 0; column < axis; column++)
-        free[(row + 1) * width - 1 - column] = free[row * width + column]
+    for (let base = 0; base < free.length; base += width)
+      for (let column = 0; column < axis; column++) free[base + width - 1 - column] = free[base + column]
   const { at, bands, joints, scraps } = skeleton(depths(free, width, height), width, height)
+  if (axis) for (const joint of joints) if (Math.abs(joint.left - axis) < nearly) joint.left = axis
   // A strip that is only left between a covered place and an edge is no place for an ornament.
   const whole = (left, top, depth) => {
     const thick = thickness(left, top, { cover, width, height })
@@ -238,7 +236,7 @@ export function arrange({ cover, width, height }, seams, { largest = 54, covered
   }
 }
 
-// A running ornament: branches that grow from their root to their bloom, with a rest of black hide between them.
+// A running ornament: branches that grow from their root to their bloom, with black hide between them.
 const swell = (value) => value * value * (3 - 2 * value)
 function run(cut, family, length, half, seed) {
   const bloom = half * family.tip
@@ -261,82 +259,76 @@ function run(cut, family, length, half, seed) {
     start = stop + half * (3.5 + 6 * chance(seed * 90, branch))
   }
 }
-// A band grows from its root to its free end. Where both ends are alike it starts in the middle, and so does a long
-// narrow one: small cuts need much black hide around them, so it has one ornament there and rest to both sides. Short
-// and thin bands have a single figure and nothing else.
-function band(cut, family, { length, half, free, thin, seed }) {
+// A band grows from its root to its free end. Where both ends are alike it starts in the middle. Small cuts
+// need much black hide around them, so a long narrow band has one ornament in its middle and rest to both
+// sides: here a pair of branches, there a single one, some longer and some shorter. Short and thin bands have
+// one figure and nothing else.
+function band(cut, family, { length, half, free, thin, even, seed }) {
   if (half < 3 || length < half * 2) return
   const middle = length / 2
   if (thin || length < half * 8) {
     family.knot(cut.still(middle, half * 0.9), half * 0.9)
-    if (length > half * 4.4)
-      for (const angle of [0, Math.PI]) family.arm(cut.at(middle, 0, angle).at(half * 0.75, 0), half * 1.2)
+    if (length < half * 4.4) return
+    for (const angle of [0, Math.PI]) family.arm(cut.at(middle, 0, angle).at(half * 0.75, 0), half * 1.2)
     return
   }
   const start = half * 1.35
-  const most = half < narrow ? half * 30 : Infinity
+  const most = half < narrow ? half * (20 + 18 * seed) : Infinity
   if (free[0] !== free[1] && length < most)
     return run(free[1] ? cut : cut.at(length, 0, Math.PI), family, length, half, seed)
+  if (!even && seed > 0.6 && length > most * 1.3) {
+    const way = seed > 0.8 ? cut.at(middle - most / 2, 0) : cut.at(middle + most / 2, 0, Math.PI)
+    return run(way, family, most, half, seed)
+  }
   const long = Math.min((middle - start) * (half < narrow ? 0.8 : 1), most)
   family.knot(cut.still(middle, half), half)
   run(cut.at(middle + start, 0), family, long, half, seed)
   run(cut.at(middle - start, 0, Math.PI, 1, -1), family, long, half, seed)
 }
 
-// Cuts everything: `open` collects the openings, `stay` the hide that is left standing inside of them.
-export function carve(
-  open,
-  stay,
-  { at, bands, joints, scraps, largest, axis, middle },
-  seams,
-  name = 'lamp',
-) {
-  const family = families[name]
-  // A hand is never quite even.
-  const hand = (left, top) => [
-    left + 0.22 * Math.sin(left * 0.61 + top * 0.37) + 0.16 * Math.sin(top * 0.83 - left * 0.29),
-    top + 0.22 * Math.sin(top * 0.57 - left * 0.41) + 0.16 * Math.sin(left * 0.79 + top * 0.33),
-  ]
-  // Hide that is folded at an axis is cut once for both halves: what lies to the right of the fold is left out here and
-  // comes as the mirror image of the left half.
-  const [half, nowhere] = [0, 1].map(() => [new Path2D(), new Path2D()])
-  const central = (left) => !axis || Math.abs(left - axis) < 4
-  const pathsAt = (left) => (central(left) ? [open, stay] : left < axis ? half : nowhere)
-  sew(knife(open, stay, hand), seams)
-  joints.forEach((joint, index) => {
-    if (axis && central(joint.left)) joint.left = axis
-    const cut = knife(...pathsAt(joint.left), hand).at(joint.left, joint.top)
-    const room = joint.block
-      ? Math.min(largest, joint.radius * 0.82, joint.radius - 5.5)
-      : Math.min(13, joint.radius - spare)
-    joint.reach = room < 4 ? 0 : room
-    joint.wings = []
-    // How far a petal can reach in a direction, `most` at the longest.
-    const clear = (angle, most) => {
-      let way = 3
-      while (way < most && at(joint.left + Math.cos(angle) * way, joint.top + Math.sin(angle) * way) > 2.6)
-        way += 0.5
-      return Math.min(way, most)
-    }
-    // The blocks come first and the largest leads, so neighbours in size get different pieces. All of them turn to
-    // the middle of the stage.
-    if (joint.block)
-      centres[name][index % 3](joint.left > middle + 4 ? cut.at(0, 0, Math.PI, 1, -1) : cut, room, joint)
-    else if (joint.reach) jointPiece(cut, family, { room, clear, angles: joint.arms.map((arm) => arm.angle) })
-  })
+// The figures at the joints. The blocks come first and the largest leads. A joint close to a centrepiece
+// stays black, and so does one that nearly touches a more important joint.
+function cutJoints({ at, joints, largest, middle }, knifeFor, family, pieces) {
+  const rank = ({ block, arms, radius }) => (block ? 1000 : arms.length * 20) + radius
+  const taken = []
+  joints
+    .sort((one, other) => rank(other) - rank(one))
+    .forEach((joint, index) => {
+      const { left, top, radius, block, arms } = joint
+      const crowds = (other) =>
+        Math.hypot(other.left - left, other.top - top) < other.reach + (other.block ? 48 : 18)
+      const room = block ? Math.min(largest, radius * 0.82, radius - 5.5) : Math.min(13, radius - spare)
+      joint.reach = room < 4 || (!block && taken.some(crowds)) ? 0 : room
+      if (!joint.reach) return
+      taken.push(joint)
+      const cut = knifeFor([[left, top]]).at(left, top)
+      // Neighbours in size get different pieces, and all of them turn to the middle of the stage.
+      const facing = left > middle + nearly ? cut.at(0, 0, Math.PI, 1, -1) : cut
+      if (block) return pieces[index % pieces.length](facing, room, joint)
+      // How far a petal can reach in a direction, `most` at the longest.
+      const clear = (angle, most) => {
+        const [across, down] = [Math.cos(angle), Math.sin(angle)]
+        let way = 3
+        while (way < most && at(left + across * way, top + down * way) > 2.6) way += 0.5
+        return Math.min(way, most)
+      }
+      jointPiece(cut, family, { room, clear, angles: arms.map((arm) => arm.angle) })
+    })
+}
+// The ornaments that run from joint to joint, and the wings of the centrepieces.
+function cutBands({ at, bands, joints, largest, axis }, knifeFor, family) {
+  const wings = new Map(joints.map((joint) => [joint, []]))
   for (const { points, ends, radius, thick } of bands) {
     const half = Math.min(radius - spare, Math.max(7.4, radius * 0.5), 12, largest * 0.5)
     if (half < 1.2) continue
     // A free end stops where the hide gets narrow. Otherwise it goes on straight until the edge is near.
     const wide = ([, , depth]) => depth > radius * 0.5
-    const line = points.slice(
-      ends[0] ? 0 : points.findIndex(wide),
-      ends[1] ? undefined : points.findLastIndex(wide) + 1,
-    )
+    const first = ends[0] ? 0 : points.findIndex(wide)
+    const line = points.slice(first, ends[1] ? points.length : points.findLastIndex(wide) + 1)
     if (!ends[0]) line.unshift(...prolong(line.slice().reverse(), at).reverse())
     if (!ends[1]) line.push(...prolong(line, at))
     const strip = ribbon(line, half)
-    // Where a joint is, the ornament keeps away from it and from the ground around it that is wider or narrower.
+    // The ornament keeps away from a joint and from the ground around it that is wider or narrower.
     const [before, after] = ends.map((joint, side) => {
       if (!joint) return 0
       const gap = distance(side ? points.at(-1) : points[0], [joint.left, joint.top])
@@ -345,8 +337,7 @@ export function carve(
       while (way < strip.length / 2 && Math.abs(depth() - radius) > radius * 0.25) way += pace
       return way
     })
-    const paths = pathsAt((points.find(([left]) => central(left)) || points[0])[0])
-    const cut = knife(...paths, (along, aside) => hand(...strip.place(along, aside)), at)
+    const cut = knifeFor(points, strip.place, at)
     const length = strip.length - before - after
     // Beside a centrepiece there is no place for a single small figure.
     if (length < half * 8 && ends.some((joint) => joint?.block)) continue
@@ -356,33 +347,56 @@ export function carve(
     if (side < 0) {
       const thin = thick < thinnest
       const room = thin ? Math.min(half, strip.depthAt(before + length / 2) - spare) : half
-      band(cut.at(before, 0), family, { length, half: room, thin, free: ends.map((joint) => !joint), seed })
+      const [free, even] = [ends.map((joint) => !joint), axis || family.even]
+      band(cut.at(before, 0), family, { length, half: room, free, thin, even, seed })
     } else if ((side ? after : before) < ends[side].reach + 8) {
       // Both wings have the same side up.
       const [from, to] = [points[0], points.at(-1)]
       const flip = Math.sign(to[0] - from[0] - (to[1] - from[1]) || 1) * (side ? -1 : 1)
       const start = side ? cut.at(before + length, 0, Math.PI, 1, flip) : cut.at(before, 0, 0, 1, flip)
-      ends[side].wings.push({ start, length, half, seed })
+      wings.get(ends[side]).push({ start, length, half, seed })
     }
   }
   // Two wings of one size, finer than the centrepiece, or none. The rest of a thick place stays black.
-  for (const { wings, reach } of joints) {
-    const length = Math.min(reach * 2.2, ...wings.map((wing) => wing.length))
-    const half = Math.min(reach * 0.28, ...wings.map((wing) => wing.half))
-    if (wings.length === 2 && length > half * 4.5)
-      for (const { start, seed } of wings) run(start, family, length, half, seed)
+  for (const [{ reach }, pair] of wings) {
+    const length = Math.min(reach * 2.2, ...pair.map((wing) => wing.length))
+    const half = Math.min(reach * 0.28, ...pair.map((wing) => wing.half))
+    if (pair.length === 2 && length > half * 4.5)
+      for (const { start, seed } of pair) run(start, family, length, half, seed)
   }
+}
+
+// Cuts everything: `open` collects the openings, `stay` the hide that is left standing inside of them.
+export function carve(open, stay, figures, seams, name = 'lamp') {
+  const { axis, scraps } = figures
+  const family = families[name]
+  // A hand is never quite even.
+  const hand = (left, top) => [
+    left + 0.22 * Math.sin(left * 0.61 + top * 0.37) + 0.16 * Math.sin(top * 0.83 - left * 0.29),
+    top + 0.22 * Math.sin(top * 0.57 - left * 0.41) + 0.16 * Math.sin(left * 0.79 + top * 0.33),
+  ]
+  // The knife for what lies at these points. Hide that is folded at an axis is cut once for both halves:
+  // what is to the right of the fold is left out here and comes as the mirror image of the left half.
+  const [half, nowhere] = [0, 1].map(() => [new Path2D(), new Path2D()])
+  const knifeFor = (points, place = (left, top) => [left, top], depth) => {
+    const central = !axis || points.some(([left]) => Math.abs(left - axis) < nearly)
+    const paths = central ? [open, stay] : points[0][0] < axis ? half : nowhere
+    return knife(...paths, (along, aside) => hand(...place(along, aside)), depth)
+  }
+  sew(knife(open, stay, hand), seams)
+  cutJoints(figures, knifeFor, family, centres[name])
+  cutBands(figures, knifeFor, family)
   for (const { left, top, radius, heading } of scraps) {
     const room = Math.min(radius - spare, 14)
-    const cut = knife(...pathsAt(left), hand)
-    if (room > 5) family.knot(cut.at(left, top), room * 0.85)
-    else family.petal(cut.at(left, top, Math.atan2(heading[1], heading[0])).at(-room * 1.3, 0), room * 2)
+    const cut = knifeFor([[left, top]]).at(left, top)
+    if (room > 5) family.knot(cut, room * 0.85)
+    else family.petal(cut.at(0, 0, Math.atan2(heading[1], heading[0])).at(-room * 1.3, 0), room * 2)
   }
+  if (!axis) return
   for (const [path, side] of [
     [open, half[0]],
     [stay, half[1]],
   ]) {
-    if (!axis) continue
     path.addPath(side)
     path.addPath(side, new DOMMatrix([-1, 0, 0, 1, 2 * axis, 0]))
   }
