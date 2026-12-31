@@ -93,14 +93,19 @@ function within(line, inside, room) {
 }
 export function stitches(sheet, housings) {
   const stone = insideOf(sheet)
+  // The mouth of a gate that only touches the row from below does not hide it: one can stand there.
+  const touch = 4.2
   const covers = (left, top) => (spot) =>
-    left > spot[0] && top > spot[1] && left < spot[0] + spot[2] && top < spot[1] + spot[3]
+    left > spot[0] && top > spot[1] + touch && left < spot[0] + spot[2] && top < spot[1] + spot[3]
   // At the foot of the picture and beside a housing no stitch is cut in half.
   const inside = (left, top) => top < sheet.height && stone(left, top) && !housings.some(covers(left, top))
   return treads(sheet.loops).flatMap((line) => {
-    // A small stone gets its one stitch, but a long edge no crumbs of a seam.
+    // A small stone and the rest of an edge beside a housing get their one stitch, but a long edge gets no
+    // crumbs of a seam.
     const least = Math.max(8, Math.min(18, distance(line[0], line.at(-1)) * 0.3))
-    return within(sink(line, stitchInset), inside, 3.2).filter((stretch) => stretch.length > least)
+    const beside = ([left, top]) => [-6, 6].some((aside) => housings.some(covers(left + aside, top + 3)))
+    const holds = (stretch) => stretch.length > least || (stretch.length > 8 && stretch.some(beside))
+    return within(sink(line, stitchInset), inside, 3.2).filter(holds)
   })
 }
 
