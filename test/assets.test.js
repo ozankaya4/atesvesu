@@ -18,6 +18,7 @@ test('files are compressed once and revalidated without a second download', asyn
     ['/art/rakkas-latin-400-normal.woff2', 'font/woff2', true],
     ['/art/stage.webp', 'image/webp', true],
     ['/art/touch-icon.png', 'image/png', true],
+    ['/art/card.jpg', 'image/jpeg', true],
   ]) {
     const source = readFileSync(new URL('../public' + path, import.meta.url))
     const first = await request(path, { 'Accept-Encoding': 'gzip' })
@@ -70,6 +71,37 @@ test('the tab and the home screen of a phone find their icons', async (context) 
   assert.deepEqual(
     [16, 20].map((place) => picture.readUInt32BE(place)),
     [180, 180],
+  )
+})
+
+test('a messenger finds a card for an invitation', async (context) => {
+  const app = createGame()
+  context.after(() => app.close())
+  app.http.listen(0, '127.0.0.1')
+  await once(app.http, 'listening')
+  const request = (path) => fetch('http://127.0.0.1:' + app.http.address().port + path)
+  const page = await (await request('/')).text()
+  const told = (name) =>
+    page.match(new RegExp(`<meta\\s+(?:property|name)="${name}"\\s+content="([^"]+)"`))?.[1]
+  const home = 'https://atesvesu.ozankaya.net/'
+  assert.equal(told('og:url'), home)
+  assert.equal(told('og:type'), 'website')
+  assert.equal(told('og:title'), 'Ateş ve Su')
+  assert.equal(told('twitter:card'), 'summary_large_image')
+  assert.equal(told('robots'), 'noindex,nofollow')
+  // More than this is cut off.
+  assert.ok(told('og:description').length <= 110, told('og:description'))
+  assert.ok(told('og:image').startsWith(home))
+  const card = Buffer.from(await (await request(told('og:image').slice(home.length - 1))).arrayBuffer())
+  assert.ok(card.length < 300000, card.length + ' bytes')
+  // The size stands in the header of the frame. Every segment before it tells its own length.
+  let segment = 2
+  while (![0xc0, 0xc2].includes(card[segment + 1])) segment += 2 + card.readUInt16BE(segment + 2)
+  const size = [segment + 7, segment + 5].map((place) => card.readUInt16BE(place))
+  assert.deepEqual(size, [1200, 630])
+  assert.deepEqual(
+    ['width', 'height'].map((side) => Number(told('og:image:' + side))),
+    size,
   )
 })
 
