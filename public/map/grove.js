@@ -15,13 +15,17 @@ const leafy = '#8fdcb4'
 const yellow = '#ffe07e'
 const orange = '#f3802c'
 
-// The lamps of these levels stand in hollows of the trunk, with a small flame over each of them.
+// The lamps of these levels stand in hollows of the trunk. Between two hollows stays a finger of hide, so the
+// one below 3 has no point.
 const inside = [1, 2, 3, 4, 23]
 const hollows = {
+  2: 'M-2 -34C14 -52 47 -38 48 2C48 34 30 53 2 53C-25 53 -44 35 -46 4C-47 -16 -28 -31 -2 -34Z',
   duo: 'M0 -62C4 -53 47 -40 48 2C48 34 30 53 0 53C-30 53 -48 34 -48 2C-47 -40 -4 -53 0 -62Z',
   race: 'M0 -66C6 -54 52 -52 51 -18L52 49H-52L-51 -18C-52 -52 -6 -54 0 -66Z',
 }
-const finial = 'M0 -90C1 -83 7 -79 6 -74C5 -69 -5 -69 -6 -74C-7 -79 -1 -83 0 -90Z'
+// A small flame over a hollow: how high over the lamp, and how large the hide allows it to be.
+const finials = { 3: [77.5, 0.58], 4: [78, 0.8], 23: [82, 1] }
+const finial = 'M0 -10C1 -3 7 1 6 6C5 11 -5 11 -6 6C-7 1 -1 -3 0 -10Z'
 const hollowLight = {
   done: ['#ffe39a', '#f7a24a', '#c8502c'],
   open: ['#fffdf0', '#fff0c4', '#f2c078'],
@@ -152,8 +156,12 @@ function plant() {
   const rooms = inside.map((id) => {
     const { left, top, kind } = nodes[id - 1]
     const place = new DOMMatrix().translate(left, top)
-    if (id !== 1) cut(id, 0, yellow, (piece) => piece.addPath(new Path2D(finial), place))
-    return { id, left, top, path: path((piece) => piece.addPath(new Path2D(hollows[kind]), place)) }
+    if (finials[id]) {
+      const [over, size] = finials[id]
+      cut(id, 0, yellow, (piece) => piece.addPath(new Path2D(finial), place.translate(0, -over).scale(size)))
+    }
+    const hollow = new Path2D(hollows[id] ?? hollows[kind])
+    return { id, left, top, path: path((piece) => piece.addPath(hollow, place)) }
   })
   return { hide, cuts, rooms, stains: stainsOf([...trunk, ...boughs.map(({ line }) => line)]) }
 }

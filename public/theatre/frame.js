@@ -136,7 +136,7 @@ function hide(brush, { width, height }, opening, rim) {
   brush.stroke(opening)
   brush.restore()
 }
-function cut(brush, width, cords, shine, strength, taken = []) {
+function cut(brush, opening, width, cords, shine, strength, taken = []) {
   const holes = new Path2D()
   const free = (across, down, room) =>
     !taken.some(
@@ -144,7 +144,14 @@ function cut(brush, width, cords, shine, strength, taken = []) {
         across > left - room && across < right + room && down > top - room && down < bottom + room,
     )
   plait(holes, cords[0], 'tongue', { free })
-  plait(holes, cords[1], 'curl', { free, turn: -1 })
+  // A breaker is long: each of its ends has to lie in the hide, away from the rim.
+  const grid = brush.getTransform()
+  const inHide = (across, down, room) => {
+    const { x, y } = grid.transformPoint({ x: across, y: down })
+    brush.lineWidth = room * 2 + 4
+    return brush.isPointInPath(opening, x, y, 'evenodd') && !brush.isPointInStroke(opening, x, y)
+  }
+  plait(holes, cords[1], 'curl', { free: (...spot) => free(...spot) && inHide(...spot), turn: -1 })
   brush.globalAlpha = strength
   brush.fillStyle = sideways(brush, width, shine)
   brush.fill(holes, 'evenodd')
@@ -160,7 +167,7 @@ export function paintArch(brush, stage, { rim, shine }, taken) {
   traceArch(opening, arch)
   hide(brush, stage, opening, rim)
   const band = bandOf(arch, Math.min(36, height * 0.05))
-  cut(brush, width, [band, mirrored(band, width)], shine, 0.88, taken)
+  cut(brush, opening, width, [band, mirrored(band, width)], shine, 0.88, taken)
 }
 // While the game is played the hide closes in on the scene, and only a glimmer is left of the cuts beside it.
 export function paintProscenium(brush, stage, { left, top, right, bottom }) {
@@ -170,5 +177,5 @@ export function paintProscenium(brush, stage, { left, top, right, bottom }) {
   if (left < 60) return
   const [middle, end] = [(top + bottom) / 2, (bottom - top) * 0.46]
   const line = [-1, 0, 1].map((way) => [left / 2, middle + way * end, way ? 0 : Math.min(left * 0.16, 22)])
-  cut(brush, stage.width, [line, mirrored(line, stage.width)], ['#8a3a12', '#1f5f80'], 0.3)
+  cut(brush, opening, stage.width, [line, mirrored(line, stage.width)], ['#8a3a12', '#1f5f80'], 0.3)
 }
