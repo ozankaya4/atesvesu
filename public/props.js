@@ -26,6 +26,7 @@ import {
 export const metal = ['#ffc21f', '#b45cf0', '#2fc98a', '#ff5d86', '#4c7dff', '#fff3d9', '#ff8420', '#19b4cf']
 const yellow = '#ffc93a'
 const amber = '#f0a040'
+const copper = '#d9772b'
 
 const line = (pen, left, top, width, height, color) => {
   pen.beginPath()
@@ -317,29 +318,45 @@ export function basin(brush, shaft, offset) {
   )
   put(brush, trough, left, top)
 }
-// Beaded cords show where a platform travels, coloured tassels where it stops.
-export function cords(brush, { left, top, width, travel, channel, sideways, pool }) {
+// Beaded cords show where a platform travels, coloured tassels where it stops. In the stone nobody could see them.
+function cord(brush, left, top, length, upright, inside) {
+  const covered = (along) => (upright ? inside(left, top + along) : inside(left + along, top))
+  brush.save()
+  brush.translate(left, top)
+  if (upright) brush.rotate(Math.PI / 2)
+  let start = null
+  for (let along = 0; along <= length; along++) {
+    const open = along < length && !covered(along)
+    if (open) start ??= along
+    else if (start !== null) {
+      line(brush, start, -0.9, along - start, 1.8, ink)
+      start = null
+    }
+  }
+  brush.beginPath()
+  for (const spot of spread(Math.max(1, Math.round(length / 14)), 0, length))
+    if (!covered(spot)) lozenge(brush, spot, 0, 3.6, 2.7, 0.55)
+  brush.fill()
+  brush.restore()
+}
+export function cords(brush, { left, top, width, travel, channel, sideways, pool }, inside) {
   if (pool !== undefined) return
-  const length = Math.abs(travel) + (sideways ? width : platformDepth)
-  const cord = piece('cord ' + length, 0, -4, length, 8, (pen) => {
-    line(pen, 0, -0.9, length, 1.8, ink)
-    pen.beginPath()
-    for (const spot of spread(Math.max(1, Math.round(length / 14)), 0, length))
-      lozenge(pen, spot, 0, 3.6, 2.7, 0.55)
-    pen.fill()
-  })
   const tassel = piece('tassel ' + channel, -9, -6, 18, 14, (pen) => {
     hide(pen, 'M-7 -4 L7 -4 L5.4 5 L-5.4 5Z', 2)
     stain(pen, 'M-4.6 -2 L4.6 -2 L3.6 3 L-3.6 3Z', metal[channel], false, 0.3)
   })
+  const length = Math.abs(travel) + (sideways ? width : platformDepth)
   if (sideways) {
     const middle = top + platformDepth / 2
-    put(brush, cord, Math.min(left, left + travel), middle)
-    return put(brush, tassel, travel > 0 ? left + width + travel - 4 : left + travel + 4, middle, Math.PI / 2)
+    const end = travel > 0 ? left + width + travel - 4 : left + travel + 4
+    cord(brush, Math.min(left, left + travel), middle, length, false, inside)
+    if (!inside(end, middle)) put(brush, tassel, end, middle, Math.PI / 2)
+    return
   }
+  const end = top + travel + platformDepth
   for (const side of [left + 17, left + width - 17]) {
-    put(brush, cord, side, Math.min(top, top + travel), Math.PI / 2)
-    put(brush, tassel, side, top + travel + platformDepth - 3)
+    cord(brush, side, Math.min(top, top + travel), length, true, inside)
+    if (!inside(side, end)) put(brush, tassel, side, end - 3)
   }
 }
 // A platform that rises and sinks by itself.
@@ -419,32 +436,43 @@ export function track(pen, { left, top, slides, channel }) {
   pen.restore()
 }
 
-// Two leaves under a pointed arch. Closed they show one sign: a flame, or a drop.
+// Two leaves under a pointed arch. Closed they show one sign, a flame or a drop. It is laid from three sheets of dyed
+// hide like the pools, and where they lie on top of each other less light comes through.
 const arch = 'M-35 1 L-35 -44 C-35 -64 -19 -71 0 -87 C19 -71 35 -64 35 -44 L35 1Z'
 const doorway = 'M-26 0 L-26 -43 C-26 -57 -14 -63 0 -74 C14 -63 26 -57 26 -43 L26 0Z'
+const drop = 'M0 -68C3.5 -54 20 -43 20 -27C20 -14 11 -7 0 -7C-11 -7 -20 -14 -20 -27C-20 -43 -3.5 -54 0 -68Z'
 const signs = [
   {
-    outline:
-      'M1 -65 C5 -54 15 -48 14 -35 C16 -38 17 -42 16 -46 C22 -38 23 -25 18 -17 C14 -10 7 -8 0 -8 C-7 -8 -14 -10 -18 -17 C-23 -26 -20 -36 -13 -43 C-13 -38 -11 -35 -8 -33 C-10 -44 -4 -56 1 -65Z',
-    heart: 'M0 -36 C3 -30 9 -26 8 -19 C7 -14 3 -12 0 -12 C-3 -12 -8 -14 -8 -19 C-8 -25 -2 -28 0 -36Z',
+    back: 'M-3 -68C5 -60 6.5 -53 3.5 -45C9.5 -47 12.5 -53 12 -60C19 -50 22 -38 20.5 -26C19 -14 11 -7 0 -7C-12 -7 -20.5 -14 -20.5 -27C-20.5 -36 -17 -43 -15 -51C-14 -46 -12.5 -42 -9 -40C-9.5 -50 -3 -58 -3 -68Z',
+    mid: 'M2.5 -50C6.5 -44 8.5 -40 6.5 -33.5C10.5 -35 12.5 -38 13 -43C17 -35 18.5 -28 17 -21C15.5 -12 9 -7 0 -7C-10 -7 -17 -12 -17 -22C-17 -29 -14 -33 -12.5 -39C-11.5 -35 -10 -32.5 -7 -31.5C-7.5 -39 .5 -43 2.5 -50Z',
+    front:
+      'M-2 -32.5C2 -29 4 -26 3 -21C6 -21.5 8 -24 9 -28C12 -23 13 -18 12 -14C11 -9.5 6 -7 0 -7C-7 -7 -12 -9.5 -12 -15C-12 -20 -10 -22 -8.5 -26C-7.5 -23 -6.5 -21 -4 -21C-5 -26 -2 -28.5 -2 -32.5Z',
   },
   {
-    outline: 'M0 -66 C4 -52 19 -40 19 -25 C19 -14 10 -8 0 -8 C-10 -8 -19 -14 -19 -25 C-19 -40 -4 -52 0 -66Z',
-    heart:
-      'M-12 -26 C-12 -17 -6 -13 1 -13 C-4 -16 -7 -20 -7 -27 C-7 -33 -4 -38 -2 -42 C-8 -37 -12 -32 -12 -26Z',
+    back: drop,
+    mid: 'M-24 -28C-15 -29 -12 -43 0 -43C10 -43 12 -33 4.5 -31.5C7.5 -36 1.5 -39.5 -1.5 -35C-5 -28 9 -25 24 -36L24 0L-24 0Z',
+    front:
+      'M-24 -13C-17 -14 -14 -25 -4 -25C5 -25 7.5 -16.5 1 -15C3.5 -19 -1.5 -22 -4.5 -18C-7 -12 6 -9.5 24 -19L24 0L-24 0Z',
   },
 ]
 const leaf = (role, side) =>
   piece('leaf ' + role + side, side < 0 ? -27 : 0, -76, 27, 77, (pen) => {
-    const { light, core } = dyes[role]
-    const { outline, heart } = signs[role]
+    const look = dyes[role]
     // Its outer edge disappears in the frame, whose arch it follows.
     pen.clip(shape('M-27 1 L-27 -43 C-27 -58 -14 -64 0 -75.4 C14 -64 27 -58 27 -43 L27 1Z'))
     hide(pen, plate(side < 0 ? -27 : 0, -80, 27, 82), 0)
-    stain(pen, outline, light)
-    stain(pen, heart, core, true, 0.8)
+    pen.save()
+    pen.clip(shape(signs[role].back))
+    for (const layer of ['back', 'mid', 'front']) {
+      const sheet = signs[role][layer]
+      stain(pen, sheet, look[layer], false, 0.4)
+      pen.lineWidth = 1.7
+      pen.strokeStyle = ink
+      pen.stroke(shape(sheet))
+    }
+    pen.restore()
     // Small lights in the corners the sign leaves free.
-    pen.fillStyle = mix(light, core, 0.4)
+    pen.fillStyle = mix(look.light, look.core, 0.4)
     pen.beginPath()
     for (const [across, down] of [
       [21, -50],
@@ -454,7 +482,7 @@ const leaf = (role, side) =>
       lozenge(pen, side * across, down, 2.2, 3)
     pen.fill()
     pen.fillStyle = ink
-    pen.fillRect(side < 0 ? -1.1 : 0, -76, 1.1, 77)
+    pen.fillRect(side < 0 ? -0.9 : 0, -76, 0.9, 77)
   })
 const portal = (role) =>
   piece('portal ' + role, -42, -94, 84, 97, (pen) => {
@@ -507,36 +535,45 @@ export function door(brush, { left, top }, role, amount) {
   put(brush, portal(role), left, top)
 }
 
-// Gems are cut from dyed hide as well. Each facet is one, two or three layers of it, so it lets more or less light
-// through, and the table on top is an opening for the bare light.
+// Gems are cut from black hide, and behind every opening lies dyed hide in one, two or three layers, so that each pane
+// lets more or less light through. The knife never makes the same cut twice, so there are three of them.
 const jewel = [
-  ['#ffcf94', '#ff7a35', '#ee381a', '#c41810', '#760a0e'],
-  ['#dcfcff', '#5fdaf2', '#1ca0e8', '#0c5cc2', '#062c78'],
-  ['#ffffff', '#fffdf2', '#efe9f3', '#c4bbd8', '#8078a0'],
+  ['#ffd9a0', '#ff8238', '#f0431d', '#cb2110', '#8a0f10'],
+  ['#e2fbf8', '#69d8ee', '#22a4e6', '#0f66c8', '#083a90'],
+  ['#ffffff', '#fdf8ec', '#ece5f0', '#c9bfda', '#958bb2'],
 ]
 const facets = [
-  [[-15.4, -4.2], [-9.4, -13], [-5.4, -4.2], 1],
-  [[-9.4, -13], [0.6, -13], [-5.4, -4.2], 0],
-  [[0.6, -13], [5.8, -4.2], [-5.4, -4.2], 1],
-  [[0.6, -13], [9.4, -13], [5.8, -4.2], 2],
-  [[9.4, -13], [15.4, -4.2], [5.8, -4.2], 3],
-  [[-15.4, -4.2], [-5.4, -4.2], [0, 15], 2],
-  [[-5.4, -4.2], [5.8, -4.2], [0, 15], 3],
-  [[5.8, -4.2], [15.4, -4.2], [0, 15], 4],
+  [
+    ['-14.6 -5.2 -9.4 -12.2 -6.8 -5.4', 2],
+    ['-7.6 -12.9 7.4 -13.2 4.2 -5.6 -5.2 -5.4', 0],
+    ['9.2 -12.4 14.8 -5.6 6.2 -5.7', 3],
+    ['-14.4 -3.2 -6.9 -3.3 -1.7 12.4', 1],
+    ['-4.9 -3.3 4.4 -3.5 .6 14.6', 2],
+    ['6.4 -3.6 14.6 -3.5 2.6 12.2', 4],
+  ],
+  [
+    ['-14.8 -5.4 -9.8 -12.4 -.4 -5.6', 1],
+    ['-7.4 -13 5.8 -13.1 1.4 -6.6', 0],
+    ['8.2 -12.8 14.7 -5.3 3.4 -5.6', 3],
+    ['-14.5 -3.4 -1.6 -3.6 -1.2 13.2', 2],
+    ['1 -3.6 8.2 -3.5 .9 13.9', 3],
+    ['10.2 -3.5 14.4 -3.4 3.6 11', 4],
+  ],
+  [
+    ['-14.7 -5.3 -9.6 -12.5 -3.6 -12.9 -8.2 -5.4', 2],
+    ['-1.6 -13 9 -12.8 6.8 -5.5 -6.2 -5.4', 0],
+    ['10.6 -11.6 14.9 -5.4 8.7 -5.5', 4],
+    ['-14.4 -3.3 -8.6 -3.4 -2.4 11.6', 1],
+    ['-6.6 -3.4 1.6 -3.5 -.2 14.2', 1],
+    ['3.5 -3.6 14.5 -3.4 1.6 13.6', 3],
+  ],
 ]
-export const cutGem = (pen, role) => {
-  hide(pen, 'M-10.6 -15.4 L10.6 -15.4 L18.4 -4.4 L0 19 L-18.4 -4.4Z', 3)
-  for (const [one, other, third, tone] of facets) {
-    const facet = outlined((path) => polygon(path, [one, other, third]))
-    stain(pen, facet, jewel[role][tone], tone === 0, 0.5)
-  }
-  pen.lineWidth = 1.1
-  pen.strokeStyle = ink
-  pen.beginPath()
-  for (const [one, other, third] of facets) polygon(pen, [one, other, third])
-  pen.stroke()
+export const cutGem = (pen, role, kind = 0) => {
+  hide(pen, 'M-10.4 -15.2L10.2 -15.5L17.7 -4.7L.4 18.2L-17.6 -4.3Z', 2)
+  for (const [points, tone] of facets[kind])
+    stain(pen, 'M' + points + 'Z', jewel[role][tone], tone === 0, 0.35)
 }
-const cut = (role) => piece('gem ' + role, -24, -21, 48, 46, (pen) => cutGem(pen, role))
+const cut = (role, kind) => piece('gem ' + role + kind, -24, -21, 48, 46, (pen) => cutGem(pen, role, kind))
 export function gem(brush, { left, top, role }, time) {
   const height = top + 2.4 * Math.sin(time * 2 + left * 0.05)
   const [core, edge] = [
@@ -545,8 +582,8 @@ export function gem(brush, { left, top, role }, time) {
     ['#fffbea', '#fff3cf'],
   ][role]
   // Its colour falls on the cloth right around it.
-  glow(brush, left, height, 31, core, edge, 0.5)
-  put(brush, cut(role), left, height)
+  glow(brush, left, height, 27, core, edge, 0.5)
+  put(brush, cut(role, Math.round(left * 0.37 + top * 0.61) % 3), left, height)
 }
 
 // A plate that gives way under a weight. Its window brightens while it holds something open.
@@ -730,24 +767,37 @@ export function crate(brush, { left, angle, channel, weight = 1 }, top, shown) {
   brush.globalAlpha = 1
 }
 
-// A wheel of whirling slits, so one sees which way it rolls.
+// A hoop of the same copper hide as the crates, since both can be pushed. Its whirl shows which way it rolls.
 export function ball(brush, { left, top, angle }) {
   const body = piece('ball', -22, -22, 44, 44, (pen) => {
     hide(
       pen,
       outlined((path) => circle(path, 0, 0, ballRadius)),
     )
+    const hoop = new Path2D()
+    circle(hoop, 0, 0, ballRadius - 1.9)
+    const middle = new Path2D()
+    circle(middle, 0, 0, ballRadius - 6.4)
+    stain(pen, hoop, copper, false, 0.8)
+    pen.fillStyle = ink
+    pen.fill(middle)
+    // Nails hold the hoop.
+    pen.beginPath()
+    for (let place = 0; place < 7; place++) {
+      const turn = ((place + 0.5) / 7) * full
+      lozenge(pen, Math.cos(turn) * (ballRadius - 4.1), Math.sin(turn) * (ballRadius - 4.1), 1.5, 1.5, 0.7)
+    }
+    pen.fill()
     pierce(
       pen,
       outlined((path) => {
-        for (let place = 0; place < 7; place++) {
-          const turn = (place / 7) * full
+        for (let place = 0; place < 5; place++) {
+          const turn = (place / 5) * full
           const at = (radius, extra) => [Math.cos(turn + extra) * radius, Math.sin(turn + extra) * radius]
-          path.moveTo(...at(4.4, 0))
-          path.quadraticCurveTo(...at(11, -0.42), ...at(13.4, 0.42))
-          path.quadraticCurveTo(...at(9, 0.36), ...at(4.4, 0))
+          path.moveTo(...at(2.6, 0))
+          path.quadraticCurveTo(...at(7, -0.7), ...at(ballRadius - 8.2, 0.5))
+          path.quadraticCurveTo(...at(6.4, 0.5), ...at(2.6, 0))
         }
-        circle(path, 0, 0, 2.2)
       }),
       0.8,
     )

@@ -70,7 +70,7 @@ function* cutting(level, content, rough) {
   const back = () => viewOf(branchOf(level.id), hour, level)
   back()
   yield
-  const { sheet } = rough ? cutPlain(level, pools, density) : cutStage(level, pools, density, hour)
+  const { sheet, inside } = rough ? cutPlain(level, pools, density) : cutStage(level, pools, density, hour)
   yield
   const shade = soften(sheet, 3)
   yield
@@ -86,7 +86,7 @@ function* cutting(level, content, rough) {
   yield
   const knife = sheet.getContext('2d')
   knife.setTransform(density, 0, 0, density, 0, 0)
-  for (const shaft of level.platforms || []) cords(knife, shaft)
+  for (const shaft of level.platforms || []) cords(knife, shaft, inside)
   for (const spot of level.lifts || []) liftCords(knife, spot)
   for (const spec of level.gates) {
     track(knife, spec)

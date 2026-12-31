@@ -349,7 +349,7 @@ export function cutPlain(level, hollows, density) {
   pen.scale(density, density)
   pen.fillStyle = pen.strokeStyle = ink
   paintStone(pen, level, hollows)
-  return { sheet }
+  return { sheet, inside: () => false }
 }
 export const cutStage = (level, hollows, density, set) =>
   cutSheet(sceneWidth, sceneHeight, (pen) => paintStone(pen, level, hollows), density, set)
