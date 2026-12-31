@@ -89,6 +89,14 @@ function paint() {
     threads(frame, density, width, height)
     paintArch(frame, stage, tones(), corners())
   }
+  if (page === 'room') {
+    // The two lights shine through all the cuts of the sheet, also where it hangs in front of the board.
+    const { left, top, width, height } = main.querySelector('.panel').getBoundingClientRect()
+    frame.globalCompositeOperation = 'destination-out'
+    frame.beginPath()
+    frame.roundRect(left + 5, top + 5, width - 10, height - 10, 30)
+    frame.fill()
+  }
   figures.hidden = audience.hidden = page !== 'menu'
   for (const pair of [cloths, frames])
     pair.forEach((canvas, index) => canvas.classList.toggle('on', index === current))
