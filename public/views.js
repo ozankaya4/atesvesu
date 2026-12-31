@@ -8,8 +8,9 @@ import { tulip } from './scene/effects.js'
 
 export { stone }
 
-export const icon = (name) =>
-  '<svg class="icon" aria-hidden="true"><use href="/art/icons.svg#' + name + '"/></svg>'
+// Under the address of this version, which the browser keeps. So the signs are there without a line, too.
+const icons = new URL('art/icons.svg', import.meta.url).pathname
+export const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="${icons}#${name}"/></svg>`
 export const button = (action, label, symbol = '', style = 'big') =>
   `<button type="button" class="${style}" data-action="${action}">${symbol ? icon(symbol) : ''}${label}</button>`
 export const round = (action, label, symbol) =>
