@@ -5,7 +5,8 @@ import { piece, petal } from './leather.js'
 // are blown along with it. Everything here is seen as if the fan blew upwards from (0, 0).
 const slices = 14
 const streaksOf = (width) => Math.round(width / 7)
-const streakColumn = (width, streak) => 10 + ((streak * 37) % (width - 20))
+// Two fans side by side blow their slits in different places.
+const streakColumn = ({ left, width }, streak) => 10 + ((streak * 37 + left * 0.3) % (width - 20))
 let jets = []
 export const calm = () => (jets = [])
 
@@ -14,7 +15,7 @@ function newJet(level, fan) {
   const { width, top, left, reach, facing } = fan
   const columns = []
   for (let slice = 0; slice < slices; slice++) columns.push(((slice + 0.5) * width) / slices)
-  for (let streak = 0; streak < streaksOf(width); streak++) columns.push(streakColumn(width, streak))
+  for (let streak = 0; streak < streaksOf(width); streak++) columns.push(streakColumn(fan, streak))
   const crosses = (upper, lower) => lower >= top && upper <= top + width
   const nearby = {
     ...level,
@@ -103,7 +104,7 @@ export function wind(brush, level, state, fan, index, time, power) {
   }
   brush.fillStyle = '#fffbe8'
   for (let streak = 0; streak < streaksOf(width); streak++) {
-    const phase = (time * (0.42 + ((streak * 7) % 5) * 0.05) + streak * 0.383) % 1
+    const phase = (time * (0.42 + ((streak * 7) % 5) * 0.05) + streak * 0.383 + index * 0.57) % 1
     const climb = 1 - (1 - phase) ** 1.6
     const height = heights[slices + streak]
     const lower = -8 - climb * (height - 12)
@@ -113,7 +114,7 @@ export function wind(brush, level, state, fan, index, time, power) {
     brush.globalAlpha = power * Math.min(1, 1.6 * Math.sin(Math.PI * Math.min(1, phase * 1.05)))
     brush.beginPath()
     brush.save()
-    brush.translate(streakColumn(width, streak) + sway * 0.6, lower)
+    brush.translate(streakColumn(fan, streak) + sway * 0.6, lower)
     petal(brush, -Math.PI / 2 + sway * 0.03, 0, long, 2.2 + (streak % 3) * 0.8)
     brush.restore()
     brush.fill()

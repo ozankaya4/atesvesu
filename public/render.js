@@ -309,6 +309,7 @@ function machines(level, state) {
   for (const spot of level.lifts || []) lift(brush, spot, liftTop(spot.top, state.ticks))
 }
 
+const blowing = (state, index) => state.fans?.[index] || { power: 1, turn: 0 }
 function play(level, state, me, time, effects) {
   brush.drawImage(cloth, 0, 0, sceneWidth, sceneHeight)
   for (const role of [0, 1]) halo(state, role, time, effects)
@@ -321,6 +322,9 @@ function play(level, state, me, time, effects) {
     if (trough.shown.width > 1) silkLight(brush, trough.shown)
   })
   // These run behind the leather, so the stone hides them and their colours shine through its openings.
+  level.fans?.forEach((spot, index) =>
+    facing(brush, spot, () => wind(brush, level, state, spot, index, time, blowing(state, index).power)),
+  )
   level.gates.forEach((spec, index) => {
     if (!spec.turns && !spec.slides) gate(brush, level, spec, state.gates[index])
   })
@@ -332,13 +336,11 @@ function play(level, state, me, time, effects) {
       silkBehind(brush, riding(shaft, offset), time)
     })
   level.exits.forEach((spot, role) => door(brush, spot, role, state.players[role].door))
-  level.fans?.forEach((spot, index) => {
-    const { power, turn } = state.fans?.[index] || { power: 1, turn: 0 }
-    facing(brush, spot, () => {
-      wind(brush, level, state, spot, index, time, power)
-      fan(brush, spot, spot.channel === undefined ? time * 21 : turn)
-    })
-  })
+  level.fans?.forEach((spot, index) =>
+    facing(brush, spot, () =>
+      fan(brush, spot, spot.channel === undefined ? time * 21 : blowing(state, index).turn),
+    ),
+  )
   machines(level, state)
   level.pads.forEach((pad, index) => {
     if (pad.lever)
