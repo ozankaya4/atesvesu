@@ -119,7 +119,7 @@ function paintName() {
   pen.drawImage(letters, ...box)
 }
 
-const standing = {
+export const standing = {
   left: 0,
   top: 0,
   velocity: 0,

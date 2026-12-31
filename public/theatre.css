@@ -72,11 +72,6 @@ body {
   font-size: var(--desk-size);
   gap: 0.62em;
 }
-body.map main,
-body.dim main {
-  background: none;
-  backdrop-filter: none;
-}
 #playfield {
   background: none;
 }

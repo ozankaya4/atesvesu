@@ -43,10 +43,8 @@
 ::backdrop {
   --ink: #140a08;
   --hide: linear-gradient(var(--ink) 0 0);
-  /* Half the width of a sheet, which its two cords follow, and how far the two lights behind it reach. */
+  /* Half the width of a sheet, which its two cords follow. */
   --half: min(46vw, 16.5rem);
-  --fire: 22.5rem;
-  --water: 22.5rem;
   /* How large the flames and waves in its corners are. */
   --cut: 1;
 }
@@ -288,22 +286,20 @@ dialog {
   margin: auto;
   animation: arrive 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-/* The lamp is turned down. Two small lights stay behind the sheet, and two cords hold it. */
+/* Two cords hold the sheet. Around a window the lamp is turned down, and two small lights stay behind it. Behind
+   a page of its own the theatre paints them on the cloth. */
 dialog::backdrop,
 body.dim main {
   background:
     var(--hide) calc(50% - var(--half) + 2.7rem * var(--cut)) 0 / 2px 50% no-repeat,
     var(--hide) calc(50% + var(--half) - 2.7rem * var(--cut)) 0 / 2px 50% no-repeat,
-    radial-gradient(var(--fire) at calc(50% - var(--half) * 0.7) 66%, #fc6, #f82c 30%, #f625 62%, #0000),
-    radial-gradient(var(--water) at calc(50% + var(--half) * 0.7) 66%, #dff, #5cec 30%, #19c4 62%, #0000),
+    var(--night, none);
+}
+dialog::backdrop {
+  --night:
+    radial-gradient(22.5rem at calc(50% - var(--half) * 0.7) 66%, #fc6, #f82c 30%, #f625 62%, #0000),
+    radial-gradient(22.5rem at calc(50% + var(--half) * 0.7) 66%, #dff, #5cec 30%, #19c4 62%, #0000),
     #0c0504d8;
-}
-/* Whoever is alone has only the own light. The other one comes with the friend. */
-main:has([data-alone="0"]) {
-  --water: 0;
-}
-main:has([data-alone="1"]) {
-  --fire: 0;
 }
 dialog::backdrop {
   animation: arrive 0.3s;
@@ -441,7 +437,19 @@ input:focus {
   font-size: 1.35rem;
   box-shadow: none;
 }
-.window :is(.lamp, image) {
+puppet-portrait {
+  position: relative;
+  width: 100%;
+}
+puppet-portrait > * {
+  display: block;
+  width: 100%;
+}
+puppet-portrait canvas {
+  position: absolute;
+  inset: 0;
+}
+.window :is(.lamp, canvas) {
   transition: opacity 0.2s;
 }
 .window:not(.on) svg {
@@ -450,10 +458,10 @@ input:focus {
 .window:not(.on) .lamp {
   opacity: 0.13;
 }
-.window:not(.on) image {
+.window:not(.on) canvas {
   opacity: 0.55;
 }
-.window:not(.on):is(:hover, :focus-visible) :is(.lamp, image) {
+.window:not(.on):is(:hover, :focus-visible) :is(.lamp, canvas) {
   opacity: 0.7;
 }
 .window:focus-visible svg {

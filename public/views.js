@@ -3,6 +3,7 @@ import { nodes, unlocked, finished } from './tree.js'
 import { formatTime, elapsed } from './physics.js'
 import { stone, dyes } from './map/fruits.js'
 import { tilt } from './map/grove.js'
+import { pane } from './theatre/portrait.js'
 
 export { stone }
 
@@ -70,22 +71,18 @@ export function help() {
 }
 // An arched window with a lamp behind it and a few cuts under its sill. The figure stands on the sill, and the
 // arch cuts off what is larger. The two look at each other.
-const pane =
-  'M16 222V108C16 88 26 78 40 75C40 58 53 48 71 48C76 32 94 26 110 10C126 26 144 32 149 48C167 48 180 58 180 75C194 78 204 88 204 108V222Z'
 function portrait(role) {
   const [night, heart, edge] = [
     ['#4a1208', '#fff0b8', '#f08526'],
     ['#0a2f58', '#e9fff6', '#3aa3cb'],
   ][role]
-  return `<svg viewBox="-4 -8 228 262" aria-hidden="true" stroke-width="2.8" stroke-dasharray="8 6.5">
-    <clipPath id="arch${role}"><path d="${pane}"/></clipPath>
+  return `<puppet-portrait role-of="${role}"><svg viewBox="-4 -8 228 262" aria-hidden="true" stroke-width="2.8" stroke-dasharray="8 6.5">
     <radialGradient id="lamp${role}" cy=".62" r=".66"><stop stop-color="${heart}"/><stop offset="1" stop-color="${edge}"/></radialGradient>
     <path fill="${night}" d="${pane}"/>
     <path class="lamp" fill="url(#lamp${role})" d="${pane}"/>
-    <g clip-path="url(#arch${role})"><image href="/art/${role ? 'water' : 'fire'}.svg" y="59.6" width="188" transform="${role ? 'translate(204) scale(-1 1)' : 'translate(16)'}"/></g>
     <path fill="none" stroke="currentColor" stroke-linecap="round" d="M4 222V108C4 85 14 72 31 67C33 50 46 38 63 37C71 21 91 15 110 -4C129 15 149 21 157 37C174 38 187 50 189 67C206 72 216 85 216 108V222"/>
     <path fill="currentColor" d="M6 236C16 231 34 231 44 236C34 241 16 241 6 236ZM58 236C74 230 146 230 162 236C146 242 74 242 58 236ZM176 236C186 231 204 231 214 236C204 241 186 241 176 236Z"/>
-    </svg>${roleName(role)}`
+    </svg></puppet-portrait>${roleName(role)}`
 }
 export function invitePanel(role, id) {
   return `<section class="panel"><h2>Karakterini seç</h2>

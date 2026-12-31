@@ -52,14 +52,25 @@ function tones() {
   const [heart, near, far] = hour().light.map(([, color]) => color)
   return { rim: [far, near, far], shine: [far, near, heart, near, far] }
 }
-// Where a panel has something to say the lamp is turned down.
+// Behind a sheet that has something to say the lamp is turned down, and each of the two holds a light. Whoever is
+// alone has only the own one: the other light comes with the friend.
+const lights = [
+  ['#ffcc66', '#ff8822cc', '#ff662255', '#ff662200'],
+  ['#ddffff', '#55ccffcc', '#1199cc55', '#1199cc00'],
+]
 function dim(brush, { width, height }) {
-  const [across, down] = [width / 2, height / 2]
-  const night = brush.createRadialGradient(across, down, height * 0.3, across, down, width * 0.62)
-  night.addColorStop(0, '#0a142c00')
-  night.addColorStop(1, '#0a142cd0')
-  brush.fillStyle = night
+  brush.fillStyle = '#0c050455'
   brush.fillRect(0, 0, width, height)
+  const sheet = main.querySelector('.panel').getBoundingClientRect()
+  const alone = main.querySelector('[data-alone]')?.dataset.alone
+  lights.forEach((colors, role) => {
+    if (alone && alone !== String(role)) return
+    const spot = [sheet.left + sheet.width * (role ? 0.84 : 0.16), sheet.top + sheet.height * 0.7]
+    const light = brush.createRadialGradient(...spot, 0, ...spot, sheet.width * 0.68)
+    colors.forEach((color, index) => light.addColorStop([0, 0.3, 0.62, 1][index], color))
+    brush.fillStyle = light
+    brush.fillRect(0, 0, width, height)
+  })
 }
 function paint() {
   // The window can change before the first page is there.
@@ -175,7 +186,7 @@ export function setPage(name, level) {
     settle()
     const next = name === 'menu' || name in hours ? name : 'room'
     const behind = next === 'room' && level ? branchOf(level) : null
-    if (next !== page || behind !== tale) {
+    if (next !== page || next === 'room') {
       page = next
       tale = behind
       current ^= 1
