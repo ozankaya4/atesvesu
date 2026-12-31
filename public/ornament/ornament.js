@@ -452,11 +452,10 @@ export function carve(open, stay, figures, seams, name) {
   sew(knife(open, stay, hand), seams, family.stitch)
   cutJoints(figures, knifeFor, family, centres[name])
   cutBands(figures, knifeFor, family)
-  for (const { left, top, radius, heading } of scraps) {
+  for (const { left, top, radius } of scraps) {
     const room = Math.min(radius - spare, 14)
-    const cut = knifeFor([[left, top]]).at(left, top)
-    if (room > 5) family.knot(cut, room * 0.85)
-    else family.petal(cut.at(0, 0, Math.atan2(heading[1], heading[0])).at(-room * 1.3, 0), room * 2)
+    // What has no room for a knot stays bare: a smaller figure would look like a crumb.
+    if (room > 5) family.knot(knifeFor([[left, top]]).at(left, top), room * 0.85)
   }
   if (!axis) return
   for (const [path, side] of [
