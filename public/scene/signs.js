@@ -4,10 +4,10 @@ import { plait } from '../theatre/sweep.js'
 import { grid, outlined } from './leather.js'
 import { letGoOnReturn } from './renew.js'
 
-// What the two doors carry, drawn with the pen of the puppets: Fire's door has the tongues of its tail, Water's door
-// the waves of its mane, and each is tied to its leaf with a pin. The leaves slide apart, so every leaf has a whole
-// form of its own, a large one on the right and a smaller one on the left. One unit of the scene per unit, with the
-// middle of the threshold at 0.
+// What the two doors carry, drawn with the pen of the puppets: Fire's door has the tongues of its tail,
+// Water's door the waves of its mane, and each is tied to its leaf with a pin. The leaves slide apart, so
+// every leaf has a whole form of its own, a large one on the right and a smaller one on the left. One unit of
+// the scene per unit, with the middle of the threshold at 0.
 const grown = (art, shape, dye, slits, slit) => {
   art.hide(shape, dye)
   for (const [aside, from, to] of slits) art.cut(leaf(shape.along(aside, from, to), slit.width, slit))
@@ -73,15 +73,15 @@ const signs = [
 
 let baked = {}
 letGoOnReturn(() => (baked = {}))
-// The sign of a door as a sheet that is ready to be placed, with the plain marks that the puppets have in a level.
-// No form crosses the seam, so each leaf takes its half.
+// The sign of a door as a sheet that is ready to be placed, with the plain marks that the puppets have in a
+// level. No form crosses the seam, so each leaf takes its half.
 export function sign(role) {
   const { density } = grid
   return (baked[[role, density]] ||= bake(signs[role], density * 2, ['fire', 'water'][role], false))
 }
 
-// The openings of the frame climb both posts and meet at its point: tongues that grow on the way up, or the same
-// ripples as on the board of the theatre. The third number is the room to either side.
+// The openings of the frame climb both posts and meet at its point: tongues that grow on the way up, or the
+// same ripples as on the board of the theatre. The third number is the room to either side.
 const way = [
   [30.6, -1, 2.6],
   [30.6, -20, 3],

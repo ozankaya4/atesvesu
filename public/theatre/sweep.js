@@ -38,8 +38,8 @@ export function sweep(path, points, steps) {
   path.closePath()
 }
 
-// What the knife takes out of a band, one opening after the other. The end of each runs beside the start of the
-// next, so the light goes through the hide like a twisted cord: with tongues and sparks for fire, with
+// What the knife takes out of a band, one opening after the other. The end of each runs beside the start of
+// the next, so the light goes through the hide like a twisted cord: with tongues and sparks for fire, with
 // breakers and drops for water. Every opening stands alone, because a piece without a bridge falls out.
 const tongue = [
   [-1.5, 0.5, 0],
@@ -62,15 +62,16 @@ const vein = tongue
 const drawn = (text) => text.split(' ').map((place) => place.split(',').map(Number))
 const foot = -1.9
 const breaker = drawn(
-  '-1.9,.92 -1.35,.98 -.52,.93 .06,.66 .64,.4 1.03,-.02 1,-.46 .97,-.86 .6,-1.05 .25,-.95 0,-.88 -.14,-.7 -.16,-.46 ' +
-    '-.05,-.62 .1,-.71 .26,-.7 .48,-.68 .62,-.48 .54,-.24 .44,.06 .12,.26 -.18,.38 -.42,.48 -.66,.53 -.94,.55 ' +
-    '-.58,.42 -.2,.28 .04,.08 .24,-.08 .31,-.33 .2,-.42 .07,-.52 -.14,-.4 -.2,-.18 -.1,-.27 .02,-.26 .02,-.15 ' +
-    '0,.1 -.6,.4 -1.14,.61 -1.42,.72 -1.66,.81 -1.9,.92',
+  '-1.9,.92 -1.35,.98 -.52,.93 .06,.66 .64,.4 1.03,-.02 1,-.46 .97,-.86 .6,-1.05 .25,-.95 0,-.88 ' +
+    '-.14,-.7 -.16,-.46 -.05,-.62 .1,-.71 .26,-.7 .48,-.68 .62,-.48 .54,-.24 .44,.06 .12,.26 -.18,.38 ' +
+    '-.42,.48 -.66,.53 -.94,.55 -.58,.42 -.2,.28 .04,.08 .24,-.08 .31,-.33 .2,-.42 .07,-.52 -.14,-.4 ' +
+    '-.2,-.18 -.1,-.27 .02,-.26 .02,-.15 0,.1 -.6,.4 -1.14,.61 -1.42,.72 -1.66,.81 -1.9,.92',
 )
 // Where there is little room one hook is enough.
 const ripple = drawn(
-  '-1.9,.92 -1.35,.98 -.52,.93 .06,.66 .64,.4 1.03,-.02 1,-.46 .97,-.86 .6,-1.05 .25,-.95 0,-.88 -.14,-.7 -.16,-.46 ' +
-    '-.05,-.62 .08,-.68 .2,-.66 .38,-.62 .42,-.42 .3,-.2 .12,.12 -.36,.36 -.84,.52 -1.26,.66 -1.6,.77 -1.9,.92',
+  '-1.9,.92 -1.35,.98 -.52,.93 .06,.66 .64,.4 1.03,-.02 1,-.46 .97,-.86 .6,-1.05 .25,-.95 0,-.88 ' +
+    '-.14,-.7 -.16,-.46 -.05,-.62 .08,-.68 .2,-.66 .38,-.62 .42,-.42 .3,-.2 .12,.12 -.36,.36 -.84,.52 ' +
+    '-1.26,.66 -1.6,.77 -1.9,.92',
 )
 const drop = drawn('-.62,-.62 -.44,-.62 -.32,-.5 -.32,-.36 -.48,-.3 -.62,-.4 -.62,-.62')
 // The places of a breaker's root and of its lee that come close to the one before it, and all its ends.
@@ -78,13 +79,13 @@ const root = drawn('-1.9,.92 -1.7,.83 -1.5,.75 -1.3,.67 -1.14,.61 -.9,.51 -.62,.
 const ends = drawn('-1.9,.92 -1.2,.96 -.52,.92 .06,.66 1,-.46 .82,-.87 .25,-.95 -.62,-.62')
 // Its round back, and three places within it. The third number is how far the breaker reaches around them.
 const body = drawn(
-  '-.2,.77,0 .06,.66,0 .28,.55,0 .5,.41,0 .69,.24,0 .84,.04,0 .95,-.2,0 1,-.46,0 .96,-.7,0 .82,-.87,0 .6,-.97,0 ' +
-    '.25,-.95,0 .3,-.33,.6 0,0,.62 -.45,.72,.2',
+  '-.2,.77,0 .06,.66,0 .28,.55,0 .5,.41,0 .69,.24,0 .84,.04,0 .95,-.2,0 1,-.46,0 .96,-.7,0 .82,-.87,0 ' +
+    '.6,-.97,0 .25,-.95,0 .3,-.33,.6 0,0,.62 -.45,.72,.2',
 )
 
 const gap = ([left, top], [right, low]) => Math.hypot(left - right, top - low)
-// Where a place of an opening lies on the page: so many halves of the room along the cord and aside of it. No two
-// openings of a hand are the same, each leans a little and is a little longer or shorter.
+// Where a place of an opening lies on the page: so many halves of the room along the cord and aside of it. No
+// two openings of a hand are the same, each leans a little and is a little longer or shorter.
 function laid({ left, top, half, across, down }, count, turn, fixed) {
   const [lean, long] = [Math.sin(count * 2.4) * 0.07, 1 + Math.sin(count * 4.1) * 0.08]
   return ([along, aside]) => {
@@ -155,7 +156,7 @@ const knives = {
     }
   },
 }
-// The third number of the points is the room an opening may take on either side. `turn` of -1 mirrors the cord,
-// `free` says where the hide may be cut.
+// The third number of the points is the room an opening may take on either side. `turn` of -1 mirrors the
+// cord, `free` says where the hide may be cut.
 export const plait = (path, points, knife, { turn = 1, free = () => true } = {}) =>
   knives[knife](path, points, turn, free)
