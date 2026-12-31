@@ -54,9 +54,9 @@ const tones = [
 const inks = ['#2a0605', '#04102a', '#12260a']
 const lamp = '#fff2cc'
 
-// What stands on the edge of a strip, from left to right: how much room it takes, and its shapes, drawn with the pen of
-// the puppets. The edge is at 0. A tongue of fire is given by the line in its middle and its width, a wave or a hump of
-// ooze by its contour. Where there is no shape, the lit cloth shows.
+// What stands on the edge of a strip, from left to right: how much room it takes, and its shapes, drawn with
+// the pen of the puppets. The edge is at 0. A tongue of fire is given by the line in its middle and its
+// width, a wave or a hump of ooze by its contour. Where there is no shape, the lit cloth shows.
 const open = { open: true }
 const crests = [
   {
@@ -167,7 +167,8 @@ const lengths = crests.map((strips) =>
   ),
 )
 
-// Working out a contour takes longer than painting it. It is done once, the pictures are painted anew for every level.
+// Working out a contour takes longer than painting it. It is done once, the pictures are painted anew for
+// every level.
 const drawn = (points) => trace(new Path2D(), points)
 const contours = new Map()
 function contour(form) {
@@ -224,8 +225,9 @@ function gathered(place, width) {
   return place
 }
 const still = () => [0, 1]
-// Paints the crests of a strip into a pool. `start` is the place of the strip that has come to the left end of the pool.
-// Crests of full size that stand side by side are one picture, as long as `alike` of them may move alike.
+// Paints the crests of a strip into a pool. `start` is the place of the strip that has come to the left end
+// of the pool. Crests of full size that stand side by side are one picture, as long as `alike` of them may
+// move alike.
 function row(brush, { left, top, width, role }, layer, { base, start, sway = still, alike = 99 }) {
   const list = crests[role][layer]
   const length = lengths[role][layer]
@@ -321,8 +323,8 @@ export function silkBefore(brush, pool, now) {
   row(brush, pool, 'front', { base: edge, start })
   put(brush, cloth(pool), pool.left, pool.top)
 }
-// Below its edge the front strip fills the hollow and stays calm. Only the folds at both ends, where it is tied, and
-// a second dye that has run into its foot are darker.
+// Below its edge the front strip fills the hollow and stays calm. Only the folds at both ends, where it is
+// tied, and a second dye that has run into its foot are darker.
 const cloth = ({ role, width, depth = basinDepth }) =>
   piece(`pool ${role} ${width} ${depth}`, 0, 0, width, depth, (pen) => {
     const round = Math.min(9, width / 2)
@@ -364,8 +366,8 @@ const cloth = ({ role, width, depth = basinDepth }) =>
     }
   })
 
-// Poison boils: bubbles swell out of the ooze, hang for a moment and burst. Every second one is in front of the strip
-// in the middle.
+// Poison boils: bubbles swell out of the ooze, hang for a moment and burst. Every second one is in front of
+// the strip in the middle.
 function bubbles(brush, { left, top, width }, time, before) {
   const count = Math.max(2, Math.min(20, Math.round(width / 26)))
   for (let place = before; place < count; place += 2) {
