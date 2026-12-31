@@ -1,6 +1,6 @@
 import { puppet, dressing } from './puppet/puppet.js'
 import { grid, blank, clearBench, glow } from './scene/leather.js'
-import { paintOnReturn } from './scene/renew.js'
+import { paintOnReturn, isEmptied } from './scene/renew.js'
 import { sceneWidth, sceneHeight, basinDepth } from './scene/outline.js'
 import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, layScenery } from './scene/stage.js'
 import { scenery } from './scenery/scenery.js'
@@ -180,7 +180,15 @@ function startAfresh() {
   view = {}
   clearBench()
 }
-paintOnReturn(startAfresh)
+// A level that is being played or cut for later stays as it is, unless a phone has really emptied its pictures.
+paintOnReturn(() => {
+  const awaited = coming && JSON.parse(coming.content)
+  const pictures = [view.picture, scene?.sheet, coming?.scene?.sheet]
+  if (pictures.some((picture) => picture && isEmptied(picture))) startAfresh()
+  // Nobody knows which of its pictures a half cut level still has.
+  else if (coming && !coming.scene) coming = null
+  if (awaited) prepare(awaited)
+})
 // The scene becomes as sharp as this window can show it, held sideways: more would only cost memory and time. Too
 // sharp by one step does no harm, so a bar of the browser that comes and goes changes nothing.
 export function sharpen(slack = 1) {
