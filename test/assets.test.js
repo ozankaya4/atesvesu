@@ -91,7 +91,8 @@ test('a messenger finds a card for an invitation', async (context) => {
   const told = (name) =>
     page.match(new RegExp(`<meta\\s+(?:property|name)="${name}"\\s+content="([^"]+)"`))?.[1]
   const home = 'https://atesvesu.ozankaya.net/'
-  assert.equal(told('og:url'), home)
+  // An address here would be opened instead of the invitation that was sent.
+  assert.equal(told('og:url'), undefined)
   assert.equal(told('og:type'), 'website')
   assert.equal(told('og:title'), 'Ateş ve Su')
   assert.equal(told('twitter:card'), 'summary_large_image')
