@@ -189,7 +189,7 @@ export function skeleton(depth, width, height) {
     if (taken[square(left, top)]) continue
     if (blocks.some((block) => Math.hypot(left - block.left, top - block.top) < block.radius * 2)) continue
     if (around.some(([across, down]) => at(left + across, top + down) > value)) continue
-    scraps.push({ left, top, radius: value, heading: grain(left, top, value * 0.6) })
+    scraps.push({ left, top, radius: value })
     claim(left, top, value * 1.5)
   }
   return connect(bands, blocks, scraps, at)

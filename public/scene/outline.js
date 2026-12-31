@@ -33,8 +33,8 @@ function tracePool(brush, { left, top, width, depth = basinDepth }) {
   brush.closePath()
 }
 
-// The ramps as triangles for the picture. Where an end misses a corner of the stone by a little, or the square
-// corner of a ramp looks out behind the ramp on the other side of its beam, a barb would stay in the outline.
+// The ramps as triangles for the picture. Where an end misses a corner of the stone by a little, or the
+// square corner of a ramp looks out behind the ramp on the other side of its beam, a barb would stay.
 const barb = 5
 function wedges({ floors, ramps = [] }) {
   const square = ({ one, other, ceiling }) =>
