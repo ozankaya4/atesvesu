@@ -420,8 +420,9 @@ function openRoom(packet) {
   // The same for every new try, so that the server knows who has come back.
   packet.ticket = String(crypto.getRandomValues(new Uint32Array(6)))
   // Over most lines the answer is there before anybody could read this. Until then nothing can be pressed twice.
+  // Whoever comes with an invitation has no page yet and sees it at once.
   main.inert = dialog.inert = true
-  slow = setTimeout(() => pending('Bağlanılıyor…'), 400)
+  slow = setTimeout(() => pending('Bağlanılıyor…'), screen ? 400 : 0)
   connect(packet)
 }
 function showRoom(message) {

@@ -235,6 +235,44 @@ const scenarios = {
       await visible(page, 'dialog [data-action=invite1]')
     }
   },
+  'whoever comes with an invitation sees the stage at once, not a black page': async () => {
+    const page = await (await browser.newContext()).newPage()
+    // The answer never comes, and time passes only when it is told to.
+    await page.routeWebSocket(/\/play$/, () => {})
+    await page.clock.install({ time: 0 })
+    await page.clock.pauseAt(1000)
+    await page.goto(origin + '/#' + 'a'.repeat(32))
+    await page.clock.runFor(60)
+    assert.ok(await page.locator('#main .spin').isVisible())
+  },
+  'a sheet has its signs without a line, too': async () => {
+    const page = await open()
+    await page.waitForLoadState('networkidle')
+    await page.context().setOffline(true)
+    await choose(page)
+    // A sign that could not be fetched has no size.
+    const sign = page.locator('dialog [data-action=invite1] use')
+    await page.waitForFunction((use) => use.getBBox().width > 0, await sign.elementHandle())
+  },
+  'a page that is loaded again during a pause shows the level behind the sheet': async () => {
+    const [host, guest] = await pair()
+    await click(host, 'pause')
+    await visible(guest, 'dialog [data-action=continue]')
+    await guest.reload()
+    await visible(guest, 'dialog [data-action=continue]')
+    await wait(900)
+    // On its way to the cloth the stone is a soft shadow and nowhere as dark as hide.
+    const dark = (page) =>
+      page.evaluate(() => {
+        const { width, height } = document.querySelector('#game')
+        const { data } = document.querySelector('#game').getContext('2d').getImageData(0, 0, width, height)
+        let count = 0
+        for (let place = 0; place < data.length; place += 4) count += data[place] < 24
+        return (count * 4) / data.length
+      })
+    const [one, other] = await Promise.all([dark(host), dark(guest)])
+    assert.ok(one > 0.05 && Math.abs(one - other) < 0.01, one + ' and ' + other)
+  },
   'a key held through a restart keeps moving, on one keyboard': async () => {
     const page = await open()
     await playHere(page)
