@@ -122,6 +122,8 @@ function paintName() {
 }
 
 const pieces = new Pieces(figures)
+// The page of a phone held upright lends its own, so the two stand here as soon as the phone is turned.
+export const lend = (size) => (pieces.size = size)
 function paintDragon(role, time) {
   if (!pieces.size) return
   const { foot, size, spots } = place
