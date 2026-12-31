@@ -12,7 +12,7 @@ import {
   plateTravel,
 } from './physics.js'
 import { poolsAt } from './machines.js'
-import { render, arrive, prepare, sharpen, watchPace } from './render.js'
+import { render, arrive, settle, prepare, sharpen, watchPace } from './render.js'
 import { setPage } from './theatre/theatre.js'
 import { onSize } from './theatre/layers.js'
 import { Music, pieceFor } from './music.js'
@@ -463,7 +463,9 @@ function showRoom(message) {
   }
   if (room.mode !== 'game') return
   if (!carry) release()
-  if (screen !== 'play' || shown !== room.level) arrive()
+  // During a pause the time stands still, and a scene on its way to the cloth would stay a shadow.
+  if (room.paused) settle()
+  else if (screen !== 'play' || shown !== room.level) arrive()
   shown = room.level
   display('play')
   hud.innerHTML = `<div class="meter">${room.local ? '' : roleName(role) + ' ·'} ${room.level}. ${course(room.level).name}</div>

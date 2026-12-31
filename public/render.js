@@ -481,6 +481,9 @@ export function arrive() {
   sharpen()
   arrived = calmly.matches ? null : 0
 }
+export function settle() {
+  arrived = null
+}
 function zoom(amount) {
   const [middle, height] = [sceneWidth / 2, sceneHeight * 0.52]
   brush.setTransform(grid.density, 0, 0, grid.density, 0, 0)
