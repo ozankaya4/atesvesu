@@ -732,8 +732,12 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
   #game {
     width: min(100vw, 158dvh);
     align-self: end;
-    /* On a tablet there is room for the buttons below the scene. */
-    margin-bottom: clamp(0px, 88dvh - min(100vw, 158dvh) / 1.7647, 18vmin + 12px);
+    /* On a tablet there is room for the buttons below the scene: it begins right under the bar. */
+    margin-bottom: clamp(
+      0px,
+      100dvh - 5px - 2.6 * min(3.6dvh, 21px) - min(100vw, 158dvh) / 1.7647,
+      18vmin + 12px
+    );
   }
   #hud {
     padding-top: 3px;
