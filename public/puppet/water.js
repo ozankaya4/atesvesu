@@ -96,11 +96,19 @@ const face = (draw) =>
     skull(art)
     draw(art)
   })
+// The open eye. Its parts have names because on the stage of the theatre the pupil wanders.
+export const gaze = {
+  white: '18.6,-44 15.4,-46.6 10.4,-47 6.4,-45 | 9.8,-43 14.4,-42.6 18.6,-44',
+  pupil: '10.6,-46.8 11,-44.2 13,-42.9 15.2,-43.6 15.8,-46.4 | 13.2,-47 10.6,-46.8',
+  lids: [
+    ['19.2,-43.4 15.4,-46.7 10.4,-47.1 6.4,-45 3.8,-45', 1.1, { peak: 0.46 }],
+    ['18.6,-44 14.4,-42.5 9.8,-42.9 6.4,-45', 0.5],
+  ],
+}
 export const eye = face((art) => {
-  art.cut(outline('18.6,-44 15.4,-46.6 10.4,-47 6.4,-45 | 9.8,-43 14.4,-42.6 18.6,-44'))
-  art.black(outline('10.6,-46.8 11,-44.2 13,-42.9 15.2,-43.6 15.8,-46.4 | 13.2,-47 10.6,-46.8'))
-  art.ink('19.2,-43.4 15.4,-46.7 10.4,-47.1 6.4,-45 3.8,-45', 1.1, null, { peak: 0.46 })
-  art.ink('18.6,-44 14.4,-42.5 9.8,-42.9 6.4,-45', 0.5)
+  art.cut(outline(gaze.white))
+  art.black(outline(gaze.pupil))
+  for (const [line, weight, look] of gaze.lids) art.ink(line, weight, null, look)
 })
 export const lid = face((art) => {
   art.ink('19.2,-44 14.4,-42.4 9.8,-42.9 6.4,-45 3.8,-45', 1.25)

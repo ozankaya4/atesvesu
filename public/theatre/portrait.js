@@ -1,6 +1,6 @@
 import { dressBoth, puppet, wornFor } from '../puppet/puppet.js'
 import { paintOnReturn } from '../scene/renew.js'
-import { standing } from './title.js'
+import { standing } from './pieces.js'
 
 // One of the two in an arched window, alive like on the title and turned to the other one. The window lies in the
 // page as a drawing, and the figure is painted over it on a canvas of the same size.

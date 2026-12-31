@@ -4,7 +4,17 @@ import { ink } from '../scene/leather.js'
 import { threads } from './cloth.js'
 import { paintArch, paintProscenium } from './frame.js'
 import { paintOnReturn } from '../scene/renew.js'
-import { animateTitle, audience, figures, pair, paintTitle, solids } from './title.js'
+import { animateTitle, audience, figures, paintTitle, solids } from './title.js'
+import {
+  animatePlayers,
+  castPlayers,
+  farPlayer,
+  leavePlayers,
+  meet,
+  placePlayers,
+  players,
+  standingPlayers,
+} from './players.js'
 import { between, newCanvas, onSize, sharpness, softer, spread } from './layers.js'
 
 // The theatre behind every page. From the lamp to the eye: the cloth with its light, the figures on it, the
@@ -17,10 +27,11 @@ const [hud, dialog] = ['hud', 'dialog'].map(find)
 const cloths = [newCanvas('cloth'), newCanvas('cloth')]
 const shadows = [newCanvas('shadow'), newCanvas('shadow'), newCanvas('shadow')]
 const frames = [newCanvas('frame'), newCanvas('frame')]
-scenery.append(...cloths, figures, ...shadows, ...frames, audience)
+scenery.append(...cloths, figures, players, ...shadows, ...frames, audience)
 
 let page = ''
 let current = 0
+const sheet = () => main.querySelector('.panel')
 // The opening of the stage in points of the window: its posts, the tip of the arch, where the arch springs
 // from the posts, and the board below.
 function measure() {
@@ -52,20 +63,25 @@ function tones() {
   const [heart, near, far] = hour().light.map(([, color]) => color)
   return { rim: [far, near, far], shine: [far, near, heart, near, far] }
 }
-// Behind a sheet that has something to say the lamp is turned down. When a level is won it goes up.
-function setLamp(brush, { width, height, foot }) {
-  if (!main.querySelector('.result')) {
-    brush.fillStyle = '#0c050455'
-    return brush.fillRect(0, 0, width, height)
+// Behind a sheet that has something to say the lamp is turned down. When a level is won it goes up, and somebody who is
+// still far away stands right before it.
+function setLamp(brush, { width, height, foot }, friend) {
+  const won = main.querySelector('.result')
+  const [heart, near] = hour().light.map(([, color]) => color)
+  const over = (color) => {
+    brush.fillStyle = color
+    brush.fillRect(0, 0, width, height)
   }
-  const [, [, near]] = hour().light
-  const light = brush.createRadialGradient(width / 2, foot, 0, width / 2, foot, width * 0.62)
-  light.addColorStop(0, near)
-  light.addColorStop(1, near + '00')
+  if (!won) over('#0c050455')
+  const light = won ? { left: width / 2, top: foot, reach: width * 0.62 } : friend
+  if (!light) return
+  const { left, top, reach } = light
+  const shine = brush.createRadialGradient(left, top, 0, left, top, reach)
+  shine.addColorStop(0, won ? near : heart)
+  shine.addColorStop(1, near + '00')
   brush.save()
-  brush.globalCompositeOperation = 'soft-light'
-  brush.fillStyle = light
-  brush.fillRect(0, 0, width, height)
+  brush.globalCompositeOperation = won ? 'soft-light' : 'overlay'
+  over(shine)
   brush.restore()
 }
 const sizes = () => String([...Object.values(measure()), sharpness()])
@@ -81,7 +97,10 @@ function paint() {
   if (page === 'menu') paintTitle(cloth, stage, density, comeLate)
   else paintScreen(cloth, 0.5, hour(), width, height)
   if (tale !== null) layScenery(cloth, talesOf(tale, hour()), width, height)
-  if (page === 'room') setLamp(cloth, stage)
+  if (page === 'room') {
+    placePlayers(stage, density, sheet(), comeLate)
+    setLamp(cloth, stage, farPlayer())
+  }
   const frame = spread(frames[current], density)
   if (page === 'play') paintProscenium(frame, stage, game.getBoundingClientRect())
   else {
@@ -97,18 +116,24 @@ function paint() {
 function release() {
   const covered = [cloths[current ^ 1], frames[current ^ 1]]
   for (const canvas of page === 'menu' ? covered : [...covered, ...solids]) canvas.width = 0
+  if (page === 'room') return
+  leavePlayers()
+  wake()
 }
 
-// Only the title is alive, and only while somebody can see it.
+// Only the title and the dragons beside a sheet are alive, and only while somebody can see them.
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 let beat = 0
 function live(now) {
   beat = requestAnimationFrame(live)
-  if (!dialog.open) animateTitle(now / 1000)
+  if (dialog.open) return
+  if (page === 'menu') animateTitle(now / 1000)
+  else animatePlayers(now / 1000)
 }
 function wake() {
   cancelAnimationFrame(beat)
-  if (page === 'menu' && !document.hidden && !still.matches) beat = requestAnimationFrame(live)
+  const alive = page === 'menu' || !players.hidden
+  if (alive && !document.hidden && !still.matches) beat = requestAnimationFrame(live)
 }
 still.addEventListener('change', wake)
 document.addEventListener('visibilitychange', wake)
@@ -117,7 +142,7 @@ paintOnReturn(paint)
 // A page is changed the way a figure is: on its way from the lamp to the cloth its shadow goes from large,
 // soft and pale to sharp and dark. The page that leaves goes the same way back.
 const ofPage = () => [
-  page === 'menu' ? solids : page === 'play' ? [game] : [],
+  page === 'menu' ? solids : page === 'play' ? [game] : standingPlayers(),
   main.querySelectorAll('button, .panel'),
 ]
 function castShadow(canvas, [pictures, parts] = ofPage()) {
@@ -154,11 +179,11 @@ function move(element, steps, easing, duration) {
   return motions.at(-1)
 }
 // The dragons, when their pieces were not painted yet as the page opened.
-function comeLate() {
+function comeLate(group, pictures) {
   if (still.matches) return
-  castShadow(shadows[2], [pair.children, []])
+  castShadow(shadows[2], [pictures, []])
   move(shadows[2], travel(0, 0.85, 0), 'ease-out', 700)
-  move(pair, travel(0, 0.2, 1), 'ease-out', 700)
+  move(group, travel(0, 0.2, 1), 'ease-out', 700)
 }
 function change(duration) {
   const leaving = [
@@ -167,7 +192,9 @@ function change(duration) {
   ]
   move(shadows[0], leaving, 'ease-in', duration * 0.75)
   move(shadows[1], travel(0, 0.85, 0), 'ease-out', duration).onfinish = release
-  for (const element of [figures, audience]) move(element, travel(0, 0.2, 1), 'ease-out', duration)
+  // A friend who has just come is on his own way to the cloth.
+  if (page !== 'play')
+    for (const element of [figures, audience, players]) move(element, travel(0, 0.2, 1), 'ease-out', duration)
   // What can be pressed or played stands in its place from the first moment: there only the shadow travels.
   const appearing = [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }]
   for (const element of [main, field, hud]) move(element, appearing, 'linear', duration)
@@ -182,6 +209,8 @@ onSize(() => {
 let shown = ''
 export function setPage(name, level) {
   if (name === shown) return
+  const now = performance.now() / 1000
+  const met = name === 'play' && meet(now)
   if (shown) castShadow(shadows[0])
   const duration = shown ? 420 : 700
   shown = name
@@ -194,6 +223,9 @@ export function setPage(name, level) {
       page = next
       tale = behind
       current ^= 1
+      // They begin when the sheet hangs.
+      if (page === 'room') castPlayers(sheet(), now, duration / 1000 + 0.05, still.matches)
+      else if (!met) leavePlayers()
       paint()
       wake()
     }
