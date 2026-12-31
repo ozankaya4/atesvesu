@@ -146,8 +146,8 @@ button {
   cursor: pointer;
   touch-action: manipulation;
 }
-/* A board: two ends and a stretched middle. Only the stitches repeat, whole ones, and they show through two slots in
-   it. A graphics card leaves a thin line between pieces that repeat, so nothing else may. */
+/* A board: two ends and a stretched middle. Only the stitches repeat, whole ones, and they show through its two slots.
+   A graphics card leaves a thin line between pieces that repeat, so nothing else may. */
 :where(.big, .tool, .pick:not(.window), #hud .meter, .banner, #toast) {
   --board: url(art/plaque.svg);
   position: relative;
@@ -161,10 +161,10 @@ button {
   position: absolute;
   inset: 0;
   z-index: -1;
-  padding: 0 1.333em;
+  padding: 0 1.083em;
   background:
     url(art/stitches.svg) 0 -0.25em / 0.5em calc(100% + 0.5em) round no-repeat content-box,
-    var(--fill, var(--hide)) center / calc(100% - 2.3em) 100% no-repeat border-box;
+    var(--fill, var(--hide)) center / calc(100% - 1.95em) 100% no-repeat border-box;
   border-image: var(--board) 372 228 0 / 100% 1.583em 0 / 0.25em;
 }
 /* A pane of dyed hide in the board, for the one button that matters most. */
