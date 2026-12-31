@@ -31,18 +31,18 @@ life-tree canvas {
 }
 /* A level was finished: the new light comes up on the cloth, and then the next lamps begin to burn. */
 .running canvas:first-child {
-  animation: fade 1s 0.2s linear reverse both;
+  animation: fade 1s 0.58s linear reverse both;
 }
 .running canvas:nth-child(2) {
   mix-blend-mode: plus-lighter;
-  animation: fade 1s 0.2s linear backwards;
+  animation: fade 1s 0.58s linear backwards;
 }
 .waking path:not(.skin),
 .waking .halo {
-  animation: kindle 0.5s 0.75s backwards;
+  animation: kindle 0.5s 1.13s backwards;
 }
 .waking .number {
-  animation: wake 0.5s 0.75s backwards;
+  animation: wake 0.5s 1.13s backwards;
 }
 @keyframes fade {
   from {

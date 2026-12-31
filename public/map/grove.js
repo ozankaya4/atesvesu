@@ -312,6 +312,8 @@ function paintBreath(pen, open) {
 
 // When a level was finished since the last visit, its light runs along the wood to the fruits it has opened.
 const run = 900
+// It starts when the page has come up to the cloth.
+const approach = 380
 let known = null
 let journey = { start: -run, fresh: new Set() }
 
@@ -323,7 +325,7 @@ class LifeTree extends HTMLElement {
     this.open = read('open')
     const fresh = [...this.way].filter((id) => known && !known.has(id))
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (fresh.length && !still) journey = { start: performance.now(), fresh: new Set(fresh) }
+    if (fresh.length && !still) journey = { start: performance.now() + approach, fresh: new Set(fresh) }
     known = this.way
     // The first call comes in the same picture, after the theatre has cut the frame of the page.
     this.sizes = onSize(() => this.draw())
@@ -353,7 +355,7 @@ class LifeTree extends HTMLElement {
     const breath = layer(0.5, paintBreath, open)
     breath.className = 'breath'
     // The next lamps breathe only when the light has reached them.
-    if (running) breath.style.animationDelay = '1s'
+    if (running) breath.style.animationDelay = '1.4s'
     // On a very large window the hide is a little less sharp, so that it stays quick.
     const density = Math.min(2, devicePixelRatio, Math.sqrt(9e6 / (innerWidth * innerHeight)))
     const hide = layer(density, paintHide, way, open, fresh)
