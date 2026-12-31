@@ -175,7 +175,7 @@ function contour(form) {
   let shape, opening
   if (typeof form === 'string') shape = outline(form)
   else {
-    // A broad root, a bend backwards, a sharp tip that returns, and in the largest ones a long opening.
+    // A broad root, a sharp tip, and in the largest tongues a long opening.
     const [line, width, look] = form
     const weight = 0.7 + width * 0.12
     shape = leaf(line, width, { root: 0.8, peak: 0.3, sharp: 1.3, weight, thin: weight * 0.6, ...look })
@@ -284,10 +284,11 @@ export function silkBehind(brush, pool, now) {
   const { role, width } = pool
   const [shift, time] = own(pool, now)
   if (!role) {
-    // In a narrow pool the best group stands in the middle.
-    const [back, mid] = width < 64 ? [21 - width / 2, 13 - width / 2] : [shift, shift + 40]
+    // In a narrow pool the best group stays in the middle.
+    const narrow = width < 64
+    const [back, mid] = narrow ? [21 - width / 2, 13 - width / 2] : [shift, shift + 40]
+    const pulled = narrow ? 3 : 8
     const alike = Math.max(1, Math.round(width / 90))
-    const pulled = width < 64 ? 3 : 8
     row(brush, pool, 'back', {
       base: edge,
       start: back + pulled * pull(time, 0.9, 0),
@@ -320,8 +321,8 @@ export function silkBefore(brush, pool, now) {
   row(brush, pool, 'front', { base: edge, start })
   put(brush, cloth(pool), pool.left, pool.top)
 }
-// The front strip below its edge fills the hollow, one calm cloth: only its own dye is darker in the folds that run
-// out from both ends, where it is tied, and at the foot, where a second one has run into it.
+// Below its edge the front strip fills the hollow and stays calm. Only the folds at both ends, where it is tied, and
+// a second dye that has run into its foot are darker.
 const cloth = ({ role, width, depth = basinDepth }) =>
   piece(`pool ${role} ${width} ${depth}`, 0, 0, width, depth, (pen) => {
     const round = Math.min(9, width / 2)
