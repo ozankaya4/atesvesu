@@ -34,14 +34,18 @@ const room = { across: [-47, 37], down: [-66, 9] }
 const fineFrom = 4.5
 // These lie over the piece that they are tied to, and there the light has to pass two hides.
 const tied = new Set(['chest', 'thigh'])
-const wardrobe = new Map()
+let wardrobe = []
 let stages = []
-function dressed(role, scale) {
-  const name = role + ':' + scale.toFixed(2)
-  if (wardrobe.has(name)) return wardrobe.get(name)
-  if (wardrobe.size > 7) wardrobe.delete(wardrobe.keys().next().value)
+// The pieces of a figure for one size. It takes a moment to paint them, so whoever knows the size can have it done
+// before the figure is needed, one piece after the other.
+export function* dressing(role, scale) {
   const fine = scale >= fineFrom
-  const [density, { dye }] = [fine ? scale : scale * 2, cast[role]]
+  // A small figure that comes up to the cloth keeps its pieces, they are sharp enough for that.
+  const [density, slack] = fine ? [scale, 0.002] : [scale * 2, 0.08]
+  const worn = wardrobe.find((entry) => entry.role === role && abs(entry.scale / scale - 1) < slack)
+  if (worn) return worn.set
+  if (wardrobe.length > 7) wardrobe.shift()
+  const { dye } = cast[role]
   const legs = Object.values(limbs).flat()
   const set = {}
   for (const [part, art] of Object.entries(cast[role])) {
@@ -49,13 +53,21 @@ function dressed(role, scale) {
     // In a small figure the hides do not darken each other. What lies on the trunk is dyed deeper instead.
     set[part] = bake(art, density, dye, fine, !fine && tied.has(part) ? 0.2 : 0)
     if (legs.includes(part)) set[part + 'Far'] = bake(art, density, dye, fine, 0.42)
+    yield
   }
-  wardrobe.set(name, set)
+  wardrobe.push({ role, scale, set })
   return set
+}
+function dress(role, scale) {
+  const work = dressing(role, scale)
+  for (;;) {
+    const { done, value } = work.next()
+    if (done) return value
+  }
 }
 // Safari empties the pictures of a page that sleeps.
 export function forget() {
-  wardrobe.clear()
+  wardrobe = []
   stages = []
   forgetBlots()
 }
@@ -225,7 +237,7 @@ function show(pen, set, pieces, { across, down, origin }, blend) {
 export function puppet(brush, actor, role, time, dying = false, contact = null) {
   const matrix = brush.getTransform()
   const scale = hypot(matrix.a, matrix.b)
-  const set = dressed(role, scale)
+  const set = dress(role, scale)
   const { at, look, compress } = pose(actor, role, time, dying, contact)
   const [behind, front] = layers(at, look, role, contact?.grip)
   const [wide, tall] = [actor.face * (1 + compress * 0.2), 1 - compress * 0.3]

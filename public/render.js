@@ -1,4 +1,4 @@
-import { puppet, forget as forgetPuppets } from './puppet/puppet.js'
+import { puppet, dressing, forget as forgetPuppets } from './puppet/puppet.js'
 import { grid, blank, clearBench, glow } from './scene/leather.js'
 import { sceneWidth, sceneHeight, basinDepth } from './scene/outline.js'
 import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, layScenery } from './scene/stage.js'
@@ -100,6 +100,7 @@ function* cutting(level, content, rough) {
   }
   for (const slope of level.slopes || []) ice(knife, slope)
   for (const spot of level.seesaws || []) trestle(knife, level, spot)
+  for (const role of [0, 1]) yield* dressing(role, grid.density)
   return { content, rough, hour, pools, cloth, bare, shade, sheet }
 }
 function finish(steps) {
@@ -121,7 +122,6 @@ function change(next) {
   scene = next
   ;({ hour, pools, cloth, bare, shade, sheet } = next)
   clearBench()
-  forgetPuppets()
   calm()
 }
 // A restart online and every redraw of the editor bring a new object, which often holds the same level.
