@@ -689,6 +689,17 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
     --cut: 0.7;
   }
 }
+/* On a narrow sheet the seal has a row of its own. */
+@media (max-width: 540px) and (orientation: portrait) {
+  .score {
+    flex-wrap: wrap;
+    row-gap: 0.8rem;
+  }
+  .seal {
+    order: -1;
+    margin-inline: calc(50% - 1.75em);
+  }
+}
 @media (max-height: 540px) and (orientation: landscape) {
   .panel,
   dialog {
