@@ -1,6 +1,7 @@
 import { speed, jumpSpeed, plateRise } from '../physics.js'
 import { footPose, stride } from './stride.js'
-import { bake, forgetBlots } from './hide.js'
+import { bake } from './hide.js'
+import { isEmptied, letGoOnReturn } from '../scene/renew.js'
 import * as fire from './fire.js'
 import * as water from './water.js'
 
@@ -35,13 +36,31 @@ const fineFrom = 4.5
 // These lie over the piece that they are tied to, and there the light has to pass two hides.
 const tied = new Set(['chest', 'thigh'])
 let wardrobe = []
-let stages = []
-// The pieces of a figure for one size. It takes a moment to paint them, so whoever knows the size can have it done
-// before the figure is needed, one piece after the other.
+const stages = []
+let returns = 0
+letGoOnReturn(() => {
+  returns++
+  for (const entry of wardrobe) entry.doubtful = true
+})
+const release = ({ set }) => {
+  for (const { sheet } of Object.values(set)) sheet.width = sheet.height = 0
+}
+// The pieces of a figure for one size, if they have been painted.
+export function wornFor(role, scale) {
+  const entry = wardrobe.find((other) => other.role === role && abs(other.scale / scale - 1) < 0.002)
+  if (entry?.doubtful && Object.values(entry.set).some(({ sheet }) => isEmptied(sheet))) {
+    wardrobe = wardrobe.filter((other) => other !== entry)
+    return null
+  }
+  if (entry) entry.doubtful = false
+  return entry?.set
+}
+// It takes a moment to paint them, so whoever knows the size can have it done before the figure is needed, one piece
+// after the other.
 export function* dressing(role, scale) {
-  const worn = wardrobe.find((entry) => entry.role === role && abs(entry.scale / scale - 1) < 0.002)
-  if (worn) return worn.set
-  if (wardrobe.length > 7) wardrobe.shift()
+  const worn = wornFor(role, scale)
+  if (worn) return worn
+  const before = returns
   const fine = scale >= fineFrom
   const [density, { dye }] = [fine ? scale : scale * 2, cast[role]]
   const legs = Object.values(limbs).flat()
@@ -53,8 +72,33 @@ export function* dressing(role, scale) {
     if (legs.includes(part)) set[part + 'Far'] = bake(art, density, dye, fine, 0.42)
     yield
   }
-  wardrobe.push({ role, scale, set })
+  if (wardrobe.length > 7) release(wardrobe.shift())
+  wardrobe.push({ role, scale, set, doubtful: returns !== before })
   return set
+}
+// Has the pieces of both painted while the page goes on, a few at a time, and then calls everybody who waits for
+// them. The answer takes one of them off the list, and without any the work ends.
+const lists = new Map()
+export function dressBoth(scale, ready) {
+  if (!lists.has(scale)) {
+    const steps = [0, 1].map((role) => dressing(role, scale))
+    const waiting = new Set()
+    const proceed = () => {
+      const end = performance.now() + 8
+      while (steps.length && waiting.size) {
+        if (steps[0].next().done) steps.shift()
+        if (performance.now() > end) return setTimeout(proceed)
+      }
+      lists.delete(scale)
+      for (const call of waiting) call()
+    }
+    // First the page itself comes to the screen.
+    requestAnimationFrame(() => setTimeout(proceed))
+    lists.set(scale, waiting)
+  }
+  const waiting = lists.get(scale)
+  waiting.add(ready)
+  return () => waiting.delete(ready)
 }
 function dress(role, scale) {
   const work = dressing(role, scale)
@@ -62,12 +106,6 @@ function dress(role, scale) {
     const { done, value } = work.next()
     if (done) return value
   }
-}
-// Safari empties the pictures of a page that sleeps.
-export function forget() {
-  wardrobe = []
-  stages = []
-  forgetBlots()
 }
 
 // Where a piece hangs: the place of its pin and how far it has turned. It follows the piece it is tied to.

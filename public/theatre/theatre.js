@@ -3,7 +3,8 @@ import { scenery as talesOf } from '../scenery/scenery.js'
 import { ink } from '../scene/leather.js'
 import { threads } from './cloth.js'
 import { paintArch, paintProscenium } from './frame.js'
-import { animateTitle, audience, figures, paintTitle, solids } from './title.js'
+import { paintOnReturn } from '../scene/renew.js'
+import { animateTitle, audience, figures, pair, paintTitle, solids } from './title.js'
 import { between, newCanvas, onSize, softer, spread } from './layers.js'
 
 // The theatre behind every page. From the lamp to the eye: the cloth with its light, the figures on it, the
@@ -12,9 +13,9 @@ import { between, newCanvas, onSize, softer, spread } from './layers.js'
 const find = (id) => document.getElementById(id)
 const [scenery, main, field, game] = ['scenery', 'main', 'playfield', 'game'].map(find)
 const [hud, dialog] = ['hud', 'dialog'].map(find)
-// Two of each, because one page is laid over the other.
+// Two of each, because one page is laid over the other. The third shadow is for those who come late.
 const cloths = [newCanvas('cloth'), newCanvas('cloth')]
-const shadows = [newCanvas('shadow'), newCanvas('shadow')]
+const shadows = [newCanvas('shadow'), newCanvas('shadow'), newCanvas('shadow')]
 const frames = [newCanvas('frame'), newCanvas('frame')]
 scenery.append(...cloths, figures, ...shadows, ...frames, audience)
 
@@ -82,7 +83,7 @@ function paint() {
   const { width, height } = stage
   const density = sharpness()
   const cloth = spread(cloths[current], 0.5)
-  if (page === 'menu') paintTitle(cloth, stage, density)
+  if (page === 'menu') paintTitle(cloth, stage, density, comeLate)
   else paintScreen(cloth, 0.5, hour(), width, height)
   if (tale !== null) layScenery(cloth, talesOf(tale, hour()), width, height)
   if (page === 'room') dim(cloth, stage)
@@ -123,26 +124,27 @@ function wake() {
   if (page === 'menu' && !document.hidden && !still.matches) beat = requestAnimationFrame(live)
 }
 still.addEventListener('change', wake)
-document.addEventListener('visibilitychange', () => {
-  // Some browsers drop the pictures of a page that nobody looks at.
-  if (!document.hidden) paint()
-  wake()
-})
+document.addEventListener('visibilitychange', wake)
+paintOnReturn(paint)
 
 // A page is changed the way a figure is: on its way from the lamp to the cloth its shadow goes from large,
 // soft and pale to sharp and dark. The page that leaves goes the same way back.
-function castShadow(canvas) {
+const ofPage = () => [
+  page === 'menu' ? solids : page === 'play' ? [game] : [],
+  main.querySelectorAll('button, .panel'),
+]
+function castShadow(canvas, [pictures, parts] = ofPage()) {
   const sheet = newCanvas()
   const pen = spread(sheet, 0.25)
   pen.imageSmoothingQuality = 'high'
-  for (const picture of page === 'menu' ? solids : page === 'play' ? [game] : []) {
+  for (const picture of pictures) {
     const { left, top, width, height } = picture.getBoundingClientRect()
     if (width) pen.drawImage(picture, left, top, width, height)
   }
   // What can be pressed or read is a piece of black hide.
   pen.fillStyle = ink
   pen.beginPath()
-  for (const part of main.querySelectorAll('button, .panel')) {
+  for (const part of parts) {
     const { left, top, width, height } = part.getBoundingClientRect()
     pen.roundRect(left, top, width, height, Math.min(width, height, 90) / 2)
   }
@@ -160,21 +162,28 @@ const travel = (...strengths) => [
   { transform: 'scale(1.1)', opacity: strengths[1], offset: 0.65 },
   { transform: 'none', opacity: strengths[2] },
 ]
+function move(element, steps, easing, duration) {
+  motions.push(element.animate(steps, { duration, easing }))
+  return motions.at(-1)
+}
+// The dragons, when their pieces were not painted yet as the page opened.
+function comeLate() {
+  if (still.matches) return
+  castShadow(shadows[2], [pair.children, []])
+  move(shadows[2], travel(0, 0.85, 0), 'ease-out', 700)
+  move(pair, travel(0, 0.2, 1), 'ease-out', 700)
+}
 function change(duration) {
-  const move = (element, steps, easing, time = duration) => {
-    motions.push(element.animate(steps, { duration: time, easing }))
-    return motions.at(-1)
-  }
   const leaving = [
     { transform: 'none', opacity: 0.9 },
     { transform: 'scale(1.6)', opacity: 0 },
   ]
   move(shadows[0], leaving, 'ease-in', duration * 0.75)
-  move(shadows[1], travel(0, 0.85, 0), 'ease-out').onfinish = release
-  for (const element of [figures, audience]) move(element, travel(0, 0.2, 1), 'ease-out')
+  move(shadows[1], travel(0, 0.85, 0), 'ease-out', duration).onfinish = release
+  for (const element of [figures, audience]) move(element, travel(0, 0.2, 1), 'ease-out', duration)
   // What can be pressed or played stands in its place from the first moment: there only the shadow travels.
   const appearing = [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }]
-  for (const element of [main, field, hud]) move(element, appearing, 'linear')
+  for (const element of [main, field, hud]) move(element, appearing, 'linear', duration)
 }
 
 onSize(() => {

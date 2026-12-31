@@ -4,6 +4,7 @@ import { ink, mix, full } from '../scene/leather.js'
 import { frameSheet } from '../theatre/theatre.js'
 import { onSize } from '../theatre/layers.js'
 import { rim, soften } from '../scene/stage.js'
+import { paintOnReturn } from '../scene/renew.js'
 import { trunk, ground, boughs, grain, worlds, hills, plumes } from './boughs.js'
 import { trace, sweep, strip, outline, wood, lens, flame, veins, turned } from './knife.js'
 
@@ -326,9 +327,11 @@ class LifeTree extends HTMLElement {
     known = this.way
     // The first call comes in the same picture, after the theatre has cut the frame of the page.
     this.sizes = onSize(() => this.draw())
+    this.stopRenewing = paintOnReturn(() => this.draw())
   }
   disconnectedCallback() {
     this.sizes.disconnect()
+    this.stopRenewing()
   }
   draw() {
     const { way, open } = this

@@ -1,4 +1,5 @@
 import { ink } from '../scene/leather.js'
+import { letGoOnReturn } from '../scene/renew.js'
 import { plait } from './sweep.js'
 import { dice, newCanvas } from './layers.js'
 
@@ -94,6 +95,7 @@ const sideways = (brush, width, colors) => {
 }
 // Leather is not equally thick everywhere: seen against the lamp it has thin places, scars and pores.
 let leather
+letGoOnReturn(() => (leather = null))
 function grain(size) {
   const canvas = newCanvas()
   canvas.width = canvas.height = size

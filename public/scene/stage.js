@@ -1,6 +1,7 @@
 import { sceneWidth, sceneHeight, survey, paintStone, insideOf } from './outline.js'
 import { platformDepth } from '../machines.js'
 import { stitches, arrange, carve } from '../ornament/ornament.js'
+import { letGoOnReturn } from './renew.js'
 
 // The stage of the shadow play: a lamp, the cloth in front of it, and the leather between the two.
 export const ink = '#170b06'
@@ -64,6 +65,7 @@ function hide(size) {
   return canvas
 }
 let cloth, skin
+letGoOnReturn(() => (cloth = skin = null))
 
 // The colour of the lamp behind the cloth. Every branch of the tree has its own hour.
 const lampAt = [sceneWidth / 2, sceneHeight * 0.52]

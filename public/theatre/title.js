@@ -1,5 +1,5 @@
 import { ink } from '../scene/leather.js'
-import { puppet } from '../puppet/puppet.js'
+import { dressBoth, puppet, wornFor } from '../puppet/puppet.js'
 import { soften } from '../scene/stage.js'
 import { lettering, nameBox } from './lettering.js'
 import { giant, giantPlaces, lampPlace } from './giants.js'
@@ -13,11 +13,12 @@ import { between, lay, newCanvas, newGroup, softer, spread } from './layers.js'
 const giants = newCanvas('giants')
 const glows = [newGroup('glow warm'), newGroup('glow cool')]
 const dragons = [newCanvas('dragon'), newCanvas('dragon')]
+export const pair = newGroup('figures', ...dragons)
 const name = newCanvas('name')
 const wings = [newCanvas('soft'), newCanvas('sharp')]
 const moth = newGroup('moth', ...wings)
 const [friends, cat] = [newCanvas('friends'), newCanvas('cat')]
-export const figures = newGroup('figures', giants, ...glows, ...dragons, name, moth)
+export const figures = newGroup('figures', giants, ...glows, pair, name, moth)
 export const audience = newGroup('figures', friends, cat)
 // What throws a shadow when the page is changed.
 export const solids = [giants, name, ...dragons, friends, cat]
@@ -133,15 +134,44 @@ export const standing = {
   bump: 0,
   load: 0,
 }
+// The size for which the pieces of the dragons are painted, or 0 as long as they are not.
+let fitted = 0
 function paintDragon(role, time) {
+  if (!fitted) return
   const { foot, size, spots } = place
   const brush = dragons[role].getContext('2d')
   brush.clearRect(spots[role] - size, foot - size * 2, size * 2, size * 3)
   brush.save()
   brush.translate(spots[role], foot + 1)
   brush.scale(size / 62, size / 62)
-  puppet(brush, { ...standing, face: role ? -1 : 1 }, role, time)
+  puppet(brush, { ...standing, face: role ? -1 : 1 }, role, time, { size: fitted })
   brush.restore()
+}
+// Their pieces take a moment, and the page does not wait for it: until they are there those of the last size have to
+// do, and on the first visit the two come to the cloth a little later than the rest.
+let endFitting = () => {}
+function placeDragons(come) {
+  const { foot, size, spots, density } = place
+  const unit = size / 62
+  const show = () =>
+    dragons.forEach((canvas, role) => {
+      spread(canvas, density, spots[role] - 46 * unit, foot - 72 * unit, 92 * unit, 76 * unit)
+      paintDragon(role, 1)
+    })
+  const ready = (scale) => scale && [0, 1].every((role) => wornFor(role, scale))
+  endFitting()
+  const wanted = unit * density
+  if (ready(wanted)) fitted = wanted
+  else if (!ready(fitted)) fitted = 0
+  show()
+  if (fitted === wanted) return
+  endFitting = dressBoth(wanted, () => {
+    const late = !fitted
+    fitted = wanted
+    if (figures.hidden) return
+    show()
+    if (late) come()
+  })
 }
 // Black against the light, with a hair of it on the side of each lamp: under the black lie two coloured
 // copies, each a little nearer to its lamp.
@@ -178,20 +208,16 @@ function paintMoth() {
   wings.forEach((canvas, index) => spread(canvas, density, ...box).drawImage(pictures[index], ...box))
 }
 
-export function paintTitle(cloth, stage, density) {
+export function paintTitle(cloth, stage, density, come) {
   place = { ...stage, ...arrange(stage), density }
-  const { height, foot, middle, size, spots, crowd, desk } = place
+  const { height, foot, middle, crowd, desk } = place
   for (const [what, value] of Object.entries(desk))
     document.body.style.setProperty('--desk-' + what, value + 'px')
   paintLight(cloth)
   paintGiants()
   paintName()
   paintMoth()
-  const unit = size / 62
-  dragons.forEach((canvas, role) => {
-    spread(canvas, density, spots[role] - 46 * unit, foot - 72 * unit, 92 * unit, 76 * unit)
-    paintDragon(role, 1)
-  })
+  placeDragons(come)
   const tall = 170 * crowd
   const seats = (canvas, from, wide) =>
     spread(canvas, density, middle + from * crowd, foot - tall, wide * crowd, tall + height - foot)

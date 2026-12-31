@@ -1,4 +1,5 @@
 import { trace, mark, leaf, disc, flow, measure, stretch } from './pen.js'
+import { letGoOnReturn } from '../scene/renew.js'
 
 // Dyed hide in front of a lamp. A piece is painted twice: once in grey, where black means that the dye lies
 // thick and white that the hide is scraped thin, and once in ink. The grey then turns into colour, so one dye
@@ -61,7 +62,7 @@ function mottle() {
   }
   return canvas
 }
-export const forgetBlots = () => (blots = null)
+letGoOnReturn(() => (blots = null))
 
 // Records a drawing as steps, so that it can be painted at any size. `tools` is what a drawing works with.
 // With `only` a step is kept for large figures ('fine') or for small ones ('plain').

@@ -1,5 +1,7 @@
 // The craft of the shadow theatre. Black hide keeps the light of the lamp out, its openings let it through, and
 // dyed hide lets it through in one colour. Every piece is cut once and then only placed.
+import { letGoOnReturn } from './renew.js'
+
 export const ink = '#140a08'
 export const rim = '#6d2f10'
 export const lamp = '#ffe9b8'
@@ -110,7 +112,8 @@ const skins = {
   black: { spots: 260, largest: 28, strokes: 0, long: 0, pores: 1500, dark: '#00000030', light: '#8a3c1430' },
   dyed: { spots: 34, largest: 30, strokes: 260, long: 34, pores: 0, dark: '#2a080030', light: '#fff2c034' },
 }
-const tiles = {}
+let tiles = {}
+letGoOnReturn(() => (tiles = {}))
 const texture = (pen, kind) =>
   pen.createPattern((tiles[kind] ||= skin(kind === 'black' ? 256 : 160, skins[kind])), 'repeat')
 function rub(pen, kind) {
@@ -208,6 +211,7 @@ export function clearBench() {
   for (const { sheet } of bench.values()) sheet.width = sheet.height = 0
   bench.clear()
 }
+letGoOnReturn(clearBench)
 
 // Light on the cloth: bright in its middle, coloured at its rim, without an end one could see.
 export function glow(brush, left, top, size, core, edge, strength = 1) {
