@@ -606,6 +606,7 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
   z-index: -1;
   background: url(art/thumb.svg) center / 100%;
   rotate: var(--way, 0deg);
+  transition: opacity 0.2s;
 }
 /* A thumb that lands just beside a button still means it. */
 #pad button::after {
@@ -624,6 +625,10 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
 #pad .pressed::before {
   background-image: url(art/thumb-lit.svg);
   opacity: 0.86;
+}
+/* A puppet stands behind it and has to be seen. */
+#pad .thin::before {
+  opacity: 0.35;
 }
 @media (pointer: coarse), (max-width: 700px) {
   #pad {

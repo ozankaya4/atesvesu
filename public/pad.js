@@ -54,6 +54,15 @@ export class Pad {
       button.classList.toggle('pressed', !!(this.keys & Number(button.dataset.key)))
     this.changed()
   }
+  // A button lets more light through while a puppet is behind it. The places are points of the window.
+  reveal(places, room) {
+    for (const button of this.buttons) {
+      const { left, top, right, bottom } = button.getBoundingClientRect()
+      const behind = ([across, down]) =>
+        across > left - room && across < right + room && down > top - room && down < bottom + room
+      button.classList.toggle('thin', right > left && places.some(behind))
+    }
+  }
   clear() {
     this.touched = 0
     this.pointers.clear()

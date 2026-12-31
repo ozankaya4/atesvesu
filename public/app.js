@@ -537,6 +537,12 @@ function loop(stamp) {
   motionCues(game, level, stamp / 1000, pose.found)
   followMusic()
   render(level, pose, room.local ? null : role, stamp / 1000, effects)
+  const { left, top, width } = field.firstElementChild.getBoundingClientRect()
+  const point = width / 1200
+  pad.reveal(
+    pose.players.map((actor) => [left + actor.left * point, top + (actor.top - 28) * point]),
+    22 * point,
+  )
   const cue =
     game.dead >= 0
       ? 'lost'
