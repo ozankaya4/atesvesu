@@ -27,7 +27,7 @@ const [hud, dialog] = ['hud', 'dialog'].map(find)
 const cloths = [newCanvas('cloth'), newCanvas('cloth')]
 const shadows = [newCanvas('shadow'), newCanvas('shadow'), newCanvas('shadow')]
 const frames = [newCanvas('frame'), newCanvas('frame')]
-scenery.append(...cloths, figures, players, ...shadows, ...frames, audience)
+scenery.append(...cloths, figures, ...shadows, players, ...frames, audience)
 
 let page = ''
 let current = 0

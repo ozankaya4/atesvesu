@@ -187,7 +187,7 @@ export function farPlayer() {
 // The friend is there: he comes up to the cloth while the page changes. Answers whether there was somebody to come.
 export function meet(time) {
   if (players.hidden || away === null || !pieces.size) return false
-  journey = { from: distance, to: 0, start: time, span: 0.26 }
+  journey = { from: distance, to: 0, start: time, span: 0.2 }
   return (meeting = true)
 }
 export function leavePlayers() {
