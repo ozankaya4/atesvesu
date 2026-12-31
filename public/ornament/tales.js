@@ -2,6 +2,16 @@ import { both, ring, times, polar, plate, drop, stairs } from './motifs.js'
 
 const up = -Math.PI / 2
 
+// A small fish that swims ahead, with a gill of hide.
+function fish(cut, size, bold = 1) {
+  cut.blade(times([0.3, 0, 0.5, 0, 0.8, 0, 1, 0], size), size * 0.21, size * 0.23)
+  both((side) =>
+    cut.slit(...times([0.37, side * 0.02, 0.02, side * 0.25], size), side * 0.2, size * 0.075 * bold),
+  )
+  if (size > 8)
+    cut.leave().slit(size * 0.76, -size * 0.22, size * 0.76, size * 0.22, 0.22, Math.max(0.45, size * 0.028))
+}
+
 // The cuts of the second five branches, made like the families of the hours. Each one is the vein that its
 // branch has on the map.
 export const tales = {
@@ -18,15 +28,13 @@ export const tales = {
       if (index % 2) both((side) => scale(side * half * 0.52 * grow, half * 0.42 * grow))
       else scale(0, half * 0.46 * grow)
     },
-    bloom(cut, size) {
-      cut.blade(times([0.3, 0, 0.5, 0, 0.8, 0, 1, 0], size), size * 0.21, size * 0.23)
-      both((side) =>
-        cut.slit(...times([0.37, side * 0.02, 0.02, side * 0.25], size), side * 0.2, size * 0.075),
-      )
-      cut
-        .leave()
-        .slit(size * 0.76, -size * 0.22, size * 0.76, size * 0.22, 0.22, Math.max(0.45, size * 0.028))
+    // Elsewhere a shoal swims by, the small ones behind.
+    other(cut, { pitch, half, ripe, index, bold, last }) {
+      if (index % 2 || last) return
+      const aside = [0.3, -0.42, 0.1][index % 3] * half * (0.4 + 0.6 * ripe)
+      fish(cut.at(0, aside), Math.min(half * (0.7 + 0.75 * ripe), pitch * 1.75), bold)
     },
+    bloom: (cut, size) => fish(cut, size),
     knot(cut, radius) {
       const shell = cut.at(0, radius * 0.86, up)
       const rib = times([0.36, 0, 0.8, 0, 1.62, 0, 1.7, 0], radius)
@@ -54,6 +62,16 @@ export const tales = {
       stairs(cut, pitch / 2, high, wide, high * 1.8)
       if (ripe > 0.4) stairs(cut.leave(), pitch / 2, high + 0.5, wide * 0.5, high * 1.15 + 0.5)
     },
+    // Elsewhere the caravan walks by, the small camels behind.
+    other(cut, { half, ripe }) {
+      const size = half * (0.55 + 0.42 * ripe)
+      const camel = [
+        0.1, 0.85, 0.1, -0.12, 0.3, -0.12, 0.3, -0.45, 0.44, -0.45, 0.44, -0.75, 0.68, -0.75, 0.68, -0.45,
+        0.82, -0.45, 0.82, -0.12, 1, -0.12, 1, 0.04, 1.16, 0.04, 1.16, -0.62, 1.56, -0.62, 1.56, -0.36, 1.38,
+        -0.36, 1.38, 0.26, 1, 0.26, 1, 0.85, 0.78, 0.85, 0.78, 0.3, 0.32, 0.3, 0.32, 0.85,
+      ]
+      plate(cut.at(half * 0.1, half * 0.85 - size * 0.85), camel, size)
+    },
     bloom(cut, size) {
       plate(cut, [0.04, 0, 0.2, -0.15, 0.36, 0, 0.2, 0.15], size)
       const horn = [0.43, 0.06, 0.43, 0.48, 0.96, 0.48, 0.96, 0.12, 0.66, 0.12, 0.66, 0.26, 0.82, 0.26]
@@ -67,7 +85,7 @@ export const tales = {
       plate(cut, [0.62, -0.17, 1, 0, 0.62, 0.17], long)
     },
     arm: (cut, room) => plate(cut, [0.44, -0.3, 0.96, 0, 0.44, 0.3], room),
-    stitch: (cut) => plate(cut, [-3.5, 0, -1, -0.96, 1, -0.96, 3.5, 0, 1, 0.96, -1, 0.96], 1),
+    stitch: (cut) => plate(cut, [-3.5, 0, -1, -1.03, 1, -1.03, 3.5, 0, 1, 1.03, -1, 1.03], 1),
   },
   // The slats of the mill: they rise to a sail, and the next sail hangs from the other edge.
   slats: {
@@ -89,6 +107,14 @@ export const tales = {
         [pitch / 2 + thick + lean, tip - side * thick * 0.9],
         [pitch / 2 - thick + lean, tip],
       ])
+    },
+    // On other shelves lies the wheat for the mill, a stalk that becomes a long ear.
+    other(cut, { pitch, half, ripe, bold }) {
+      if (ripe < 0.2) return cut.slit(0, 0, pitch * 0.94, 0, 0, 0.5 * bold)
+      const [near, far] = [half * 0.12, half * (0.3 + 0.5 * ripe)]
+      both((side) =>
+        cut.slit(0, side * near, pitch * 1.5, side * far, side * 0.2, half * (0.1 + 0.1 * ripe) * bold),
+      )
     },
     bloom(cut, size) {
       for (const [along, long] of [
@@ -129,7 +155,7 @@ export const tales = {
         ])
       }
     },
-    stitch: (cut) => plate(cut, [-3.5, 0.72, 2.5, 0.72, 3.5, -0.72, -2.5, -0.72], 1),
+    stitch: (cut) => plate(cut, [-3.5, 0.75, 2.5, 0.75, 3.5, -0.75, -2.5, -0.75], 1),
   },
   // The rope of Hezarfen: every strand goes over one other and under the next, with a pearl in every loop.
   rope: {
@@ -185,6 +211,18 @@ export const tales = {
       drop(tear, pitch * (0.62 + 0.46 * ripe), half * 0.86 * grow, { bend: -0.2, eye })
       if (bold === 1 && ripe > 0.4) drop(cut.at(pitch * 0.1, -half * 0.3, -0.5), pitch * 0.42, half * 0.3)
     },
+    // Elsewhere they lie in pairs, like the feathers of a tail, with a pearl between two pairs.
+    other(cut, { pitch, half, ripe, bold, last }) {
+      const grow = 0.4 + 0.6 * ripe
+      both((side) =>
+        drop(
+          cut.at(pitch * 0.06, side * half * 0.08, side * 0.56),
+          half * 1.42 * grow,
+          half * 0.4 * bold * grow,
+        ),
+      )
+      if (!last && ripe > 0.3) cut.hole(pitch * 0.94, 0, half * 0.12 * bold)
+    },
     bloom(cut, size) {
       drop(cut.at(size * 0.1, 0), size * 0.9, size * 0.36, { eye: 0.46 })
       both((side) => drop(cut.at(size * 0.06, side * size * 0.05, side * 0.72), size * 0.5, size * 0.14))
@@ -207,6 +245,6 @@ export const tales = {
     petal: (cut, long) => cut.blade(times([0.3, 0, 0.5, 0, 0.98, 0, 1, 0], long), long * 0.03, long * 0.19),
     arm: (cut, room) =>
       cut.blade(times([0.34, 0, 0.6, 0.12, 1, 0.1, 1.02, 0], room), room * 0.04, room * 0.24),
-    stitch: (cut) => cut.blade([-3.5, 0, -1, 0, 3.2, 0, 3.5, 0], 0.75, 1.5),
+    stitch: (cut) => cut.blade([-3.5, 0, -1, 0, 3.2, 0, 3.5, 0], 0.8, 1.65),
   },
 }
