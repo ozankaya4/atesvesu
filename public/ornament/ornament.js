@@ -321,7 +321,7 @@ export function carve(
     // The blocks come first and the largest leads, so neighbours in size get different pieces. All of them turn to
     // the middle of the stage.
     if (joint.block)
-      centres[name][index % 3](joint.left > middle + 4 ? cut.at(0, 0, Math.PI, 1, -1) : cut, room)
+      centres[name][index % 3](joint.left > middle + 4 ? cut.at(0, 0, Math.PI, 1, -1) : cut, room, joint)
     else if (joint.reach) jointPiece(cut, family, { room, clear, angles: joint.arms.map((arm) => arm.angle) })
   })
   for (const { points, ends, radius, thick } of bands) {

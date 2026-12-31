@@ -287,7 +287,7 @@ function pulpit(cut, room) {
 }
 // A plaited star: every line runs from tip to tip, under the first one it meets, over the next and so on. `leap` tells
 // how many tips a line passes by.
-function plait(cut, room, count = room > 42 ? 12 : room > 28 ? 10 : 8, leap = count > 10 ? 4 : 3) {
+function plait(cut, room, count, leap) {
   const step = turn / count
   const near = room * 1.1 * Math.cos((leap * step) / 2)
   const [half, strap] = [Math.max(0.55, room * (leap > 2 ? 0.028 : 0.05)), Math.max(1.15, room * 0.042)]
@@ -318,6 +318,7 @@ function plait(cut, room, count = room > 42 ? 12 : room > 28 ? 10 : 8, leap = co
   if (room > 28) star(cut, near * 0.72, count)
   else octagram(cut, near * 0.66, count)
 }
+const knot = (cut, room) => plait(cut, room, room > 42 ? 12 : room > 28 ? 10 : 8, room > 42 ? 4 : 3)
 // Two squares laid crosswise and plaited: the star of the Seljuks.
 const seal = (cut, room) => plait(cut, room, 8, 2)
 
@@ -368,6 +369,6 @@ export const centres = {
   lamp: [medallion, almond, lantern],
   moon: [crescent, compass, comet],
   dawn: [bunch, spray, cypress],
-  dusk: [pulpit, plait, seal],
+  dusk: [pulpit, knot, seal],
   ember: [wheel, embrace, pomegranate],
 }
