@@ -195,36 +195,39 @@ const pieces = [
         [32, -236, 17],
         [62, -264, 13],
         [94, -262, 8],
-        [110, -243, 5],
-        [102, -226, 3],
-        [90, -230, 0],
+        [110, -244, 5],
+        [112, -235, 0],
       ],
       [
         [66, -190, 9],
         [80, -220, 12],
         [108, -240, 10],
         [136, -234, 6],
-        [146, -216, 4],
-        [136, -205, 0],
+        [148, -218, 4],
+        [149, -211, 0],
       ],
       [
         [110, -192, 7],
         [128, -211, 8],
-        [152, -213, 5],
-        [164, -199, 3],
-        [156, -190, 0],
+        [151, -215, 6],
+        [165, -205, 4],
+        [165, -194, 2],
+        [156, -191, 0],
       ],
     ],
     cuts: [
       [
         [28, -186, 9],
-        [30, -228, 10],
-        [56, -254, 7],
-        [88, -255, 4],
+        [31, -230, 10],
+        [57, -259, 8],
+        [84, -264, 6],
+        [102, -253, 4],
       ],
       [
-        [84, -218, 6],
-        [108, -234, 5],
+        [78, -211, 7],
+        [91, -231, 7],
+        [112, -240, 6],
+        [134, -234, 4],
       ],
     ],
   },
@@ -352,7 +355,7 @@ function dyedPiece(piece, scale) {
   hide.fillStyle = dyeing
   hide.fill(outline)
   hide.globalCompositeOperation = 'destination-out'
-  hide.fill(holes, 'evenodd')
+  hide.fill(holes)
   // Everything that is not hide, softened: laid back on the hide it darkens the edges.
   const rest = layer()
   rest.fillStyle = dye.deep
@@ -391,7 +394,7 @@ function dyedPiece(piece, scale) {
   piecework.lineWidth = 1.1
   piecework.stroke(holes)
   piecework.globalCompositeOperation = 'destination-out'
-  piecework.fill(holes, 'evenodd')
+  piecework.fill(holes)
   return { canvas: piecework.canvas, room, holes, left: piece.left }
 }
 export const nameBox = { left: -14, top: -302, width: 996, height: 396 }
@@ -408,7 +411,7 @@ export function lettering(scale) {
   pen.fillStyle = '#fff8e2f0'
   for (const { holes, left } of hides) {
     pen.translate(left, 0)
-    pen.fill(holes, 'evenodd')
+    pen.fill(holes)
     pen.translate(-left, 0)
   }
   pen.globalCompositeOperation = 'source-over'

@@ -73,7 +73,7 @@ function dim(brush, { width, height }) {
   })
 }
 function paint() {
-  // The window can change before the first page is there.
+  // The window can change its size before there is a first page.
   if (!page) return
   const stage = measure()
   const { width, height } = stage
