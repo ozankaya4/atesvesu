@@ -51,19 +51,21 @@ export function options(wasd, sound, musical, fireWasd, mode) {
     const state = on ? 'Açık' : 'Kapalı'
     return button(action, `${label}<b>${state}</b>`, on ? symbol : 'volume-x', on ? 'wide on' : 'wide')
   }
+  // A phone has no keys to choose from.
+  const keyed = `<div class="halves">${mode === 'online' ? '' : shared}${mode === 'local' ? '' : online}</div>`
   return `<h2>Ayarlar</h2>
-    <div class="halves">${mode === 'online' ? '' : shared}${mode === 'local' ? '' : online}</div>
+    ${mode === 'touch' ? '' : keyed}
     <div class="halves">${toggle('sound', 'Ses efektleri', 'volume-2', sound)}
     ${toggle('music', 'Müzik', 'music', musical)}</div>
     ${button('close', 'Tamam')}`
 }
-export function help() {
+export function help(keyed) {
   return `<h2>Nasıl oynanır?</h2>
   <div class="halves">
   <div><p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>
   <p>Kendi rengindeki taşları topla. Kolu sonuna kadar itmek için yön tuşunu basılı tut. Ters yönden iterek geri çevir. Düğmenin ortasında ağırlığını ver veya üzerine sandık it.</p></div>
   <div><p>İkiniz kendi kapınızda buluşunca bölüm biter ve bağlı yollar açılır. Elmas biçimli bölümlerde beyaz elmasları da almalısınız.</p>
-  <p class="small">Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. Çevrimiçi oyunda başının üstünde lale duran sensin. İlerleme bu tarayıcıda saklanır.</p></div>
+  <p class="small">${keyed ? 'Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. ' : ''}Çevrimiçi oyunda başının üstünde lale duran sensin. İlerleme bu tarayıcıda saklanır.</p></div>
   </div>
   ${button('close', 'Anladım')}`
 }

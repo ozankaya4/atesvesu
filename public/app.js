@@ -99,6 +99,7 @@ let frame,
 const touchOnly = matchMedia('(pointer: coarse)').matches
 // Tablets may still have a keyboard attached. The first key tells.
 let keyboardSeen = false
+const hasKeys = () => !touchOnly || keyboardSeen
 const held = new Set()
 const net = new Netplay()
 const pad = new Pad(find('#pad'), controls)
@@ -527,10 +528,8 @@ function loop(stamp) {
 }
 
 function configure() {
-  modalView(
-    'options',
-    view.options(wasd, sound, musical, fireWasd, room ? (room.local ? 'local' : 'online') : 'menu'),
-  )
+  const mode = !hasKeys() ? 'touch' : !room ? 'menu' : room.local ? 'local' : 'online'
+  modalView('options', view.options(wasd, sound, musical, fireWasd, mode))
 }
 function setSound(effects, melodies) {
   const louder = effects && !sound
@@ -561,7 +560,7 @@ const actions = {
     invitation()
   },
   map: () => (room ? command({ type: 'map' }) : showTree()),
-  help: () => modalView('help', view.help()),
+  help: () => modalView('help', view.help(hasKeys())),
   editor: () => location.assign('/admin'),
   options: configure,
   sound: () => setSound(!sound, musical),
@@ -655,7 +654,7 @@ document.addEventListener('click', (event) => {
   const id = Number(found[2])
   if (room) command({ type: 'level', id })
   else if (found[1] === 'stone') {
-    modalView('level', view.levelDetails(id, scores[id], !touchOnly || keyboardSeen))
+    modalView('level', view.levelDetails(id, scores[id], hasKeys()))
     prepare(course(id))
   } else if (found[1] === 'local') playLocal(id)
   else if (found[1] === 'match') openRoom({ type: 'match', level: id, scores, drawn: designs.length })
