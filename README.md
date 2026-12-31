@@ -35,7 +35,7 @@ Bölümlerde ve editörde kullanılan parçalar şöyle davranır.
 
 ## Görünüş
 
-Arkada bir lamba, önünde bez, ikisinin arasında kesilmiş deri vardır. Taş, ışık geçirmeyen siyah deridir ve bıçakla oyulmuştur. Boyalı deri bir düğme ile açtığı kapıyı aynı renkle gösterir. Havuzlar boyalı ipek şeritlerdir. Uzaktaki manzara soluk ve yumuşaktır, üstüne basılmaz. Haritadaki her dalın kendi saati, manzarası ve oyma deseni vardır.
+Arkada bir lamba, önünde bez, ikisinin arasında kesilmiş deri vardır. Taş, ışık geçirmeyen siyah deridir ve bıçakla oyulmuştur. Boyalı deri bir düğme ile açtığı kapıyı aynı renkle gösterir. Havuzlar boyalı ipek şeritlerdir. Karakterler gibi kutular da havuza batar, üstlerindekini birlikte alçaltır. Bu yalnızca görüntüdür, oyun hesabında havuzun yüzü düzdür. Uzaktaki manzara soluk ve yumuşaktır, üstüne basılmaz. Haritadaki her dalın kendi saati, manzarası ve oyma deseni vardır.
 
 Hazır resim kullanılmaz, sahneyi tarayıcı çizer. `public` içinde `scene` ışığı, deriyi, makineleri ve havuzları, `ornament` oymaları, `scenery` uzaktaki manzarayı, `puppet` iki kuklayı, `theatre` giriş sahnesini ve çerçeveyi, `map` hayat ağacını çizer. Bölüm değişince taş bir kez oyulur, her karede yalnızca hareket eden parçalar yerine konur.
 

@@ -12,6 +12,7 @@ import {
   plateTravel,
 } from './physics.js'
 import { poolsAt } from './machines.js'
+import { crateHalf, crateIn } from './wading.js'
 import { render, arrive, settle, prepare, sharpen, watchPace } from './render.js'
 import { setPage } from './theatre/theatre.js'
 import { onSize } from './theatre/layers.js'
@@ -145,16 +146,24 @@ const recent = (name, time) => (effects?.[name] || []).filter(({ born }) => time
 function motionCues(game, level, time, found) {
   const deathAt = game.dead < 0 ? null : (effects?.deathAt ?? time)
   const splashes = recent('splashes', time)
-  const pools = game.players.map((actor) => actor.pool)
-  for (const [role, actor] of game.players.entries()) {
-    const before = effects?.pools[role] ?? -1
-    if (before === actor.pool || (!effects && game.dead !== role)) continue
-    const out = actor.pool < 0
-    const pool = poolsAt(level, game)[out ? before : actor.pool]
+  const waters = poolsAt(level, game)
+  const waders = [...game.players, ...game.crates]
+  const pools = [
+    ...game.players.map((actor) => actor.pool),
+    ...game.crates.map((crate) => crateIn(waters, crate)),
+  ]
+  for (const [index, { left }] of waders.entries()) {
+    const before = effects?.pools[index] ?? -1
+    const now = pools[index]
+    if (before === now || (!effects && game.dead !== index)) continue
+    const out = now < 0
+    const pool = waters[out ? before : now]
     if (!pool) continue
-    const left = Math.max(pool.left + 8, Math.min(pool.left + pool.width - 8, actor.left))
-    splashes.push({ left, top: pool.top, role: pool.role, born: time, out })
-    if (!out && game.dead < 0) tone(role ? [527, 830, 610] : [185, 236], 0.045, role ? 1 : 2.2)
+    const within = (spot) => Math.max(pool.left + 8, Math.min(pool.left + pool.width - 8, spot))
+    const sides = index < game.players.length ? null : [left - crateHalf, left + crateHalf].map(within)
+    splashes.push({ left: within(left), top: pool.top, role: pool.role, born: time, out, sides })
+    if (!out && game.dead < 0)
+      tone(pool.role === 1 ? [527, 830, 610] : [185, 236], 0.045, pool.role === 1 ? 1 : 2.2)
   }
   const taken = recent('taken', time)
   const fresh = effects ? found & ~effects.found : 0
