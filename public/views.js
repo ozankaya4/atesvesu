@@ -64,7 +64,7 @@ export function help() {
   <p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>
   <p>Kendi rengindeki taşları topla. Kolu sonuna kadar itmek için yön tuşunu basılı tut. Ters yönden iterek geri çevir. Düğmenin ortasında ağırlığını ver veya üzerine sandık it.</p>
   <p>İkiniz kendi kapınızda buluşunca bölüm biter ve bağlı yollar açılır. Elmas biçimli bölümlerde beyaz elmasları da almalısınız.</p>
-  <p class="small">Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. Çevrimiçi oyunda sarı ok seni gösterir. İlerleme bu tarayıcıda saklanır.</p>
+  <p class="small">Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. Çevrimiçi oyunda başının üstünde lale duran sensin. İlerleme bu tarayıcıda saklanır.</p>
   ${button('close', 'Anladım', 'check')}`
 }
 export function invitePanel(role, id) {
@@ -131,7 +131,7 @@ export function result(room) {
   const count = course(level).gems.length
   const next = nodes.filter((node) => node.parent === level)
   const complete = nodes.every(({ id }) => finished(scores[id]))
-  return `<section class="panel"><h2>${complete ? 'Tapınak tamamlandı!' : 'Bölüm tamamlandı!'}</h2>
+  return `<section class="panel"><h2>${complete ? 'Perde kapandı!' : 'Bölüm tamamlandı!'}</h2>
     <h3>${level}. ${course(level).name}</h3>
     <div class="row">${icon('clock')}${formatTime(elapsed(game))} ${icon('gem')}${game.found.toString(2).replaceAll('0', '').length}/${count} ${icon('trophy')}${game.rank}</div>
     ${complete ? '<p>32 bölümü birlikte geçtiniz!</p>' : next.length > 1 ? '<p>Haritada bir sonraki yolunuzu seçin.</p>' : ''}
