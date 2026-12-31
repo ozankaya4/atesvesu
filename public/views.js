@@ -3,8 +3,7 @@ import { nodes, unlocked, finished } from './tree.js'
 import { formatTime, elapsed } from './physics.js'
 import { stone, dyes } from './map/fruits.js'
 import { tilt } from './map/grove.js'
-import { pane } from './theatre/portrait.js'
-import { tulip } from './scene/effects.js'
+import { pane, tulip } from './theatre/portrait.js'
 
 export { stone }
 

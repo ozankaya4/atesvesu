@@ -60,6 +60,20 @@ export function wornFor(role, scale) {
   if (entry) entry.doubtful = false
   return entry?.set
 }
+// How many pixels a unit has in the pieces of a size.
+const detail = (scale) => (scale < fineFrom ? scale * 2 : scale)
+// A size in which both have been painted and that will do for the wanted one, because its pieces are large enough and
+// not much too large. 0 when there is none.
+export function sizeFor(wanted) {
+  const near = (scale) => detail(scale) > wanted * 0.998 && detail(scale) < wanted * 2.4
+  const sizes = wardrobe.map(({ scale }) => scale).filter(near)
+  const off = (scale) => abs(detail(scale) - detail(wanted))
+  return (
+    sizes
+      .sort((one, other) => off(one) - off(other))
+      .find((scale) => wornFor(0, scale) && wornFor(1, scale)) || 0
+  )
+}
 // It takes a moment to paint them, so whoever knows the size can have it done before the figure is needed, one piece
 // after the other.
 export function* dressing(role, scale) {

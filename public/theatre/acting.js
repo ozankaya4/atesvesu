@@ -43,6 +43,7 @@ export class Player {
   }
   // From here on he plays a bow, or he only stands there.
   enter(now, start, bow) {
+    this.blink = 0
     this.perform(bow ? bow[this.role] : nothing, start)
     this.advance(now)
   }
@@ -128,12 +129,12 @@ export class Player {
     // Everything is seen from the body, also while it turns over in the air.
     const turns = { head: pose.head, lean: pose.lean }
     const [across, down] = [sin(pose.lean), pose.sink - pose.height]
-    const places = { head: [12 * across, down + 9 * across], lean: [0, down - 13 * across] }
-    const before = this.before || { places, speeds: null, whirl: 0 }
+    const joints = { head: [12 * across, down + 9 * across], lean: [0, down - 13 * across] }
+    const before = this.before || { joints, speeds: null, whirl: 0 }
     const [along, aside] = [cos(pose.spin), sin(pose.spin)]
     const [speeds, jolts] = [{}, {}]
-    for (const [name, place] of Object.entries(places)) {
-      speeds[name] = place.map((value, axis) => (value - before.places[name][axis]) / step)
+    for (const [name, joint] of Object.entries(joints)) {
+      speeds[name] = joint.map((value, axis) => (value - before.joints[name][axis]) / step)
       const [right, under] = speeds[name].map((value, axis) => value - (before.speeds || speeds)[name][axis])
       jolts[name] = [right * along + under * aside, under * along - right * aside]
     }
@@ -153,7 +154,7 @@ export class Player {
       this.angles[name] = turns[name] - parent
     }
     this.swings = swings
-    this.before = { places, speeds, whirl: pose.whirl }
+    this.before = { joints, speeds, whirl: pose.whirl }
   }
   angles = {}
   // What the puppet has to know.
