@@ -488,55 +488,107 @@ export function door(brush, { left, top }, role, amount) {
   put(brush, portal(role), left, top)
 }
 
-// Gems are cut from black hide, and behind every opening lies dyed hide in one, two or three layers, so that each pane
-// lets more or less light through. The knife never makes the same cut twice, so there are three of them.
+// Gems are dyed hide between black leads, and the lamp stands right behind them: the heart is the lightest, and around it
+// the dye gets deeper towards the leads, on all sides alike.
 const jewel = [
-  ['#ffd9a0', '#ff8238', '#f0431d', '#cb2110', '#8a0f10'],
-  ['#e2fbf8', '#69d8ee', '#22a4e6', '#0f66c8', '#083a90'],
-  ['#ffffff', '#fdf8ec', '#ece5f0', '#c9bfda', '#958bb2'],
+  { heart: '#ffdc8c', near: '#ff8f30', hue: '#e8300f', deep: '#6e080e' },
+  { heart: '#eafff6', near: '#6fdcec', hue: '#128fdc', deep: '#052f78' },
+  { heart: '#ffffff', near: '#fffdf4', hue: '#f7f1e6', deep: '#a5968c' },
 ]
+// The heart is a tongue for Fire and an almond for Water, and in the gem of both it has straight sides, so one knows a
+// gem by its cut, too. From its top, its right side, its foot and its left side a lead runs to a corner of the gem.
+const hearts = [
+  {
+    outline:
+      'M1.6 -10.2C1 -6 5.8 -4 5.4 1C5 5 2 6.6 .4 10.8C-1.2 6.6 -5.2 4.8 -5.4 .8C-5.6 -3.4 -.8 -4.6 1.6 -10.2Z',
+    corners: [
+      [1.6, -10.2],
+      [5, -1.4],
+      [0.4, 10.8],
+      [-4.9, -1.6],
+    ],
+  },
+  {
+    outline:
+      'M.2 -10C4.6 -7.2 6.2 -4.8 6.2 -1.4C6.2 2.8 2.8 6.6 .4 10.4C-2.2 6.6 -6 2.8 -6 -1.4C-6 -4.8 -4.2 -7.2 .2 -10Z',
+    corners: [
+      [0.2, -10],
+      [6, -2.8],
+      [0.4, 10.4],
+      [-5.9, -2.8],
+    ],
+  },
+  {
+    outline: 'M0 -9.8L6.2 -2.6L.4 10.8L-6.2 -2.2Z',
+    corners: [
+      [0, -9.8],
+      [6.2, -2.6],
+      [0.4, 10.8],
+      [-6.2, -2.2],
+    ],
+  },
+]
+const tips = [
+  [0, -15],
+  [16.4, -4.7],
+  [0.4, 16.6],
+  [-16.4, -4.3],
+]
+// The knife never makes the same cut twice: three ways in which the heart leans.
 const facets = [
-  [
-    ['-14.6 -5.2 -9.4 -12.2 -6.8 -5.4', 2],
-    ['-7.6 -12.9 7.4 -13.2 4.2 -5.6 -5.2 -5.4', 0],
-    ['9.2 -12.4 14.8 -5.6 6.2 -5.7', 3],
-    ['-14.4 -3.2 -6.9 -3.3 -1.7 12.4', 1],
-    ['-4.9 -3.3 4.4 -3.5 .6 14.6', 2],
-    ['6.4 -3.6 14.6 -3.5 2.6 12.2', 4],
-  ],
-  [
-    ['-14.8 -5.4 -9.8 -12.4 -.4 -5.6', 1],
-    ['-7.4 -13 5.8 -13.1 1.4 -6.6', 0],
-    ['8.2 -12.8 14.7 -5.3 3.4 -5.6', 3],
-    ['-14.5 -3.4 -1.6 -3.6 -1.2 13.2', 2],
-    ['1 -3.6 8.2 -3.5 .9 13.9', 3],
-    ['10.2 -3.5 14.4 -3.4 3.6 11', 4],
-  ],
-  [
-    ['-14.7 -5.3 -9.6 -12.5 -3.6 -12.9 -8.2 -5.4', 2],
-    ['-1.6 -13 9 -12.8 6.8 -5.5 -6.2 -5.4', 0],
-    ['10.6 -11.6 14.9 -5.4 8.7 -5.5', 4],
-    ['-14.4 -3.3 -8.6 -3.4 -2.4 11.6', 1],
-    ['-6.6 -3.4 1.6 -3.5 -.2 14.2', 1],
-    ['3.5 -3.6 14.5 -3.4 1.6 13.6', 3],
-  ],
+  [1, 0, 0, 1],
+  [0.96, 0.05, 0.13, 1.03],
+  [1.04, -0.04, -0.12, 0.98],
 ]
-export const cutGem = (pen, role, kind = 0) => {
-  hide(pen, 'M-10.4 -15.2L10.2 -15.5L17.7 -4.7L.4 18.2L-17.6 -4.3Z', 2)
-  for (const [points, tone] of facets[kind])
-    stain(pen, 'M' + points + 'Z', jewel[role][tone], tone === 0, 0.35)
-}
-const cut = (role, kind) => piece('gem ' + role + kind, -24, -21, 48, 46, (pen) => cutGem(pen, role, kind))
+const cutGem = (role, kind) =>
+  piece('gem ' + role + kind, -25, -25, 50, 50, (pen) => {
+    const { heart, near, hue, deep } = jewel[role]
+    const lamplight = (from, to, stops) => {
+      const light = pen.createRadialGradient(0, -0.8, from, 0, -0.8, to)
+      for (const [reach, color] of stops) light.addColorStop(reach, color)
+      return light
+    }
+    // What the lamp throws past the gem is a small spot without a colour, on which it lifts off every cloth.
+    pen.fillStyle = lamplight(10, 22, [
+      [0, '#fff6dca0'],
+      [0.4, '#fff6dc78'],
+      [0.72, '#fff6dc30'],
+      [1, '#fff6dc00'],
+    ])
+    pen.fillRect(-25, -25, 50, 50)
+    hide(pen, 'M-10.4 -15.2L10.2 -15.5L17.7 -4.7L.4 18.2L-17.6 -4.3Z', 2)
+    const panes = shape('M-9.3 -12.9L9.1 -13.2L14.8 -4.8L.4 14.8L-14.7 -4.4Z')
+    stain(pen, panes, hue, false, 0.35)
+    pen.fillStyle = lamplight(5, 15.6, [
+      [0, near + '90'],
+      [0.3, hue + '00'],
+      [0.62, deep + '50'],
+      [1, deep + 'f0'],
+    ])
+    pen.fill(panes)
+    const { outline, corners } = hearts[role]
+    const [wide, sink, lean, tall] = facets[kind]
+    pen.strokeStyle = ink
+    pen.lineWidth = 1.5
+    pen.beginPath()
+    corners.forEach(([left, top], index) => {
+      pen.moveTo(left * wide + top * lean, left * sink + top * tall)
+      pen.lineTo(...tips[index])
+    })
+    pen.stroke()
+    pen.transform(wide, sink, lean, tall, 0, 0)
+    pen.fillStyle = lamplight(0.5, 10.4, [
+      [0, heart],
+      [0.4, mix(heart, near, 0.35)],
+      [1, near],
+    ])
+    pen.lineWidth = 1.7
+    pen.fill(shape(outline))
+    pen.stroke(shape(outline))
+  })
 export function gem(brush, { left, top, role }, time) {
   const height = top + 2.4 * Math.sin(time * 2 + left * 0.05)
-  const [core, edge] = [
-    ['#ffb066', '#ff6a2a'],
-    ['#d6f7f4', '#5cc4e4'],
-    ['#fffbea', '#fff3cf'],
-  ][role]
-  // Its colour falls on the cloth right around it.
-  glow(brush, left, height, 27, core, edge, 0.5)
-  put(brush, cut(role, Math.round(left * 0.37 + top * 0.61) % 3), left, height)
+  put(brush, cutGem(role, Math.round(left * 0.37 + top * 0.61) % 3), left, height)
 }
 
 // A plate that gives way under a weight. Its window brightens while it holds something open.
