@@ -267,6 +267,9 @@ button {
   .pick {
     min-height: 44px;
   }
+  .big {
+    min-height: max(2.083em, 44px);
+  }
 }
 /* Pressed against the cloth: no light passes behind it any more. */
 button:enabled:active {
@@ -663,7 +666,8 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
     max(var(--edge), env(safe-area-inset-left));
   width: fit-content;
   display: flex;
-  gap: 0.7em;
+  /* From one button to the next a finger needs 46 points. */
+  gap: max(0.7em, 46px - 2.5em);
   font-size: 1.2rem;
 }
 .right {
