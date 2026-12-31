@@ -1,4 +1,4 @@
-import { dressBoth, puppet, wornFor } from '../puppet/puppet.js'
+import { dressBoth, puppet, sizeFor } from '../puppet/puppet.js'
 import { paintOnReturn } from '../scene/renew.js'
 import { standing } from './pieces.js'
 
@@ -27,11 +27,12 @@ class Portrait extends HTMLElement {
     const scale = (clientWidth * Math.min(2, devicePixelRatio)) / view.width
     // Without motion one picture is enough for as long as its size stays.
     if (!scale || (calm.matches && this.drawn === scale)) return
-    const size = scale * zoom
-    if (this.wanted === size) return
-    if (!wornFor(role, size)) {
-      this.wanted = size
-      dressBoth(size, () => {
+    const wanted = scale * zoom
+    if (this.wanted === wanted) return
+    const size = sizeFor(wanted)
+    if (!size) {
+      this.wanted = wanted
+      dressBoth(wanted, () => {
         this.wanted = 0
         this.ready = performance.now()
       })

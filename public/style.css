@@ -685,6 +685,9 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
     min-height: 19rem;
     padding: 1.6rem 1.75rem 1rem calc(var(--half) * 0.86);
   }
+  .result h2 {
+    font-size: 2.2rem;
+  }
   .result .score {
     position: absolute;
     inset: 0 57% 0 0;
