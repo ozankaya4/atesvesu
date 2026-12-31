@@ -11,10 +11,17 @@ test('files are compressed once and revalidated without a second download', asyn
   await once(app.http, 'listening')
   const request = (path, headers = {}, method = 'GET') =>
     fetch('http://127.0.0.1:' + app.http.address().port + path, { method, headers })
-  for (const path of ['/render.js', '/style.css', '/art/icons.svg', '/art/rakkas-latin-400-normal.woff2']) {
+  for (const [path, type, dense] of [
+    ['/render.js', 'text/javascript'],
+    ['/style.css', 'text/css'],
+    ['/art/icons.svg', 'image/svg+xml'],
+    ['/art/rakkas-latin-400-normal.woff2', 'font/woff2', true],
+    ['/art/stage.webp', 'image/webp', true],
+    ['/art/touch-icon.png', 'image/png', true],
+  ]) {
     const source = readFileSync(new URL('../public' + path, import.meta.url))
-    const dense = path.endsWith('.woff2')
     const first = await request(path, { 'Accept-Encoding': 'gzip' })
+    assert.equal(first.headers.get('content-type'), type)
     assert.equal(first.headers.get('content-encoding'), dense ? null : 'gzip')
     if (!dense) assert.ok(Number(first.headers.get('content-length')) < source.length * 0.6)
     assert.ok(Buffer.from(await first.arrayBuffer()).equals(source))
@@ -46,6 +53,24 @@ test('the page gets all its modules in one file, under the address of this versi
   assert.doesNotMatch(code, /^(?:import|export)\b/m)
   for (const name of ['class Netplay', 'function advance(', 'function render('])
     assert.ok(code.includes(name), name)
+})
+
+test('the tab and the home screen of a phone find their icons', async (context) => {
+  const app = createGame()
+  context.after(() => app.close())
+  app.http.listen(0, '127.0.0.1')
+  await once(app.http, 'listening')
+  const request = (path) => fetch('http://127.0.0.1:' + app.http.address().port + path)
+  const page = await (await request('/')).text()
+  const [icon, touch] = ['icon', 'apple-touch-icon'].map(
+    (name) => page.match(new RegExp(`<link rel="${name}"[^>]* href="([^"]+)"`))[1],
+  )
+  assert.match(await (await request(icon)).text(), /^<svg /)
+  const picture = Buffer.from(await (await request(touch)).arrayBuffer())
+  assert.deepEqual(
+    [16, 20].map((place) => picture.readUInt32BE(place)),
+    [180, 180],
+  )
 })
 
 test('the files of one version are kept by the browser, everything else is asked for again', async (context) => {
