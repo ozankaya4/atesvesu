@@ -301,6 +301,8 @@ dialog {
 }
 dialog {
   margin: auto;
+  /* On a phone the sheet itself has the focus, and Safari would draw its blue ring around it. */
+  outline: 0;
   animation: arrive 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 /* Two cords hold the sheet. Around a window only the lamp is turned down: nothing colours the hide on the stage. */

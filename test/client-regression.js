@@ -678,6 +678,21 @@ const scenarios = {
       assert.equal(await focused(), action)
     }
   },
+  'a sheet marks its first button for the keyboard, and marks nothing on a phone': async () => {
+    const chosen = (page) =>
+      page.evaluate(() => {
+        const { tagName, dataset } = document.activeElement
+        return [tagName, dataset.action, getComputedStyle(document.activeElement).outlineStyle]
+      })
+    const page = await open()
+    await page.keyboard.press('Tab')
+    await click(page, 'options')
+    assert.equal((await chosen(page))[0], 'BUTTON')
+    const small = await open(phone)
+    await small.locator('[data-action=options]').tap()
+    await visible(small, 'dialog[open]')
+    assert.deepEqual(await chosen(small), ['DIALOG', undefined, 'none'])
+  },
   'a long press on a phone selects nothing in the game': async () => {
     const [host] = await pair(phone)
     const ends = await host.evaluate(() =>
