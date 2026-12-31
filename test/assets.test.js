@@ -147,3 +147,12 @@ test('no drawing has a mask, which an iPhone may leave closed', () => {
   for (const name of readdirSync(folder).filter((name) => name.endsWith('.svg')))
     assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /<mask|mask=/, name)
 })
+
+test('only stitches repeat along a board and a sheet', () => {
+  // A graphics card leaves a thin line between opaque pieces that repeat.
+  const style = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8')
+  const layers = style
+    .replace(/\/\*[^]*?\*\//g, '')
+    .match(/url\([^)]+\)[^,;{}]* (?:round|space|repeat)\b[^,;{}]*/g)
+  assert.deepEqual(layers.map((layer) => layer.match(/(\w+)\.svg/)[1]).sort(), ['seam', 'stitches'])
+})
