@@ -141,3 +141,9 @@ test('sheets are measured by the height that is really seen', () => {
     assert.doesNotMatch(rules, /[\d.](vh|vmin|vmax)\b/, name)
   }
 })
+
+test('no drawing has a mask, which an iPhone may leave closed', () => {
+  const folder = new URL('../public/art/', import.meta.url)
+  for (const name of readdirSync(folder).filter((name) => name.endsWith('.svg')))
+    assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /<mask|mask=/, name)
+})
