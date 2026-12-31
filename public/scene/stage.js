@@ -248,19 +248,21 @@ const around = ([left, top, width, height], room) => [
   height + 2 * room,
 ]
 
-// The stone of a level as one sheet of leather with its openings.
-export function cutStage(level, hollows, density, { shine }) {
-  const plan = survey(sceneWidth, sceneHeight, (pen) => paintStone(pen, level, hollows))
+// The stone of a level as one sheet of leather with its openings. It takes many small steps.
+export function* cutStage(level, hollows, density, { shine }) {
+  const plan = yield* survey(sceneWidth, sceneHeight, (pen) => paintStone(pen, level, hollows))
+  yield
   const housings = [...(level.fans || []).map(housing), ...mouths(level)]
   const seams = stitches(plan, housings)
-  const figures = arrange(plan, seams, [
+  const figures = yield* arrange(plan, seams, [
     ...housings.map((spot) => around(spot, 3)),
     ...(level.platforms || []).map(slot),
     ...(level.pulleys || []).flatMap(hoist),
   ])
   const open = new Path2D()
   const stay = new Path2D()
-  carve(open, stay, figures, seams, cutOf(level.id))
+  yield* carve(open, stay, figures, seams, cutOf(level.id))
+  yield
   const sheet = blank(sceneWidth * density, sceneHeight * density)
   const pen = sheet.getContext('2d')
   pen.scale(density, density)
@@ -279,6 +281,7 @@ export function cutStage(level, hollows, density, { shine }) {
   pen.lineWidth = 0.8
   pen.stroke(open)
   pen.restore()
+  yield
   const holes = blank(sheet.width, sheet.height)
   const knife = holes.getContext('2d')
   knife.scale(density, density)

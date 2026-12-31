@@ -94,7 +94,7 @@ function* cutting(level, content, rough) {
   yield
   const { sheet, inside } = rough
     ? cutPlain(level, pools, grid.density)
-    : cutStage(level, pools, grid.density, hour)
+    : yield* cutStage(level, pools, grid.density, hour)
   yield
   const shade = soften(sheet, 3)
   yield

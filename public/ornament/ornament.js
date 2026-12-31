@@ -194,8 +194,9 @@ function mirrored(cover, width, height) {
       if (Math.abs(cover[row * width + column] - cover[(row + 1) * width - 1 - column]) > 90) return false
   return true
 }
-// Decides what grows where: on the hide that neither a seam nor something in front of it covers.
-export function arrange({ cover, width, height }, seams, covered) {
+// Decides what grows where: on the hide that neither a seam nor something in front of it covers. The page can go on
+// after every step.
+export function* arrange({ cover, width, height }, seams, covered) {
   const board = blank(width, height)
   const pen = board.getContext('2d', { willReadFrequently: true })
   pen.lineWidth = 2
@@ -218,7 +219,11 @@ export function arrange({ cover, width, height }, seams, covered) {
         const [one, other] = [base + column, base + width - 1 - column]
         free[one] = free[other] = Math.min(free[one], free[other])
       }
-  const { at, bands, joints, scraps } = skeleton(depths(free, width, height), width, height)
+  yield
+  const deep = depths(free, width, height)
+  yield
+  const { at, bands, joints, scraps } = skeleton(deep, width, height)
+  yield
   if (axis) for (const joint of joints) if (Math.abs(joint.left - axis) < nearly) joint.left = axis
   // A strip that is only left between a covered place and an edge is no place for an ornament.
   const whole = (left, top, depth) => {
@@ -420,8 +425,9 @@ function cutBands({ at, bands, joints, axis }, knifeFor, family) {
   }
 }
 
-// Cuts everything: `open` collects the openings, `stay` the hide that is left standing inside of them.
-export function carve(open, stay, figures, seams, name) {
+// Cuts everything: `open` collects the openings, `stay` the hide that is left standing inside of them. This takes a
+// few steps, too.
+export function* carve(open, stay, figures, seams, name) {
   const { axis, scraps } = figures
   const family = families[name]
   // A hand is never quite even.
@@ -439,6 +445,7 @@ export function carve(open, stay, figures, seams, name) {
   }
   sew(knife(open, stay, hand), seams, family.stitch)
   cutJoints(figures, knifeFor, family, centres[name])
+  yield
   cutBands(figures, knifeFor, family)
   for (const { left, top, radius, heading } of scraps) {
     const room = Math.min(radius - spare, 14)

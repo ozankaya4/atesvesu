@@ -326,10 +326,14 @@ function closeHoles(cover, width, height, loops) {
     return false
   })
 }
-export function survey(width, height, paint) {
+// It takes a few steps, so that a page can go on between them.
+export function* survey(width, height, paint) {
   const cover = coverage(width, height, paint)
   closeSlits(cover, width, height)
-  const loops = closeHoles(cover, width, height, traceLoops(cover, width, height))
+  yield
+  const traced = traceLoops(cover, width, height)
+  yield
+  const loops = closeHoles(cover, width, height, traced)
   return { cover, loops: loops.map(simplify), width, height }
 }
 
