@@ -1,4 +1,4 @@
-import { piece, put, mix, grid } from './leather.js'
+import { piece, put, circle, grid } from './leather.js'
 import { basinDepth } from './outline.js'
 import { outline, leaf, mark, flow, trace } from '../puppet/pen.js'
 
@@ -33,7 +33,7 @@ export const dyes = [
     core: '#eefa9a',
   },
 ]
-// The dye of the crests from the root to the tip.
+// The dye of the crests from the root to the tip, where the silk is thinnest.
 const tones = [
   {
     back: ['#ee5a16', '#ffab2a', '#ffdf7a'],
@@ -54,34 +54,34 @@ const tones = [
 const inks = ['#2a0605', '#04102a', '#12260a']
 const lamp = '#fff2cc'
 
-// What stands on the edge of a strip, drawn with the pen of the puppets: [width of the cell, its shapes...]. The edge
-// is at 0. Tongues of fire are given by the line in their middle, their width and whether they have an opening. Waves
-// and ooze are given by their contour.
+// What stands on the edge of a strip, from left to right: how much room it takes, and its shapes, drawn with the pen of
+// the puppets. The edge is at 0. A tongue of fire is given by the line in its middle and its width, a wave or a hump of
+// ooze by its contour. Where there is no shape, the lit cloth shows.
+const open = { open: true }
 const crests = [
   {
     back: [
       [
-        38,
-        ['14,2 7.4,-2.4 3.6,-11', 5.4],
-        ['20,2 23,-7.6 28.6,-13', 5.2],
-        ['19,2 11,-7.2 14.6,-14.4 10.6,-22', 9, true],
+        47,
+        ['14,2 7.2,-2.4 3.2,-11', 5.4],
+        ['23,2 26,-7.6 32,-13', 5.4],
+        ['20,2 11.4,-7 15.4,-14.4 11,-22', 9.4, open],
       ],
-      [19, ['9.6,2 5.4,-5.4 8.6,-11.4 5,-17', 7]],
-      [31, ['17,2 21,-5.6 19.4,-10 23.6,-14.6', 5.6], ['12,2 6,-6 9.4,-13 5.4,-20', 7.8, true]],
-      [16, ['7.4,2 4.6,-4 6.6,-7.6 4,-12', 5.4]],
-      [34, ['12,2 6,-3.4 3.4,-11.6', 5.2], ['18.6,2 12.4,-6.6 17,-13.8 13.6,-21.4', 8.4, true]],
-      [22, ['8,2 13,-5.8 10.4,-12 14.6,-18', 7]],
+      [15, ['7.4,2 4.6,-3.6 6.6,-7.4 4,-12', 5.6]],
+      [42, ['19,2 23,-5.6 21.4,-9.6 25.8,-14.6', 5.8], ['12.6,2 6.2,-6 9.8,-12.6 5.4,-19.6', 8.2, open]],
+      [21, ['8,2 13,-5.4 10.4,-11 14.4,-16.8', 7.2]],
+      [25, ['8.6,2 4.4,-2.6 2.8,-9', 4.8], ['14,2 9.6,-4.4 13,-9.4 10.6,-15', 6.8]],
     ],
     mid: [
-      [32, ['11,2 5.6,-3 5.4,-10', 5.6], ['12,2 19,-5 16.4,-11 21,-17', 8.6]],
-      [18, ['7,2 11.4,-3.8 9.4,-7.8 12.8,-12', 6]],
+      [40, ['12,2 6,-3 5.4,-10', 5.6], ['14,2 21,-5 18.4,-11 23,-17', 9]],
+      [17, ['7,2 11,-3.6 9,-7.4 12.2,-11.6', 6]],
       [
-        38,
-        ['14,2 7.8,-1.6 4.2,-8.4', 5.4],
-        ['20,2 27,-2.6 29,-10', 5.6],
-        ['15,2 21.4,-5.6 18,-11.6 22,-18', 8.8],
+        44,
+        ['14,2 7.4,-1.6 3.6,-8.4', 5.4],
+        ['22,2 29.4,-2.4 32,-9.6', 5.6],
+        ['16,2 22.6,-5.6 19,-11.6 23.4,-18', 9],
       ],
-      [22, ['12,2 6.8,-4.4 9.6,-9.4 6.4,-14.4', 7]],
+      [21, ['12,2 6.8,-4.4 9.4,-8.8 6.2,-13.8', 7]],
     ],
     front: [
       [
@@ -160,89 +160,102 @@ const crests = [
   },
 ]
 const heights = { back: 14, mid: 11, front: 7.5 }
-const layers = ['back', 'mid', 'front']
 // How long a strip is until it repeats itself.
 const lengths = crests.map((strips) =>
-  Object.fromEntries(layers.map((layer) => [layer, strips[layer].reduce((sum, [span]) => sum + span, 0)])),
+  Object.fromEntries(
+    Object.entries(strips).map(([layer, list]) => [layer, list.reduce((sum, [room]) => sum + room, 0)]),
+  ),
 )
 
-function shaded(pen, [root, middle, tip], from, to) {
-  const shade = pen.createLinearGradient(...from, ...to)
-  shade.addColorStop(0, root)
-  shade.addColorStop(0.45, middle)
-  shade.addColorStop(1, tip)
-  return shade
-}
+// Working out a contour takes longer than painting it. It is done once, the pictures are painted anew for every level.
 const drawn = (points) => trace(new Path2D(), points)
-function silk(pen, { edge, strokes }, dye, ink) {
-  pen.fillStyle = dye
-  pen.fill(drawn(edge))
-  pen.fillStyle = ink
-  for (const { line, weight, side, tip } of strokes)
-    if (weight) pen.fill(drawn(mark(line, weight, side, { tip })))
+const contours = new Map()
+function contour(form) {
+  if (contours.has(form)) return contours.get(form)
+  let shape, opening
+  if (typeof form === 'string') shape = outline(form)
+  else {
+    // A broad root, a bend backwards, a sharp tip that returns, and in the largest ones a long opening.
+    const [line, width, look] = form
+    const weight = 0.7 + width * 0.12
+    shape = leaf(line, width, { root: 0.8, peak: 0.3, sharp: 1.3, weight, thin: weight * 0.6, ...look })
+    if (look?.open)
+      opening = leaf(shape.along(0.2, 0.26, 0.66), width * 0.19, { root: 0.3, peak: 0.36, round: 1 })
+  }
+  const made = {
+    body: drawn(shape.edge),
+    marks: shape.strokes
+      .filter(({ weight }) => weight)
+      .map(({ line, weight, side, tip }) => drawn(mark(line, weight, side, { tip }))),
+    opening: opening && drawn(opening.edge),
+    from: shape.spine?.[0],
+    to: shape.spine?.at(-1),
+  }
+  contours.set(form, made)
+  return made
 }
-// A broad root, a bend backwards, a sharp tip that returns, and in the largest ones a long opening.
-function tongue(pen, dye, ink, [line, width, open]) {
-  const weight = 0.7 + width * 0.12
-  const shape = leaf(line, width, { root: 0.8, peak: 0.3, sharp: 1.3, weight, thin: weight * 0.6 })
-  silk(pen, shape, shaded(pen, dye, shape.spine[0], shape.spine.at(-1)), ink)
-  if (!open) return
+function silk(pen, form, role, layer) {
+  const { body, marks, opening, from = [0, 0], to = [0, -heights[layer]] } = contour(form)
+  const shade = pen.createLinearGradient(...from, ...to)
+  tones[role][layer].forEach((tone, place) => shade.addColorStop([0, 0.45, 1][place], tone))
+  pen.fillStyle = shade
+  pen.fill(body)
+  pen.fillStyle = inks[role]
+  for (const stroke of marks) pen.fill(stroke)
+  if (!opening) return
   pen.fillStyle = lamp
-  pen.fill(drawn(leaf(shape.along(0.2, 0.26, 0.66), width * 0.19, { root: 0.3, peak: 0.36, round: 1 }).edge))
+  pen.fill(opening)
 }
 const [high, low] = [27, 4]
 const strip = (role, layer) =>
   piece('silk ' + role + layer, 0, -high, lengths[role][layer], high + low, (pen) => {
-    const [dye, ink] = [tones[role][layer], inks[role]]
-    for (const [span, ...shapes] of crests[role][layer]) {
-      for (const form of shapes)
-        if (typeof form === 'string')
-          silk(pen, outline(form), shaded(pen, dye, [0, 0], [0, -heights[layer]]), ink)
-        else tongue(pen, dye, ink, form)
-      pen.translate(span, 0)
+    for (const [room, ...forms] of crests[role][layer]) {
+      for (const form of forms) silk(pen, form, role, layer)
+      pen.translate(room, 0)
     }
   })
 
-// Toward both ends the silk is gathered: there the crests come closer together and sink to nothing.
-const gather = (width) => Math.min(20, width / 3.2)
+// Toward both ends the silk is gathered: there the crests come closer together and become small.
+const gather = (width) => Math.min(20, width / 4)
 function gathered(place, width) {
   const reach = gather(width)
   if (place < reach) return reach * Math.exp(place / reach - 1)
   if (place > width - reach) return width - reach * Math.exp((width - place) / reach - 1)
   return place
 }
-const calm = () => [0, 1]
-// Puts the crests of a strip on their way through the pool. Those that stand at their full size next to each other
-// are one picture, as far as they move alike.
-function row(brush, { left, top, width, role }, layer, { base, drift, sway = calm, alike = 99 }) {
+const still = () => [0, 1]
+// Paints the crests of a strip into a pool. `start` is the place of the strip that has come to the left end of the pool.
+// Crests of full size that stand side by side are one picture, as long as `alike` of them may move alike.
+function row(brush, { left, top, width, role }, layer, { base, start, sway = still, alike = 99 }) {
   const list = crests[role][layer]
+  const length = lengths[role][layer]
   const { sheet } = strip(role, layer)
   const { density } = grid
   const reach = gather(width)
-  // Pools side by side show different stretches of the strip.
-  const start = drift + left * 1.7
-  let lap = Math.floor(start / lengths[role][layer])
-  let place = lap * lengths[role][layer] - start
-  for (let index = 0, from = 0; place < width + 3 * reach;) {
-    let [span] = list[index]
+  let lap = Math.floor(start / length)
+  let place = lap * length - start
+  let index = 0
+  let from = 0
+  while (place < width + 3 * reach) {
     let next = index + 1
+    let [room] = list[index]
     if (place >= reach)
-      while (next < list.length && next % alike && place + span + list[next][0] <= width - reach)
-        span += list[next++][0]
+      while (next < list.length && next % alike && place + room + list[next][0] <= width - reach)
+        room += list[next++][0]
     const near = gathered(place, width)
-    const size = (gathered(place + span, width) - near) / span
+    const size = (gathered(place + room, width) - near) / room
     // The smallest ones sink behind the cloth in front of them before they are gone.
-    const risen = Math.min(1, 5 * size - 0.7)
+    const risen = Math.min(1, 4 * size - 0.7)
     if (risen > 0) {
       const [lean, tall] = sway(lap * list.length + index - (index % alike))
-      const sunk = heights[layer] * size * (1 - risen)
+      const sunk = high * size * (1 - risen)
       brush.save()
       brush.transform(size, 0, -lean * size, tall * size, left + near, top + base + sunk)
-      brush.drawImage(sheet, from * density, 0, span * density, sheet.height, 0, -high, span, high + low)
+      brush.drawImage(sheet, from * density, 0, room * density, sheet.height, 0, -high, room, high + low)
       brush.restore()
     }
-    place += span
-    from += span
+    place += room
+    from += room
     index = next
     if (index < list.length) continue
     index = from = 0
@@ -250,7 +263,7 @@ function row(brush, { left, top, width, role }, layer, { base, drift, sway = cal
   }
 }
 const pull = (time, pace, phase) => Math.sin(time * pace + phase)
-// Fire licks up: every tongue leans and stretches in its own time.
+// Every tongue leans and stretches in its own time.
 const licking = (time, pace) => (turn) => [
   0.17 * pull(time, pace, turn * 1.9) + 0.06 * pull(time, pace * 2.3, turn * 4.1),
   0.94 + 0.08 * pull(time, pace * 1.7, turn * 2.7),
@@ -264,94 +277,87 @@ function whole(brush, pool, layer, path) {
 }
 // The edge of the front strip lies this deep in the hollow.
 const edge = 6.4
-export function silkBehind(brush, pool, time) {
-  if (!pool.role) {
-    const alike = Math.max(1, Math.round(pool.width / 150))
-    row(brush, pool, 'back', { base: edge, drift: 8 * pull(time, 0.9, 0), sway: licking(time, 3.1), alike })
+// Pools side by side show different stretches of the strips, and not at the same moment.
+const own = ({ left, top }, time) => [left * 0.83 + top * 0.1, time + left * 0.013]
+export function silkBehind(brush, pool, now) {
+  const { role, width } = pool
+  const [shift, time] = own(pool, now)
+  if (!role) {
+    // In a narrow pool the best group stands in the middle.
+    const [back, mid] = width < 64 ? [21 - width / 2, 13 - width / 2] : [shift, shift + 40]
+    const alike = Math.max(1, Math.round(width / 90))
+    const pulled = width < 64 ? 3 : 8
+    row(brush, pool, 'back', {
+      base: edge,
+      start: back + pulled * pull(time, 0.9, 0),
+      sway: licking(time, 3.1),
+      alike,
+    })
     row(brush, pool, 'mid', {
       base: edge + 1,
-      drift: 40 + 10 * pull(time, 0.8, 2),
+      start: mid + pulled * pull(time, 0.8, 2),
       sway: licking(time, 3.9),
       alike,
     })
     return
   }
-  const speed = pool.role === 1 ? 1 : 0.4
+  const pace = role === 1 ? 1 : 0.4
   whole(brush, pool, 'back', {
     base: 1.4 + 0.6 * pull(time, 1.7, 0),
-    drift: 4 * pull(time, 0.9, 0) - time * 5 * speed,
+    start: shift + 4 * pull(time, 0.9, 0) - time * 5 * pace,
   })
-  if (pool.role === 2) bubbles(brush, pool, time, 0)
+  if (role === 2) bubbles(brush, pool, time, 0)
   whole(brush, pool, 'mid', {
     base: 3.9 + 0.6 * pull(time, 1.4, 1),
-    drift: 14 + 6 * pull(time, 0.8, 2) - time * 7 * speed,
+    start: shift + 14 + 6 * pull(time, 0.8, 2) - time * 7 * pace,
   })
-  if (pool.role === 2) bubbles(brush, pool, time, 1)
+  if (role === 2) bubbles(brush, pool, time, 1)
 }
-export function silkBefore(brush, pool, time) {
-  const drift = pool.role
-    ? 5 * pull(time, 0.7, 4) - time * (pool.role === 1 ? 9 : 3)
-    : 12 * pull(time, 0.7, 4)
-  row(brush, pool, 'front', { base: edge, drift })
+export function silkBefore(brush, pool, now) {
+  const [shift, time] = own(pool, now)
+  const start = shift + [12, 5, 4][pool.role] * pull(time, 0.7, 4) - time * [0, 9, 3][pool.role]
+  row(brush, pool, 'front', { base: edge, start })
   put(brush, cloth(pool), pool.left, pool.top)
 }
-// The front strip below its edge fills the hollow. It is tied to the stone at both ends, and from there its folds run
-// out into the cloth.
+// The front strip below its edge fills the hollow, one calm cloth: only its own dye is darker in the folds that run
+// out from both ends, where it is tied, and at the foot, where a second one has run into it.
 const cloth = ({ role, width, depth = basinDepth }) =>
-  piece(`pool ${role} ${width} ${depth}`, -1, -2, width + 2, depth + 3, (pen) => {
-    const { front } = dyes[role]
-    const ink = inks[role]
-    const bend = Math.min(14, width * 0.3)
+  piece(`pool ${role} ${width} ${depth}`, 0, 0, width, depth, (pen) => {
     const round = Math.min(9, width / 2)
-    const outside = new Path2D()
-    outside.moveTo(0, -0.8)
-    outside.bezierCurveTo(bend * 0.2, 3.8, bend * 0.5, edge, bend, edge)
-    outside.lineTo(width - bend, edge)
-    outside.bezierCurveTo(width - bend * 0.5, edge, width - bend * 0.2, 3.8, width, -0.8)
-    outside.lineTo(width, depth - round)
-    outside.quadraticCurveTo(width, depth, width - round, depth)
-    outside.lineTo(round, depth)
-    outside.quadraticCurveTo(0, depth, 0, depth - round)
-    outside.closePath()
-    pen.fillStyle = front
-    pen.fill(outside)
-    pen.save()
-    pen.clip(outside)
-    // A second, darker dye has run into the cloth from below.
-    for (const [height, amount, step] of [
-      [12.6, 0.16, 1],
-      [14.8, 0.2, 2],
-    ]) {
+    pen.beginPath()
+    pen.moveTo(0, edge)
+    pen.lineTo(width, edge)
+    pen.lineTo(width, depth - round)
+    pen.quadraticCurveTo(width, depth, width - round, depth)
+    pen.lineTo(round, depth)
+    pen.quadraticCurveTo(0, depth, 0, depth - round)
+    pen.fillStyle = dyes[role].front
+    pen.fill()
+    pen.clip()
+    pen.fillStyle = inks[role]
+    pen.globalAlpha = 0.18
+    for (const [turn, height] of [12.6, 14.8].entries()) {
       pen.beginPath()
-      pen.moveTo(-9, depth + 9)
+      pen.moveTo(-9, depth)
       pen.lineTo(-9, height)
-      for (let left = -9, turn = step; left < width + 9; turn++) {
-        const span = 13 + ((turn * 7) % 5) * 5
-        pen.quadraticCurveTo(
-          left + span / 2,
-          height - 2.6 - ((turn * 5) % 3),
-          left + span,
-          height + ((turn * 3) % 2),
-        )
+      for (let left = -9, step = turn; left < width; step++) {
+        const span = 13 + ((step * 7) % 5) * 5
+        const crown = height - 2.6 - ((step * 5) % 3)
+        pen.quadraticCurveTo(left + span / 2, crown, left + span, height + ((step * 3) % 2))
         left += span
       }
-      pen.lineTo(width + 30, depth + 9)
-      pen.closePath()
-      pen.fillStyle = mix(front, ink, 1).slice(0, 7) + Math.round(amount * 255).toString(16)
+      pen.lineTo(width + 40, depth)
       pen.fill()
     }
-    pen.restore()
+    pen.globalAlpha = 0.3
+    const bend = Math.min(14, width * 0.3)
+    const fold = (text, weight) => pen.fill(drawn(mark(flow(text), weight, 0, { peak: 0.1 })))
     for (const side of [1, -1]) {
       pen.save()
-      if (side < 0) {
-        pen.translate(width, 0)
-        pen.scale(-1, 1)
-      }
-      pen.fillStyle = ink
-      const line = (text, weight, peak) => pen.fill(drawn(mark(flow(text), weight, 0, { peak })))
-      line(`0,-0.8 ${bend * 0.24},3.4 ${bend * 0.55},5.8 ${bend * 1.3},${edge + 0.2}`, 1.8, 0.3)
-      line(`0.4,1 ${bend * 0.36},7 ${bend * 1.1},11.4`, 1, 0.24)
-      line(`0.4,2 ${bend * 0.17},7.6 ${bend * 0.46},13`, 0.9, 0.24)
+      if (side < 0) pen.transform(-1, 0, 0, 1, width, 0)
+      fold(`-1,${edge + 0.6} ${bend * 0.5},8.8 ${bend * 1.5},9.8`, 1.8)
+      fold(`-1,${edge + 1} ${bend * 0.34},10.4 ${bend},12.8`, 1.8)
+      fold(`-1,${edge + 1.6} ${bend * 0.14},11 ${bend * 0.44},14.6`, 1.6)
       pen.restore()
     }
   })
@@ -361,7 +367,8 @@ const cloth = ({ role, width, depth = basinDepth }) =>
 function bubbles(brush, { left, top, width }, time, before) {
   const count = Math.max(2, Math.min(20, Math.round(width / 26)))
   for (let place = before; place < count; place += 2) {
-    const turn = time * (0.22 + (place % 3) * 0.05) + place * 0.619 + left * 0.013
+    // It finds a new place and a new size at the moment in which it begins anew.
+    const turn = time * (0.22 + (place % 3) * 0.05) + place * 0.619
     const cycle = Math.floor(turn)
     const age = turn - cycle
     if (age > 0.9) continue
@@ -371,43 +378,45 @@ function bubbles(brush, { left, top, width }, time, before) {
     const full = (3.6 + ((place * 7 + cycle * 3) % 4) * 1.2) * (0.35 + 0.65 * room)
     const swell = 1 - (1 - Math.min(1, age / 0.4)) ** 2
     const burst = Math.max(0, (age - 0.78) / 0.12)
-    const size = full * (0.25 + 0.75 * swell) * (1 + 0.35 * burst)
+    const size = (full * (0.25 + 0.75 * swell) * (1 + 0.35 * burst)) / 7
     const wobble = 0.03 * pull(time, 5, place)
     brush.save()
     brush.translate(left + spot, top + 3.4 + before * 2.6 - full * swell + 4 * burst * burst)
-    brush.scale((size / 7) * (1 + wobble), (size / 7) * (1 - wobble))
+    brush.scale(size * (1 + wobble), size * (1 - wobble))
     brush.globalAlpha = 1 - burst ** 3
     put(brush, burst ? drops() : bubble())
     brush.restore()
   }
 }
-const ring = (radius) =>
-  Array.from({ length: 49 }, (blank, step) => {
-    const angle = (step / 48 - 0.2) * Math.PI * 2
-    return [Math.cos(angle) * radius, Math.sin(angle) * radius]
-  })
 // A thin skin: most light comes through its middle.
 const bubble = () =>
   piece('bubble', -9, -9, 18, 18, (pen) => {
+    const { shine, back, mid } = dyes[2]
     const shade = pen.createRadialGradient(0, 0, 0, 0, 0, 7)
-    shade.addColorStop(0, '#fbffd2')
-    shade.addColorStop(0.55, '#e3f26a')
-    shade.addColorStop(1, '#8fc92f')
-    silk(pen, { edge: ring(7), strokes: [{ line: ring(7), weight: 2, side: 1 }] }, shade, inks[2])
+    shade.addColorStop(0, shine)
+    shade.addColorStop(0.55, back)
+    shade.addColorStop(1, mid)
+    pen.fillStyle = shade
+    pen.beginPath()
+    circle(pen, 0, 0, 7)
+    pen.fill()
+    pen.fillStyle = inks[2]
+    pen.beginPath()
+    circle(pen, 0, 0, 7.6)
+    circle(pen, 0.35, -0.25, 6.5)
+    pen.fill('evenodd')
   })
+const fling = { root: 0.8, peak: 0.2, round: 1 }
+const sprayed = [
+  ['-7.9,-2.8 -4.1,-1.5', 2.4, fling],
+  ['-5.8,-9.8 -2.6,-4.5', 3.6, fling],
+  ['0.7,-9.4 0.5,-6.4', 2, fling],
+  ['7,-9.8 3.3,-4.6', 3, fling],
+  ['8.8,-2.7 4,-1.2', 3.2, fling],
+]
 const drops = () =>
   piece('burst', -13, -13, 26, 26, (pen) => {
-    for (const [angle, near, far, width] of [
-      [-2.8, 4.4, 8.4, 2.4],
-      [-2.1, 5.2, 11.4, 3.6],
-      [-1.5, 6.4, 9.4, 2],
-      [-0.95, 5.6, 12, 3],
-      [-0.3, 4.2, 9.2, 3.2],
-    ]) {
-      const at = (reach) => [Math.cos(angle) * reach, Math.sin(angle) * reach]
-      const drop = leaf([at(far), at(near)], width, { root: 0.8, peak: 0.2, weight: 1, round: 1 })
-      silk(pen, drop, dyes[2].back, inks[2])
-    }
+    for (const form of sprayed) silk(pen, form, 2, 'back')
   })
 
 // The light a pool throws on the cloth above it.
@@ -426,16 +435,12 @@ export function silkLight(brush, { left, top, width, role }) {
 
 // Scraps of silk fly up where somebody drops into a pool or climbs out of it.
 const scraps = [
-  ['0.8,4.6 -1.6,-0.2 0.9,-4.6 -0.9,-9.6', 6.8, { root: 0.72, peak: 0.3, sharp: 1.2, round: 1 }],
+  ['0.8,4.6 -1.6,-0.2 0.9,-4.6 -0.9,-9.6', 6.8, { root: 0.72, sharp: 1.2, round: 1 }],
   ['-0.4,2 0.8,-2.6 -1.4,-8.6', 9, { root: 0.86, peak: 0.16, sharp: 1.5, round: 1 }],
   ['0,1.6 0.6,-2 -0.4,-6.6', 9.6, { root: 0.9, peak: 0.24, sharp: 0.8, round: 1 }],
 ]
 export const scrap = (role, layer) =>
-  piece('scrap ' + role + layer, -9, -10, 18, 20, (pen) => {
-    const [line, width, look] = scraps[role]
-    const shape = leaf(line, width, { ...look, weight: 1.6, thin: 1 })
-    silk(pen, shape, shaded(pen, tones[role][layer], [0, 6], [0, -9]), inks[role])
-  })
+  piece('scrap ' + role + layer, -9, -11, 18, 21, (pen) => silk(pen, scraps[role], role, layer))
 export function splash(brush, { left, top, role, born, out }, time) {
   const age = (time - born) / 0.5
   if (age < 0 || age >= 1) return
@@ -461,13 +466,12 @@ export function splash(brush, { left, top, role, born, out }, time) {
 // Whoever wades pushes a fold of the front strip ahead and drags a lower one behind.
 const folds = [
   '-9,0 -3,-0.6 1.4,-3.4 5.4,-7.6 11.4,-9.6 |1.9 8,-5.6 9,-1.8 14,0 |0.9 14,1 | -9,1 | -9,0 |',
-  '-10,0 -4,-1 1.4,-5.6 6.6,-7.8 11.4,-6 12.2,-2.8 9.8,-1.2 |1.9 9.6,-3.4 7,-3.8 5.8,-1.7 9,0 15,0 |0.9 15,1 | -10,1 | -10,0 |',
+  `-10,0 -4,-1 1.4,-5.6 6.6,-7.8 11.4,-6 12.2,-2.8 9.8,-1.2 |1.9
+   9.6,-3.4 7,-3.8 5.8,-1.7 9,0 15,0 |0.9 15,1 | -10,1 | -10,0 |`,
   '-10,0 -5,-0.6 -1.6,-3.4 3,-5.8 8,-4.8 11,-1.6 16,0 |1.9 16,1 | -10,1 | -10,0 |',
 ]
 export function wake(brush, { left, top, width, role }, { left: center, depth, horizontal }, time) {
-  const fold = piece('wake ' + role, -11, -12, 28, 16, (pen) =>
-    silk(pen, outline(folds[role]), shaded(pen, tones[role].front, [0, 0], [0, -heights.front]), inks[role]),
-  )
+  const fold = piece('wake ' + role, -11, -12, 28, 14, (pen) => silk(pen, folds[role], role, 'front'))
   const pace = Math.min(1, Math.abs(horizontal) / 2.25)
   for (const side of [-1, 1]) {
     const spot = center + side * (10 + pace * 3 + Math.sin(time * 13 + side))
