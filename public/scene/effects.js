@@ -1,10 +1,9 @@
 import { actorHeight } from '../physics.js'
+import { between, smooth } from './basics.js'
 import { ink, piece, put, glow, petal, full, outlined, shape } from './leather.js'
 import { dyes, scrap } from './silk.js'
 
 // What happens for a moment: effort, a bump, a landing ball, the end of an attempt.
-const eased = (value) => value * value * (3 - 2 * value)
-const within = (value) => Math.max(0, Math.min(1, value))
 
 // A speck of dust between the lamp and the cloth is a small soft shadow.
 const speck = () =>
@@ -95,10 +94,10 @@ export function dust(brush, { left, top, born, force }, time) {
 // this moment after the simulation has stopped.
 export function defeat(brush, actor, role, age, time, paint) {
   const body = actor.top > 680 ? { ...actor, top: 679 } : actor
-  const spring = within((age - 0.075) / 0.32)
+  const spring = between((age - 0.075) / 0.32, 0, 1)
   const lift = Math.sin(spring * Math.PI * 0.68)
   const squash = Math.sin(Math.min(1, age / 0.15) * Math.PI)
-  const gone = eased(within((age - 0.25) / 0.15))
+  const gone = smooth(between((age - 0.25) / 0.15, 0, 1))
   if (gone < 1) {
     brush.save()
     brush.translate(body.left - body.face * lift * 10, body.top - 23 - 34 * lift + 5 * squash)

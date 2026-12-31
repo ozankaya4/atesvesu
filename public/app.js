@@ -5,7 +5,6 @@ import { cleanScores, combine, finished, nodes, renew, unlocked } from './tree.j
 import {
   formatTime,
   elapsed,
-  stepMs,
   closeAfter,
   leverStrike,
   missingCrystal,

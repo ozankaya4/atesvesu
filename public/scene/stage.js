@@ -1,7 +1,8 @@
 import { sceneWidth, sceneHeight, survey, paintStone, insideOf } from './outline.js'
 import { platformDepth } from '../machines.js'
 import { stitches, arrange, carve } from '../ornament/ornament.js'
-import { ink, rim, blank } from './leather.js'
+import { ink, rim } from './leather.js'
+import { blank, dice } from './basics.js'
 import { gateRoom } from './props.js'
 import { letGoOnReturn } from './renew.js'
 
@@ -9,9 +10,8 @@ import { letGoOnReturn } from './renew.js'
 export { rim }
 
 // Threads of the cloth and pores of the leather, as tiles that repeat without a seam.
-let seed = 7
-const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 function weave(size) {
+  const random = dice(7)
   const canvas = blank(size, size)
   const pen = canvas.getContext('2d')
   const image = pen.createImageData(size, size)
@@ -32,6 +32,7 @@ function weave(size) {
   return canvas
 }
 function hide(size) {
+  const random = dice(19)
   const canvas = blank(size, size)
   const pen = canvas.getContext('2d')
   // Hide is not equally thick everywhere: here and there a trace of light comes through.

@@ -1,5 +1,6 @@
 import { puppet, dressing } from './puppet/puppet.js'
-import { grid, blank, clearBench, glow } from './scene/leather.js'
+import { between, blank, smooth } from './scene/basics.js'
+import { grid, clearBench, glow } from './scene/leather.js'
 import { paintOnReturn, isEmptied } from './scene/renew.js'
 import { sceneWidth, sceneHeight, basinDepth } from './scene/outline.js'
 import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, layScenery } from './scene/stage.js'
@@ -123,7 +124,7 @@ function* cutting(level, content, rough) {
   const sills = level.gates.map(({ left, top }) => inside(left, top + 4))
   const wet = (level.platforms || []).map((shaft) => shaft.pool === undefined && drowned(level, shaft))
   const doors = doorSize(level, inside)
-  return { content, rough, hour, pools, cloth, bare, shade, sheet, sills, wet, doors }
+  return { content, rough, pools, cloth, bare, shade, sheet, sills, wet, doors }
 }
 function finish(steps) {
   for (;;) {
@@ -138,11 +139,11 @@ const release = (scene) => {
 
 // The scene on show, the object it was made from, and the one that is being cut for later.
 let scene, cached, coming
-let hour, pools, cloth, bare, shade, sheet, sills, wet, doors
+let pools, cloth, bare, shade, sheet, sills, wet, doors
 function change(next) {
   if (scene !== next) release(scene)
   scene = next
-  ;({ hour, pools, cloth, bare, shade, sheet, sills, wet, doors } = next)
+  ;({ pools, cloth, bare, shade, sheet, sills, wet, doors } = next)
   clearBench()
   calm()
 }
@@ -226,9 +227,8 @@ export function sharpen(slack = 1) {
   startAfresh()
 }
 
-const ease = (value) => value * value * (3 - 2 * value)
 const entry = ({ ticks, finishedAt }) =>
-  finishedAt ? ease(Math.min(1, Math.max(0, (ticks - finishedAt - 10) / 26))) : 0
+  finishedAt ? smooth(between((ticks - finishedAt - 10) / 26, 0, 1)) : 0
 
 // The body turns onto a slope and off it again within a few frames instead of in one.
 const leans = [0, 1].map(() => ({ angle: 0, time: 0 }))

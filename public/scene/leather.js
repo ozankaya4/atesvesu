@@ -1,5 +1,6 @@
 // The craft of the shadow theatre. Black hide keeps the light of the lamp out, its openings let it through, and
 // dyed hide lets it through in one colour. Every piece is cut once and then only placed.
+import { blank, dice } from './basics.js'
 import { letGoOnReturn } from './renew.js'
 
 export const ink = '#140a08'
@@ -10,12 +11,6 @@ export const full = Math.PI * 2
 // Pixels per unit of the scene. The pieces on the bench are cut for it.
 export const grid = { density: 2 }
 
-export function blank(width, height) {
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.ceil(width))
-  canvas.height = Math.max(1, Math.ceil(height))
-  return canvas
-}
 const shapes = new Map()
 // SVG path data becomes a path once and is then reused.
 export function shape(data) {
@@ -68,9 +63,8 @@ export const plate = (left, top, width, height, radius = 0) =>
 
 // Stains, pores and the strokes of the scraper, as tiles that repeat without a seam. The same numbers every time,
 // so nothing changes on a restart.
-let seed = 7
-const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 function skin(size, { spots, largest, strokes, long, pores, dark, light }) {
+  const random = dice(7)
   const canvas = blank(size, size)
   const pen = canvas.getContext('2d')
   const everywhere = (paint) => {

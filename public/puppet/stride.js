@@ -1,10 +1,10 @@
 import { speed, jumpSpeed } from '../physics.js'
+import { between, smooth } from '../scene/basics.js'
 
 // How the paws of the two characters move, apart from how the puppets look.
 export const stride = 64
 const stance = 0.38
-const unit = (value) => Math.min(1, Math.max(0, value))
-const smooth = (value) => value * value * (3 - 2 * value)
+const unit = (value) => between(value, 0, 1)
 
 // In the contact phase the paw travels backwards exactly as far as the
 // body moves forwards. The return swing lifts it clear of the stone.

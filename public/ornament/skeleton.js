@@ -1,10 +1,11 @@
 // The skeleton of a shape: the middle line of every band, the joints where bands meet, the thick blocks and
 // the scraps that are left. All of it is read from the depth field, whose ridges are the middle lines.
+import { between } from '../scene/basics.js'
+
 const pace = 3
 const thinnest = 5
 const narrow = 5.6
 const thick = 23
-export const between = (value, low, high) => Math.max(low, Math.min(high, value))
 const distance = (one, other) => Math.hypot(one[0] - other[0], one[1] - other[1])
 const median = (values) => values.slice().sort((one, other) => one - other)[Math.floor(values.length / 2)]
 const widthOf = (points) => median(points.map((point) => point[2]))

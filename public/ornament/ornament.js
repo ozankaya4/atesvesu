@@ -1,6 +1,6 @@
 import { depths, insideOf } from '../scene/outline.js'
-import { blank } from '../scene/leather.js'
-import { skeleton, between } from './skeleton.js'
+import { between, blank, smooth } from '../scene/basics.js'
+import { skeleton } from './skeleton.js'
 import { knife } from './knife.js'
 import { families, joint as jointPiece } from './families.js'
 import { centres } from './centres.js'
@@ -247,7 +247,6 @@ export function* arrange({ cover, width, height }, seams, covered) {
 
 // A running ornament: branches that grow from their root to their bloom, with black hide between them. Small cuts
 // need more of it. No two branches are of one length.
-const swell = (value) => value * value * (3 - 2 * value)
 function run(cut, family, length, half, seed) {
   const bloom = half * family.tip
   const small = half < narrow
@@ -266,7 +265,7 @@ function run(cut, family, length, half, seed) {
     const pitch = (stop - start - bloom) / beats
     for (let index = 0; index < beats; index++) {
       const way = (index + 0.35) / Math.max(1, beats * 0.75)
-      const ripe = beats * family.pitch < 10 ? 0.7 + (0.3 * (index + 1)) / beats : swell(Math.min(1, way))
+      const ripe = beats * family.pitch < 10 ? 0.7 + (0.3 * (index + 1)) / beats : smooth(Math.min(1, way))
       const flip = family.steady || (index + branch) % 2 ? 1 : -1
       const beat = cut.at(start + index * pitch, 0, 0, 1, flip)
       family.beat(beat, { pitch, half, ripe, index, bold, last: index === beats - 1 })

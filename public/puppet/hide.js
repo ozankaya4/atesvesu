@@ -1,5 +1,6 @@
 import { trace, mark, leaf, disc, flow, measure, stretch } from './pen.js'
 import { letGoOnReturn } from '../scene/renew.js'
+import { blank, dice } from '../scene/basics.js'
 
 // Dyed hide in front of a lamp. A piece is painted twice: once in grey, where black means that the dye lies
 // thick and white that the hide is scraped thin, and once in ink. The grey then turns into colour, so one dye
@@ -27,21 +28,12 @@ function ramp(colors) {
 }
 const ramps = { fire: ramp(dyes.fire), water: ramp(dyes.water) }
 
-function blank(width, height) {
-  const canvas = document.createElement('canvas')
-  canvas.width = max(1, Math.ceil(width))
-  canvas.height = max(1, Math.ceil(height))
-  return canvas
-}
-
-let seed = 11
-const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 // No hide is even. Soft blots, thick and thin, on a tile that repeats without a seam.
 const tile = 256
 let blots
 function mottle() {
   // The same blots again, should they have to be painted a second time.
-  seed = 11
+  const random = dice(11)
   const canvas = blank(tile, tile)
   const pen = canvas.getContext('2d')
   pen.fillStyle = '#808080'
@@ -132,6 +124,7 @@ export function piece(pin, draw) {
       const line = flow(text)
       const { shares, heading, total } = measure(line)
       const count = Math.floor(total / gap)
+      const random = dice(count)
       for (let index = 1; index < count; index++) {
         const at = shares.findIndex((passed) => passed >= index / count)
         const reach = length * sin((PI * index) / count) ** 0.7 * (0.8 + 0.4 * random())

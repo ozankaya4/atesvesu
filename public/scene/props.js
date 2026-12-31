@@ -1,5 +1,6 @@
 import { gateSpan, leverDuration, leverStrike, plateEdge, plateFace, plateRise } from '../physics.js'
 import { platformDepth, ballRadius, basketTop, deckAt, swingPin, gateLeft, plankHalf } from '../machines.js'
+import { blank, smooth } from './basics.js'
 import { dyes } from './silk.js'
 import { mark } from './marks.js'
 import { sign, wreath } from './signs.js'
@@ -8,7 +9,6 @@ import {
   full,
   lit,
   mix,
-  blank,
   circle,
   lozenge,
   petal,
@@ -518,19 +518,18 @@ const portal = (role) =>
     const { light, core } = dyes[role]
     stain(pen, wreath(role), mix(light, core, 0.45), false, 0.3)
   })
-const eased = (value) => value * value * (3 - 2 * value)
 // Under a low ceiling both doors of a level are smaller.
 export const doorTall = 88
 export function doorLight(brush, { left, top }, role, amount, size) {
   const { light, shine } = dyes[role]
-  glow(brush, left, top - 40 * size, 100 * size, shine, light, eased(amount))
+  glow(brush, left, top - 40 * size, 100 * size, shine, light, smooth(amount))
 }
 export function door(brush, { left, top }, role, amount, size) {
   brush.save()
   brush.translate(left, top)
   brush.scale(size, size)
   brush.save()
-  const open = eased(amount)
+  const open = smooth(amount)
   if (open) {
     const { core, shine } = dyes[role]
     const daylight = piece('daylight ' + role, -27, -76, 54, 77, (pen) => {
