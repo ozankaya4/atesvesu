@@ -1,5 +1,6 @@
 import { both, ring, polar, times, tulip, carnation, rosette, saz } from './motifs.js'
 import { moon, star, octagram, spark, balls, flame } from './motifs.js'
+import { pictures } from './pictures.js'
 
 // The large pieces in the middle of thick places. They reach a tenth further than `room` at the most. Three
 // for every hour, so that a level with many thick places does not show the same one again and again.
@@ -335,4 +336,5 @@ export const centres = {
   dawn: [bunch, spray, cypress],
   dusk: [pulpit, plait, seal],
   ember: [wheel, embrace, pomegranate],
+  ...pictures,
 }
