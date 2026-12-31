@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#07302e"/><path d="M28 4Q41 18 33 28Q27 44 30 56C9 54 5 37 15 24L18 32Q29 20 28 4" fill="#ff8422"/><path d="M29 55Q15 51 22 38L24 42 29 32Z" fill="#ffe44d"/><path d="M46 14C44 28 22 47 40 55Q61 57 55 36Z" fill="#41edff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- One shape for both: on the left it burns, on the right it drips, and the lamp shines through the cut between. -->
+  <radialGradient id="fire" cx="32" cy="40" r="32" gradientUnits="userSpaceOnUse">
+    <stop offset=".1" stop-color="#ffb21f"/><stop offset=".5" stop-color="#fb6418"/><stop offset="1" stop-color="#d92a10"/>
+  </radialGradient>
+  <radialGradient id="water" cx="32" cy="40" r="32" gradientUnits="userSpaceOnUse">
+    <stop offset=".1" stop-color="#6fdce6"/><stop offset=".5" stop-color="#1f9ad8"/><stop offset="1" stop-color="#0b57ab"/>
+  </radialGradient>
+  <path fill="#1a0b07" d="M35.4 0C38.5 17.5 61.8 22.5 61.8 41.2C61.8 55 48.5 63.7 32 63.7C15.3 63.7 2.3 55.7 2.3 42C2.3 33 7.3 27.5 5.7 15C10 17.6 12.6 20 14.2 23C16.7 18.5 18.3 12.5 16.7 3.6C22 7.6 25.5 11.5 27.6 16.5C31.5 12.5 34.5 8 35.4 0Z"/>
+  <path fill="url(#water)" d="M35.5 9C40 22 59 26.5 59 41.5C59 53 47 61 32 61L30 30Z"/>
+  <path fill="url(#fire)" d="M35.5 9C34 13.5 31 17.5 26.6 21.5C25.5 16.5 23.3 13 19.8 10C20.3 17 17.2 22.5 14 27.5C12.8 24.6 11.3 22.6 8.8 21C9.3 28.5 5 34 5 42C5 54 17 61 32 61C43 49 28 43 30 33C31 25 37 18 35.5 9Z"/>
+  <path fill="#1a0b07" d="M35.4 5C37 19 23.5 24.5 24.7 34.2C25.7 43.5 37.5 47.5 31 62.5C45.5 50 34.3 42.3 35.3 33.2C36.2 25.5 40.3 19 35.4 5Z"/>
+  <path fill="#fff1c8" d="M35.9 13C36.2 20.5 26.5 26 27.3 34C28.2 42 38.2 46 35 55.5C41.3 48 31.7 41.5 32.7 33C33.5 26.5 37.6 20.5 35.9 13Z"/>
+</svg>

@@ -1,0 +1,29 @@
+import { soften } from '../scene/stage.js'
+
+// What the pictures of the theatre are painted on.
+const maker =
+  (kind) =>
+  (name = '', ...parts) => {
+    const element = document.createElement(kind)
+    element.className = name
+    element.append(...parts)
+    return element
+  }
+export const newCanvas = maker('canvas')
+export const newGroup = maker('div')
+export const lay = ({ style }, left, top, width, height) =>
+  Object.assign(style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' })
+// Gives a canvas the size of a part of a picture and returns its brush, which measures in the units of that
+// picture. Without a part it is laid over the whole window.
+export function spread(canvas, density, left = 0, top = 0, width = innerWidth, height = innerHeight) {
+  canvas.width = Math.ceil(width * density)
+  canvas.height = Math.ceil(height * density)
+  lay(canvas, left, top, width, height)
+  const brush = canvas.getContext('2d')
+  brush.setTransform(density, 0, 0, density, -left * density, -top * density)
+  return brush
+}
+export const softer = (canvas) => soften(soften(canvas, 2), 1)
+export const between = (least, value, most) => Math.min(most, Math.max(least, value))
+// Random numbers that are the same every time.
+export const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647

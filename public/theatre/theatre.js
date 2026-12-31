@@ -1,123 +1,186 @@
-import { cutSheet, paintScreen, soften, moods } from '../scene/stage.js'
-import { puppet } from '../puppet/puppet.js'
-import { mix } from '../scene/leather.js'
+import { moods, paintScreen } from '../scene/stage.js'
+import { ink } from '../scene/leather.js'
+import { threads } from './cloth.js'
+import { paintArch, paintProscenium } from './frame.js'
+import { animateTitle, audience, figures, paintTitle, solids } from './title.js'
+import { between, newCanvas, softer, spread } from './layers.js'
 
-// The stage behind every page: a lit cloth in a frame of black hide, and on the menu the two dragons.
-const canvas = document.querySelector('#scenery')
-const pen = canvas.getContext('2d')
-const [, moon] = moods
-const hours = { menu: moods[0], map: moods[0], room: moon, play: moods[0] }
-let page = 'menu'
-let sheets = null
-const wide = () => innerWidth
-const tall = () => innerHeight
+// The theatre behind every page. From the lamp to the eye: the cloth with its light, the figures on it, the
+// shadows of a page that comes or goes, the black hide around the cloth, the audience, and in front of them
+// the page itself.
+const find = (id) => document.getElementById(id)
+const [scenery, main, field, game] = ['scenery', 'main', 'playfield', 'game'].map(find)
+const [hud, dialog] = ['hud', 'dialog'].map(find)
+// Two of each, because one page is laid over the other.
+const cloths = [newCanvas('cloth'), newCanvas('cloth')]
+const shadows = [newCanvas('shadow'), newCanvas('shadow')]
+const frames = [newCanvas('frame'), newCanvas('frame')]
+scenery.append(...cloths, figures, ...shadows, ...frames, audience)
 
-// An arch of many lobes, as over the gates of old gardens. Everything outside it is hide.
-function frame(brush, width, height) {
-  const side = Math.max(14, Math.min(58, width * 0.04))
-  const foot = height - Math.max(26, Math.min(108, height * 0.12))
-  const high = height * 0.41
-  const cusps = [
-    [0, 1],
-    [0.05, 0.69],
-    [0.15, 0.46],
-    [0.3, 0.3],
-    [0.47, 0.2],
-    [0.68, 0.13],
-    [1, 0],
-  ]
-  const half = width / 2 - side
-  const top = Math.max(10, height * 0.03)
-  const at = ([across, down], sign) => [width / 2 - sign * half * (1 - across), top + (high - top) * down]
-  brush.beginPath()
-  brush.rect(0, 0, width, height)
-  for (const sign of [1, -1]) {
-    const points = cusps.map((cusp) => at(cusp, sign))
-    if (sign < 0) points.reverse()
-    if (sign > 0) {
-      brush.moveTo(points[0][0], foot)
-      brush.lineTo(...points[0])
-    }
-    for (let index = 1; index < points.length; index++) {
-      const [one, other] = [points[index - 1], points[index]]
-      const [low, up] = sign > 0 ? [one, other] : [other, one]
-      const last = up[0] === width / 2
-      const bend = last
-        ? [up[0] - sign * half * 0.11, low[1] - 6]
-        : [low[0] + (up[0] - low[0]) * 0.12, up[1] + (low[1] - up[1]) * 0.12]
-      brush.quadraticCurveTo(...bend, ...other)
-    }
-  }
-  brush.lineTo(width - side, foot)
-  brush.closePath()
-  brush.fill('evenodd')
-  return { side, foot }
+let page = ''
+let current = 0
+// The opening of the stage in points of the window: its posts, the tip of the arch, where the arch springs
+// from the posts, and the board below.
+function measure() {
+  const [width, height] = [innerWidth, innerHeight]
+  const { paddingTop, paddingRight, paddingBottom, paddingLeft } = getComputedStyle(scenery)
+  const [over, right, under, left] = [paddingTop, paddingRight, paddingBottom, paddingLeft].map(parseFloat)
+  const title = page === 'menu'
+  const side = Math.max(left, right) + between(22, width * 0.04, 64)
+  const tip = over + between(9, height * 0.027, 40)
+  // On the map the board carries the explanations.
+  const foot = height - Math.max(under + 6, between(title ? 18 : 36, height * 0.06, 80))
+  return { width, height, side, tip, foot, spring: tip + (foot - tip) * (title ? 0.54 : 0.3) }
 }
-function halo(left, top, size, core, rim, strength) {
-  const light = pen.createRadialGradient(left, top, 0, left, top, size)
-  for (let step = 0; step <= 16; step++) {
-    const reach = step / 16
-    const amount = Math.round(255 * strength * (1 - reach) ** 2 * (1 + 2 * reach))
-    light.addColorStop(reach, mix(core, rim, Math.min(1, reach * 1.6)) + amount.toString(16).padStart(2, '0'))
-  }
-  pen.fillStyle = light
-  pen.fillRect(left - size, top - size, 2 * size, 2 * size)
-}
-function draw() {
-  const [width, height] = [wide(), tall()]
-  const density = Math.min(2, devicePixelRatio || 1)
-  canvas.width = width * density
-  canvas.height = height * density
-  pen.setTransform(density, 0, 0, density, 0, 0)
-  const mood = hours[page]
-  paintScreen(pen, density, mood, width, height)
-  let place
-  sheets = cutSheet(width, height, (brush) => (place = frame(brush, width, height)), density, {
-    ...mood,
-    largest: 46,
-    slack: 0.2,
-  })
-  const size = height * 0.37
+const sharpness = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(9e6 / (innerWidth * innerHeight)))
+// The hide stays whole behind the round buttons.
+const corners = () =>
+  [...main.querySelectorAll('.corner button')].map((button) => button.getBoundingClientRect())
+
+const hours = { map: moods[3], room: moods[1], play: moods[0] }
+// The colours of the light at the edge of the hide and in its cuts, from left to right.
+function tones() {
   if (page === 'menu')
-    for (const role of [0, 1])
-      halo(
-        role ? width * 0.77 : width * 0.23,
-        place.foot - size * 0.42,
-        size * 1.3,
-        role ? '#e9fcf8' : '#ffeaa6',
-        role ? '#74cbe2' : '#ff9a3a',
-        0.9,
-      )
-  pen.globalAlpha = 0.5
-  pen.drawImage(soften(sheets.sheet, 3), 0, 4, width, height)
-  pen.globalAlpha = 1
-  pen.drawImage(sheets.sheet, 0, 0, width, height)
-  if (page !== 'menu') return
-  const stand = {
-    left: 0,
-    top: 0,
-    velocity: 0,
-    horizontal: 0,
-    distance: 0,
-    grounded: true,
-    strain: 0,
-    landing: 0,
-    bump: 0,
-    load: 0,
-    slope: 0,
-    sliding: false,
-  }
-  for (const role of [0, 1]) {
-    pen.save()
-    pen.translate(role ? width * 0.77 : width * 0.23, place.foot + 1)
-    pen.scale(size / 62, size / 62)
-    puppet(pen, { ...stand, face: role ? -1 : 1 }, role, 1)
-    pen.restore()
-  }
+    return {
+      rim: ['#b4501a', '#b98a58', '#23759c'],
+      shine: ['#ff9f3e', '#ffd080', '#fff1cf', '#a9e3e2', '#3fa6d2'],
+    }
+  const [heart, near, far] = hours[page].light.map(([, color]) => color)
+  return { rim: [far, near, far], shine: [far, near, heart, near, far] }
 }
+// Where a panel has something to say the lamp is turned down.
+function dim(brush, { width, height }) {
+  const [across, down] = [width / 2, height / 2]
+  const night = brush.createRadialGradient(across, down, height * 0.3, across, down, width * 0.62)
+  night.addColorStop(0, '#0a142c00')
+  night.addColorStop(1, '#0a142cd0')
+  brush.fillStyle = night
+  brush.fillRect(0, 0, width, height)
+}
+function paint() {
+  // The window can change before the first page is there.
+  if (!page) return
+  const stage = measure()
+  const { width, height } = stage
+  const density = sharpness()
+  const cloth = spread(cloths[current], 0.5)
+  if (page === 'menu') paintTitle(cloth, stage, density)
+  else paintScreen(cloth, 0.5, hours[page], width, height)
+  if (page === 'room') dim(cloth, stage)
+  const frame = spread(frames[current], density)
+  if (page === 'play') paintProscenium(frame, stage, game.getBoundingClientRect())
+  else {
+    threads(frame, density, width, height)
+    paintArch(frame, stage, tones(), corners())
+  }
+  figures.hidden = audience.hidden = page !== 'menu'
+  for (const pair of [cloths, frames])
+    pair.forEach((canvas, index) => canvas.classList.toggle('on', index === current))
+}
+
+// What is covered or gone needs no memory.
+function release() {
+  const covered = [cloths[current ^ 1], frames[current ^ 1]]
+  for (const canvas of page === 'menu' ? covered : [...covered, ...solids]) canvas.width = 0
+}
+
+// Only the title is alive, and only while somebody can see it.
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+let beat = 0
+function live(now) {
+  beat = requestAnimationFrame(live)
+  if (!dialog.open) animateTitle(now / 1000)
+}
+function wake() {
+  cancelAnimationFrame(beat)
+  if (page === 'menu' && !document.hidden && !still.matches) beat = requestAnimationFrame(live)
+}
+still.addEventListener('change', wake)
+document.addEventListener('visibilitychange', () => {
+  // Some browsers drop the pictures of a page that nobody looks at.
+  if (!document.hidden) paint()
+  wake()
+})
+
+// A page is changed the way a figure is: on its way from the lamp to the cloth its shadow goes from large,
+// soft and pale to sharp and dark. The page that leaves goes the same way back.
+function castShadow(canvas) {
+  const sheet = newCanvas()
+  const pen = spread(sheet, 0.25)
+  pen.imageSmoothingQuality = 'high'
+  for (const picture of page === 'menu' ? solids : page === 'play' ? [game] : []) {
+    const { left, top, width, height } = picture.getBoundingClientRect()
+    if (width) pen.drawImage(picture, left, top, width, height)
+  }
+  // What can be pressed or read is a piece of black hide.
+  pen.fillStyle = ink
+  pen.beginPath()
+  for (const part of main.querySelectorAll('button, .panel')) {
+    const { left, top, width, height } = part.getBoundingClientRect()
+    pen.roundRect(left, top, width, height, Math.min(width, height, 90) / 2)
+  }
+  pen.fill()
+  spread(canvas, 0.25).drawImage(softer(sheet), 0, 0, innerWidth, innerHeight)
+}
+const motions = []
+// Everything has to stand still to be measured.
+function settle() {
+  for (const motion of motions.splice(0)) motion.cancel()
+}
+// The same way for the shadow and for what throws it, only that one fades while the other becomes clear.
+const travel = (...strengths) => [
+  { transform: 'scale(1.6)', opacity: strengths[0] },
+  { transform: 'scale(1.1)', opacity: strengths[1], offset: 0.65 },
+  { transform: 'none', opacity: strengths[2] },
+]
+function change(duration) {
+  const move = (element, steps, easing, time = duration) => {
+    motions.push(element.animate(steps, { duration: time, easing }))
+    return motions.at(-1)
+  }
+  const leaving = [
+    { transform: 'none', opacity: 0.9 },
+    { transform: 'scale(1.6)', opacity: 0 },
+  ]
+  move(shadows[0], leaving, 'ease-in', duration * 0.75)
+  move(shadows[1], travel(0, 0.85, 0), 'ease-out').onfinish = release
+  for (const element of [figures, audience]) move(element, travel(0, 0.2, 1), 'ease-out')
+  // What can be pressed or played stands in its place from the first moment: there only the shadow travels.
+  const appearing = [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }]
+  for (const element of [main, field, hud]) move(element, appearing, 'linear')
+}
+
+let resized = 0
+addEventListener('resize', () => {
+  cancelAnimationFrame(resized)
+  resized = requestAnimationFrame(() => {
+    settle()
+    paint()
+    release()
+  })
+})
+let shown = ''
 export function setPage(name) {
-  if (name === page && sheets) return
-  page = name in hours ? name : 'room'
-  draw()
+  if (name === shown) return
+  if (shown) castShadow(shadows[0])
+  const duration = shown ? 420 : 700
+  shown = name
+  // The caller puts the content of the page in its place first.
+  queueMicrotask(() => {
+    settle()
+    const next = name === 'menu' || name in hours ? name : 'room'
+    if (next !== page) {
+      page = next
+      current ^= 1
+      paint()
+      wake()
+    }
+    if (still.matches) return release()
+    // The first picture of a level is only painted within the next frame.
+    if (page === 'play') requestAnimationFrame(() => castShadow(shadows[1]))
+    else castShadow(shadows[1])
+    change(duration)
+  })
 }
-addEventListener('resize', draw)
+// The hide of the frame, for light that has to stay behind it.
+export const frameSheet = () => frames[current]
