@@ -2,6 +2,7 @@ import { puppet, dressing } from './puppet/puppet.js'
 import { between, blank, smooth } from './scene/basics.js'
 import { grid, clearBench, glow } from './scene/leather.js'
 import { paintOnReturn, isEmptied } from './scene/renew.js'
+import { sign } from './scene/signs.js'
 import { sceneWidth, sceneHeight, basinDepth } from './scene/outline.js'
 import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, layScenery } from './scene/stage.js'
 import { scenery } from './scenery/scenery.js'
@@ -119,7 +120,11 @@ function* cutting(level, content, rough) {
   }
   for (const slope of level.slopes || []) ice(knife, slope)
   for (const spot of level.seesaws || []) trestle(knife, level, spot)
-  for (const role of [0, 1]) yield* dressing(role, grid.density)
+  for (const role of [0, 1]) {
+    yield* dressing(role, grid.density)
+    sign(role)
+    yield
+  }
   // A gate that hangs in the air has no sill.
   const sills = level.gates.map(({ left, top }) => inside(left, top + 4))
   const wet = (level.platforms || []).map((shaft) => shaft.pool === undefined && drowned(level, shaft))
