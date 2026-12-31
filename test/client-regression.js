@@ -213,6 +213,26 @@ const scenarios = {
     )
     assert.deepEqual(heard, Array(6).fill([1, 1]))
   },
+  'the page that says it is connecting comes only over a slow line': async () => {
+    for (const [delay, expected] of [
+      [40, false],
+      [450, true],
+    ]) {
+      const page = await open({ delay })
+      await page.evaluate(() => {
+        window.told = false
+        const watch = () =>
+          (window.told ||= document.querySelector('#main').innerText.includes('Bağlanılıyor'))
+        new MutationObserver(watch).observe(document.querySelector('#main'), { childList: true })
+      })
+      await invite(page)
+      assert.equal(await page.evaluate(() => window.told), expected)
+      // Whatever was asleep during the wait can be pressed again.
+      await click(page, 'cancel')
+      await click(page, 'stone1')
+      await visible(page, 'dialog [data-action=invite1]')
+    }
+  },
   'a key held through a restart keeps moving, on one keyboard': async () => {
     const page = await open()
     await playHere(page)

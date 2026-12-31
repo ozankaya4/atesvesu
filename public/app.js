@@ -87,7 +87,8 @@ let screen,
   localKeys = 0,
   sequence = 0,
   audio,
-  toastTimer
+  toastTimer,
+  slow
 let frame,
   effects,
   readyAt = 0,
@@ -223,6 +224,7 @@ function display(name, content = '') {
   screen = name
   document.body.className = name === 'map' ? 'map' : name === 'menu' || name === 'play' ? '' : 'dim'
   setPage(name, room ? room.level : name === 'invite' && selected)
+  main.inert = dialog.inert = false
   main.hidden = name === 'play'
   main.innerHTML = content
   hud.hidden = field.hidden = name !== 'play'
@@ -272,6 +274,7 @@ function command(data) {
   }
 }
 function forget() {
+  clearTimeout(slow)
   clearTimeout(rejoin)
   save('seat', null, 'sessionStorage')
   const active = socket
@@ -310,6 +313,7 @@ function connect(packet) {
   connection.onmessage = (event) => {
     if (socket !== connection) return
     const message = JSON.parse(event.data)
+    clearTimeout(slow)
     silent = 0
     if (message.type === 'pong') {
       answers = true
@@ -341,6 +345,7 @@ function connect(packet) {
   function lost(code) {
     if (socket !== connection) return
     socket = null
+    clearTimeout(slow)
     clearTimeout(rejoin)
     if (code === 4001 || attempt >= 16) {
       forget()
@@ -403,7 +408,9 @@ function openRoom(packet) {
   attempt = 0
   // The same for every new try, so that the server knows who has come back.
   packet.ticket = String(crypto.getRandomValues(new Uint32Array(6)))
-  pending('Bağlanılıyor…')
+  // Over most lines the answer is there before anybody could read this. Until then nothing can be pressed twice.
+  main.inert = dialog.inert = true
+  slow = setTimeout(() => pending('Bağlanılıyor…'), 400)
   connect(packet)
 }
 function showRoom(message) {
