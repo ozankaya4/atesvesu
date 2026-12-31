@@ -587,10 +587,11 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
   font-size: clamp(28px, 7vmin, 46px);
   touch-action: none;
 }
+/* A puppet may stand behind a button, so it lets some of the light through. */
 #pad button::before {
   content: "";
   position: absolute;
-  inset: -6%;
+  inset: -20%;
   z-index: -1;
   background: url(art/thumb.svg) center / 100%;
   rotate: var(--way, 0deg);
@@ -611,6 +612,7 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
 }
 #pad .pressed::before {
   background-image: url(art/thumb-lit.svg);
+  opacity: 0.86;
 }
 @media (pointer: coarse), (max-width: 700px) {
   #pad {
