@@ -152,18 +152,18 @@ export const plays = {
     // He cannot wait and goes head over heels. She lets him land first, then she leaps higher, and bows lower.
     [
       play(
-        look('0 friend, .25 seal, 1.6 us, 3 friend, 3.9 us'),
+        look('0 friend, .25 seal, 1.6 friend, 2.1 us, 3.5 friend, 4.4 us'),
         leap(0.05, { air: 0.76, over: -1 }),
-        bow(1.86, { stay: 0.42, pace: 0.92 }),
-        laugh(3.55),
-        leap(4.5, { air: 0.32, gather: 0.24, hard: 0.7 }),
+        bow(2.08, { stay: 0.72, pace: 0.92 }),
+        laugh(4.02),
+        leap(4.95, { air: 0.32, gather: 0.24, hard: 0.7 }),
       ),
       play(
-        look('0 friend, 1 us, 2.4 us, 4.6 friend'),
+        look('0 friend, 1 us, 4.4 friend, 6 us'),
         wonder(0.55, 0.8, 0.5),
         leap(0.72, { air: 0.9, gather: 0.56, round: 1, hard: 1.2 }),
-        bow(2.72, { stay: 0.7, pace: 1.1 }),
-        nod(5, 0.6),
+        bow(2.44, { stay: 0.86, pace: 1.12 }),
+        nod(5.1, 0.6),
       ),
     ],
     // This time she rolls over, and his mouth stays open. He wants that, too, turns too often, and is dizzy.
