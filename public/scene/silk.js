@@ -277,8 +277,9 @@ function whole(brush, pool, layer, path) {
 }
 // The edge of the front strip lies this deep in the hollow.
 const edge = 6.4
+const calmly = matchMedia('(prefers-reduced-motion: reduce)')
 // Pools side by side show different stretches of the strips, and not at the same moment.
-const own = ({ left, top }, time) => [left * 0.83 + top * 0.1, time + left * 0.013]
+const own = ({ left, top }, time) => [left * 0.83 + top * 0.1, (calmly.matches ? 5 : time) + left * 0.013]
 export function silkBehind(brush, pool, now) {
   const { role, width } = pool
   const [shift, time] = own(pool, now)
@@ -408,11 +409,11 @@ const bubble = () =>
   })
 const fling = { root: 0.8, peak: 0.2, round: 1 }
 const sprayed = [
-  ['-7.9,-2.8 -4.1,-1.5', 2.4, fling],
-  ['-5.8,-9.8 -2.6,-4.5', 3.6, fling],
-  ['0.7,-9.4 0.5,-6.4', 2, fling],
-  ['7,-9.8 3.3,-4.6', 3, fling],
-  ['8.8,-2.7 4,-1.2', 3.2, fling],
+  ['-9.6,-1.4 -5.4,-1', 2.2, fling],
+  ['-5.6,-9.4 -2.8,-4.6', 3.5, fling],
+  ['2.4,-11.2 1.5,-7.4', 2.4, fling],
+  ['8,-6.4 4.2,-3.4', 3.1, fling],
+  ['10.6,0.8 7.6,0.4', 1.8, fling],
 ]
 const drops = () =>
   piece('burst', -13, -13, 26, 26, (pen) => {
@@ -435,7 +436,7 @@ export function silkLight(brush, { left, top, width, role }) {
 
 // Scraps of silk fly up where somebody drops into a pool or climbs out of it.
 const scraps = [
-  ['0.8,4.6 -1.6,-0.2 0.9,-4.6 -0.9,-9.6', 6.8, { root: 0.72, sharp: 1.2, round: 1 }],
+  ['-0.6,6.4 1.7,1.4 -1.2,-3.4 1.4,-10', 6, { root: 0.12, peak: 0.36, sharp: 1.5 }],
   ['-0.4,2 0.8,-2.6 -1.4,-8.6', 9, { root: 0.86, peak: 0.16, sharp: 1.5, round: 1 }],
   ['0,1.6 0.6,-2 -0.4,-6.6', 9.6, { root: 0.9, peak: 0.24, sharp: 0.8, round: 1 }],
 ]
@@ -458,7 +459,7 @@ export function splash(brush, { left, top, role, born, out }, time) {
     // They fly with their heavy end ahead.
     brush.rotate(Math.atan2(-across, age * 208 - rise))
     brush.scale(size, size)
-    put(brush, scrap(role, place % 3 ? 'mid' : 'back'))
+    put(brush, scrap(role, place % 4 < 2 ? 'mid' : 'back'))
     brush.restore()
   }
   brush.restore()
