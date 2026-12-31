@@ -929,10 +929,20 @@ const scenarios = {
       [844, 390],
       [667, 330],
       [600, 900],
+      [568, 320],
+      [390, 844],
     ]) {
       const page = await openWith(plainLevel('duo', [82, 162]), { viewport: { width, height } })
       await playHere(page)
       await visible(page, '.seal')
+      const broken = await page.evaluate(() => {
+        const { width, height } = document.querySelector('.seal').getBoundingClientRect()
+        const lines = [...document.querySelectorAll('.score span')].map(
+          (part) => part.offsetHeight / parseFloat(getComputedStyle(part).fontSize),
+        )
+        return Math.abs(width - height) > 0.5 || Math.max(...lines) > 1.7
+      })
+      assert.ok(!broken, `${width}x${height}: the seal is not round, or a sign has left its number`)
       const free = await page.evaluate(() => {
         const circle = document.querySelector('.seal').getBoundingClientRect()
         const middle = [circle.left + circle.width / 2, circle.top + circle.height / 2]
