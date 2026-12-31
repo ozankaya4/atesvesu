@@ -24,13 +24,31 @@ export function spread(canvas, density, left = 0, top = 0, width = innerWidth, h
   return brush
 }
 // Calls back at once and then whenever the window changes, also when a phone gives the page the room beside its
-// camera: an iPhone does that a moment after the start, and no event of the window tells.
+// camera: an iPhone does that a moment after the start, and no event of the window tells. Nor does one tell that the
+// window was moved to a sharper screen. A query only says that its own sharpness has ended, so each one asks anew.
 export function onSize(change) {
   const sizes = new ResizeObserver(change)
   sizes.observe(document.body)
   sizes.observe(document.getElementById('scenery'))
-  return sizes
+  let screen
+  const watch = () => {
+    screen = matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
+    screen.addEventListener('change', moved, { once: true })
+  }
+  function moved() {
+    watch()
+    change()
+  }
+  watch()
+  return {
+    disconnect() {
+      sizes.disconnect()
+      screen.removeEventListener('change', moved)
+    },
+  }
 }
+// Pixels for one point of the window. On a very large window the hide is a little less sharp, so that it stays quick.
+export const sharpness = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(9e6 / (innerWidth * innerHeight)))
 export const softer = (canvas) => soften(soften(canvas, 2), 1)
 export const between = (least, value, most) => Math.min(most, Math.max(least, value))
 // Random numbers that are the same every time.

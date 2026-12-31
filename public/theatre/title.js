@@ -233,6 +233,10 @@ addEventListener('pointermove', ({ clientX, clientY, pointerType }) => {
   if (pointerType === 'mouse') aim = [(clientX / innerWidth) * 2 - 1, (clientY / innerHeight) * 2 - 1]
 })
 const lean = [0, 0]
+// The way that is left to a goal becomes shorter by the same share in the same time, however many pictures there are.
+let passed = 0
+let before = 0
+const near = (haste) => 1 - Math.exp(-haste * passed)
 // Several slow waves laid over each other never look like a machine. The result is between -1 and 1.
 const wave = (time, ...speeds) =>
   speeds.reduce((sum, speed, index) => sum + Math.sin(time * speed + index * 1.7), 0) / speeds.length
@@ -257,14 +261,16 @@ function flyMoth(time) {
   return (Math.atan2(down, Math.abs(across) + 90 * scale) + 0.25) * Math.min(1, (1 - far) * 2)
 }
 export function animateTitle(time) {
+  passed = between(0, time - before, 0.1)
+  before = time
   for (const role of [0, 1]) paintDragon(role, time)
-  lean.forEach((value, axis) => (lean[axis] += (aim[axis] - value) * 0.05))
+  lean.forEach((value, axis) => (lean[axis] += (aim[axis] - value) * near(3.1)))
   const across = (lean[0] * 0.012 + wave(time, 0.53, 0.31) * 0.004) * place.width
   const down = (lean[1] * 0.006 + wave(time, 0.41, 0.67) * 0.002) * place.width
   giants.style.transform = `translate(${-across}px, ${-down}px)`
   glows[0].style.opacity = 0.5 + 0.22 * wave(time, 2.3, 5.1, 9.7)
   glows[1].style.opacity = 0.5 + 0.22 * wave(time, 0.9, 1.4)
-  const step = (flyMoth(time) - gaze) * 0.08
+  const step = (flyMoth(time) - gaze) * near(5)
   gaze += step
   const flick = Math.max(0, Math.sin(time * 5.2)) * Math.max(0, Math.sin(time * 0.61)) ** 12
   if (Math.abs(step) > 0.0003 || flick > 0.01) paintCat(flick)
