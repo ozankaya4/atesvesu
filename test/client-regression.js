@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { once } from 'node:events'
 import { setTimeout as wait } from 'node:timers/promises'
 import { createGame } from '../server.js'
@@ -12,6 +13,14 @@ app.http.listen(0, '127.0.0.1')
 await once(app.http, 'listening')
 const origin = 'http://127.0.0.1:' + app.http.address().port
 const browser = await chromium.launch()
+// Whatever a scenario opens is closed after it, or its pages would go on playing beside all the others.
+const opened = new AsyncLocalStorage()
+const newContext = browser.newContext.bind(browser)
+browser.newContext = async (options) => {
+  const context = await newContext(options)
+  opened.getStore().push(context)
+  return context
+}
 // A sheet on its way back to the lamp no longer counts.
 const button = (page, action) => page.locator(`[data-action="${action}"]:visible:not(.leaving *)`)
 const click = (page, action) => button(page, action).click()
@@ -1148,13 +1157,15 @@ await Promise.all(
   Array.from({ length: 3 }, async () => {
     while (pending.length) {
       const [name, run] = pending.shift()
+      const contexts = []
       try {
-        await run()
+        await opened.run(contexts, run)
         console.log('✓ ' + name)
       } catch (error) {
         failed++
         console.log('✗ ' + name + '\n  ' + error.message.split('\n').slice(0, 14).join('\n  '))
       }
+      await Promise.all(contexts.map((context) => context.close()))
     }
   }),
 )
