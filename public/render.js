@@ -159,6 +159,7 @@ function follow(level, rough) {
 const later = window.requestIdleCallback || ((work) => requestAnimationFrame(() => setTimeout(work)))
 // Cuts the sheet of a level while there is time for it, so that the level opens at once.
 export function prepare(level) {
+  sharpen()
   const content = JSON.stringify(level)
   if (scene?.content === content || coming?.content === content) return
   release(coming?.scene)
@@ -193,12 +194,31 @@ paintOnReturn(() => {
   else if (coming && !coming.scene) coming = null
   if (awaited) prepare(awaited)
 })
+// Without a graphics card a computer may be too slow for a very sharp scene. When the pictures of a level come later
+// than those of a page at rest for three seconds, the next level is painted less sharp. A phone that saves power is
+// slow at rest, too.
+let sharpest = 8
+const pace = { playing: false, last: 0, since: 0, frames: 0, slow: 0, rest: Infinity }
+export function watchPace(now, playing) {
+  const passed = now - pace.last
+  pace.last = now
+  if (playing !== pace.playing || passed > 200) return Object.assign(pace, { playing, since: now, frames: 0 })
+  if (++pace.frames < 60) return
+  const mean = (now - pace.since) / pace.frames
+  Object.assign(pace, { since: now, frames: 0 })
+  if (!playing) pace.rest = Math.min(pace.rest, mean)
+  else if (mean < pace.rest * 1.25 || pace.rest === Infinity) pace.slow = 0
+  else if (++pace.slow === 3) {
+    pace.slow = 0
+    sharpest = Math.max(4, grid.density * 4 - 2)
+  }
+}
 // The scene becomes as sharp as this window can show it, held sideways: more would only cost memory and time. Too
 // sharp by one step does no harm, so a bar of the browser that comes and goes changes nothing.
 export function sharpen(slack = 1) {
   const [short, long] = [innerWidth, innerHeight].sort((one, other) => one - other)
   const pixels = Math.min(long, (short * sceneWidth) / sceneHeight) * devicePixelRatio
-  const steps = Math.min(8, Math.max(4, Math.ceil((pixels / sceneWidth) * 4)))
+  const steps = Math.min(sharpest, Math.max(4, Math.ceil((pixels / sceneWidth) * 4)))
   const surplus = grid.density * 4 - steps
   if (surplus >= 0 && surplus <= slack) return
   grid.density = steps / 4
@@ -452,7 +472,10 @@ const arrival = 0.55
 const calmly = matchMedia('(prefers-reduced-motion: reduce)')
 // Null while no scene arrives, 0 until its first frame, then the time of that frame.
 let arrived = null
-export const arrive = () => (arrived = calmly.matches ? null : 0)
+export function arrive() {
+  sharpen()
+  arrived = calmly.matches ? null : 0
+}
 function zoom(amount) {
   const [middle, height] = [sceneWidth / 2, sceneHeight * 0.52]
   brush.setTransform(grid.density, 0, 0, grid.density, 0, 0)

@@ -13,7 +13,7 @@ import {
   plateTravel,
 } from './physics.js'
 import { poolsAt } from './machines.js'
-import { render, arrive, prepare, sharpen } from './render.js'
+import { render, arrive, prepare, sharpen, watchPace } from './render.js'
 import { setPage } from './theatre/theatre.js'
 import { onSize } from './theatre/layers.js'
 import { Music, pieceFor } from './music.js'
@@ -529,9 +529,17 @@ function stepHidden() {
   if (screen === 'play' && frame && room.local) stepLocal(performance.now(), 65000)
 }
 setInterval(() => document.hidden && stepHidden(), 250)
+// A paused game stands still behind its sheet. The window may change meanwhile, so it is painted again now and then.
+let painted = 0
+let moment = 0
 function loop(stamp) {
   requestAnimationFrame(loop)
-  if (screen !== 'play' || !frame) return
+  const playing = screen === 'play' && !!frame
+  watchPace(stamp, playing)
+  if (!playing) return
+  if (!room.paused) moment = stamp
+  else if (stamp - painted < 250) return
+  painted = stamp
   const level = course(room.level),
     game = room.game
   let pose = frame
@@ -543,9 +551,9 @@ function loop(stamp) {
     frame = net.frame
     pose = net.pose(stamp)
   }
-  motionCues(game, level, stamp / 1000, pose.found)
+  motionCues(game, level, moment / 1000, pose.found)
   followMusic()
-  render(level, pose, room.local ? null : role, stamp / 1000, effects)
+  render(level, pose, room.local ? null : role, moment / 1000, effects)
   const { left, top, width } = field.firstElementChild.getBoundingClientRect()
   const point = width / 1200
   pad.reveal(
