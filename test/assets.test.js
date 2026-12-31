@@ -11,12 +11,12 @@ test('files are compressed once and revalidated without a second download', asyn
   await once(app.http, 'listening')
   const request = (path, headers = {}, method = 'GET') =>
     fetch('http://127.0.0.1:' + app.http.address().port + path, { method, headers })
-  for (const path of ['/', '/app.js', '/style.css', '/art/logo.svg', '/art/orbit.webp']) {
+  for (const path of ['/', '/app.js', '/style.css', '/art/icons.svg', '/art/rakkas-latin-400-normal.woff2']) {
     const source = readFileSync(new URL('../public' + (path === '/' ? '/index.html' : path), import.meta.url))
-    const picture = path.endsWith('.webp')
+    const dense = path.endsWith('.woff2')
     const first = await request(path, { 'Accept-Encoding': 'gzip' })
-    assert.equal(first.headers.get('content-encoding'), picture ? null : 'gzip')
-    if (!picture) assert.ok(Number(first.headers.get('content-length')) < source.length * 0.6)
+    assert.equal(first.headers.get('content-encoding'), dense ? null : 'gzip')
+    if (!dense) assert.ok(Number(first.headers.get('content-length')) < source.length * 0.6)
     assert.ok(Buffer.from(await first.arrayBuffer()).equals(source))
     const plain = await request(path, { 'Accept-Encoding': 'identity' })
     assert.equal(plain.headers.get('content-encoding'), null)

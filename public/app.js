@@ -13,7 +13,8 @@ import {
   plateTravel,
 } from './physics.js'
 import { poolsAt } from './machines.js'
-import { render, dust } from './render.js'
+import { render, arrive, prepare } from './render.js'
+import { setPage } from './theatre.js'
 import { Music, pieceFor } from './music.js'
 import { Netplay } from './netplay.js'
 import { Pad } from './pad.js'
@@ -72,7 +73,9 @@ if (Object.keys(scores).length && drawn < designs.length) {
 const keyboard = new SharedKeyboard()
 const music = new Music()
 let role = 0,
-  selected = 1
+  selected = 1,
+  // The level that is on the cloth.
+  shown = 0
 let screen,
   room,
   socket,
@@ -204,6 +207,7 @@ function close() {
 function display(name, content = '') {
   screen = name
   document.body.className = name === 'map' ? 'map' : name === 'menu' || name === 'play' ? '' : 'dim'
+  setPage(name)
   main.hidden = name === 'play'
   main.innerHTML = content
   hud.hidden = field.hidden = name !== 'play'
@@ -413,6 +417,8 @@ function showRoom(message) {
   }
   if (room.mode !== 'game') return
   if (!carry) release()
+  if (screen !== 'play' || shown !== room.level) arrive()
+  shown = room.level
   display('play')
   hud.innerHTML = `<div class="meter">${room.local ? icon('keyboard') : roleName(role) + ' ·'} ${room.level}. ${course(room.level).name}</div>
   <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
@@ -641,9 +647,10 @@ document.addEventListener('click', (event) => {
   if (!found) return
   const id = Number(found[2])
   if (room) command({ type: 'level', id })
-  else if (found[1] === 'stone')
+  else if (found[1] === 'stone') {
     modalView('level', view.levelDetails(id, scores[id], !touchOnly || keyboardSeen))
-  else if (found[1] === 'local') playLocal(id)
+    prepare(course(id))
+  } else if (found[1] === 'local') playLocal(id)
   else if (found[1] === 'match') openRoom({ type: 'match', level: id, scores, drawn: designs.length })
   else {
     selected = id
@@ -741,7 +748,6 @@ measure()
 window.addEventListener('storage', (event) => {
   if (event.key === 'av-scores') scores = cleanScores(load('scores', {}))
 })
-dust()
 requestAnimationFrame(loop)
 const key = load('seat', null, 'sessionStorage')
 window.addEventListener('hashchange', followInvite)

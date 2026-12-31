@@ -18,8 +18,7 @@ export function menu(audible, editorEnabled) {
     </div>
     <div class="corner right">${round('silence', audible ? 'Sesi kapat' : 'Sesi aç', audible ? 'volume-2' : 'volume-x')}${document.fullscreenEnabled ? round('full', 'Tam ekran', document.fullscreenElement ? 'minimize' : 'maximize') : ''}</div>
     <section class="menu">
-    <h1><img class="brand" src="/art/logo.svg" alt="Ateş ve Su"></h1>
-    <div class="caption">ORMAN TAPINAĞI</div>
+    <h1><img class="brand" src="/art/logo.webp" alt="Ateş ve Su"></h1>
     <div class="actions">
       ${button('map', 'Bölümler', 'map')}
       ${button('options', 'Ayarlar', 'settings', 'big alt')}

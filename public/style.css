@@ -46,7 +46,6 @@ body {
 body,
 main,
 #scenery,
-#motes,
 #playfield,
 #hud,
 #notice {
@@ -57,16 +56,9 @@ main,
   display: none !important;
 }
 #scenery {
-  background: url(art/orbit.webp) center/100% 100% no-repeat;
-  filter: saturate(1.06);
+  width: 100%;
+  height: 100%;
 }
-#scenery:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at center, #01232622 20%, transparent 52%, #02110d44 100%);
-}
-#motes,
 #notice {
   pointer-events: none;
   width: 100%;
