@@ -877,8 +877,13 @@ const scenarios = {
     page.on('request', (request) => asked.push(request.url().split('/').at(-1)))
     await page.goto(origin, { waitUntil: 'networkidle' })
     for (const name of ['sheet.svg', 'thumb-lit.svg']) assert.ok(asked.includes(name), name)
-    assert.ok(await page.evaluate(() => document.fonts.check('1em Rakkas', 'İğ')))
-    assert.ok(await page.evaluate(() => document.fonts.check('500 1em Alegreya Sans', 'ğ')))
+    for (const [font, letters] of [
+      ['1em Rakkas', 'İğ'],
+      ['500 1em Alegreya Sans', 'ğ'],
+    ])
+      await page.waitForFunction((wanted) => document.fonts.check(...wanted), [font, letters], {
+        timeout: 5000,
+      })
   },
   'a second visit downloads almost nothing': async () => {
     const page = await open()
