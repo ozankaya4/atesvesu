@@ -137,12 +137,12 @@ puppet-portrait canvas {
   .result .score {
     inset: 0 57% 0 0;
     gap: 0.4rem 1rem;
-    padding-left: 3.6rem;
+    padding-left: 4.1rem;
     font-size: 1.45rem;
   }
   .result .seal {
-    margin-inline: -1rem;
-    font-size: 3.6rem;
+    margin-inline: -1.5rem;
+    font-size: 3.9rem;
   }
 }
 /* players.js moves these every moment. */
