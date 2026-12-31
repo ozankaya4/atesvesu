@@ -189,56 +189,50 @@ export function simplify(loop, slack) {
   return loop.filter((point, index) => keep[index])
 }
 
-// The squared distance to the nearest open point, along one line at a time.
-const infinity = 1e12
-function spread(values, count, result, parabolas, borders) {
+// Along one row, from `from` to `to`: the squared distance to the nearest open point, when `steps` tells how far it is
+// in every column. Each column is a parabola, and only the lowest one at a place counts.
+function spread(steps, base, from, to, parabolas, borders, depth) {
   let last = -1
-  for (let place = 0; place < count; place++) {
-    if (values[place] >= infinity) continue
-    let border = -infinity
+  for (let place = from; place < to; place++) {
+    const rise = steps[base + place] ** 2 + place * place
+    let border = -Infinity
     while (last >= 0) {
       const rival = parabolas[last]
-      border = (values[place] + place * place - values[rival] - rival * rival) / (2 * place - 2 * rival)
+      border = (rise - steps[base + rival] ** 2 - rival * rival) / (2 * (place - rival))
       if (border > borders[last]) break
       last--
-      border = -infinity
+      border = -Infinity
     }
     last++
     parabolas[last] = place
     borders[last] = border
   }
-  if (last < 0) {
-    result.fill(infinity, 0, count)
-    return
-  }
   let current = 0
-  for (let place = 0; place < count; place++) {
+  for (let place = from; place < to; place++) {
     while (current < last && borders[current + 1] < place) current++
-    result[place] = (place - parabolas[current]) ** 2 + values[parabolas[current]]
+    const nearest = parabolas[current]
+    depth[base + place] = Math.min(99, Math.hypot(place - nearest, steps[base + nearest]))
   }
 }
+// How deep every point lies inside a shape, up to 99.
 export function depths(cover, width, height) {
   const cells = width * height
-  const field = new Float64Array(cells)
-  for (let cell = 0; cell < cells; cell++) field[cell] = cover[cell] > 127 ? infinity : 0
-  const longest = Math.max(width, height)
-  const line = new Float64Array(longest)
-  const result = new Float64Array(longest)
-  const parabolas = new Int32Array(longest)
-  const borders = new Float64Array(longest + 1)
-  for (let column = 0; column < width; column++) {
-    for (let row = 0; row < height; row++) line[row] = field[row * width + column]
-    spread(line, height, result, parabolas, borders)
-    for (let row = 0; row < height; row++) field[row * width + column] = result[row]
-  }
+  const steps = new Float32Array(cells)
+  for (let cell = 0; cell < cells; cell++)
+    if (cover[cell] > 127) steps[cell] = cell < width ? 1e4 : steps[cell - width] + 1
+  for (let cell = cells - width - 1; cell >= 0; cell--)
+    if (steps[cell] > steps[cell + width] + 1) steps[cell] = steps[cell + width] + 1
   const depth = new Float32Array(cells)
-  for (let row = 0; row < height; row++) {
-    const base = row * width
-    for (let column = 0; column < width; column++) line[column] = field[base + column]
-    spread(line, width, result, parabolas, borders)
-    for (let column = 0; column < width; column++)
-      depth[base + column] = Math.min(99, Math.sqrt(result[column]))
-  }
+  const parabolas = new Int32Array(width)
+  const borders = new Float64Array(width)
+  for (let base = 0; base < cells; base += width)
+    for (let column = 0; column < width; column++) {
+      if (!steps[base + column]) continue
+      const from = column
+      while (column < width && steps[base + column]) column++
+      // The open points at both ends of a stretch are nearer than anything beyond them.
+      spread(steps, base, Math.max(0, from - 1), Math.min(width, column + 1), parabolas, borders, depth)
+    }
   return depth
 }
 

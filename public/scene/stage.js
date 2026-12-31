@@ -1,4 +1,5 @@
 import { sceneWidth, sceneHeight, survey, paintStone, insideOf } from './outline.js'
+import { platformDepth } from '../machines.js'
 import { stitches, arrange, carve } from '../ornament/ornament.js'
 
 // The stage of the shadow play: a lamp, the cloth in front of it, and the leather between the two.
@@ -37,9 +38,9 @@ function weave(size) {
 function hide(size) {
   const canvas = blank(size, size)
   const pen = canvas.getContext('2d')
-  for (let spot = 0; spot < 260; spot++) {
-    const [left, top, radius] = [random() * size, random() * size, 3 + random() * 26]
-    const warm = random() > 0.45
+  // Hide is not equally thick everywhere: here and there a trace of light comes through.
+  for (let spot = 0; spot < 34; spot++) {
+    const [left, top, radius] = [random() * size, random() * size, 24 + random() * 60]
     for (const across of [-size, 0, size])
       for (const down of [-size, 0, size]) {
         const shade = pen.createRadialGradient(
@@ -50,15 +51,15 @@ function hide(size) {
           top + down,
           radius,
         )
-        shade.addColorStop(0, warm ? '#8a3c1430' : '#00000030')
-        shade.addColorStop(1, '#0000')
+        shade.addColorStop(0, spot % 2 ? '#7a34120e' : '#00000030')
+        shade.addColorStop(1, spot % 2 ? '#7a341200' : '#0000')
         pen.fillStyle = shade
         pen.fillRect(left + across - radius, top + down - radius, radius * 2, radius * 2)
       }
   }
-  for (let pore = 0; pore < 1500; pore++) {
-    pen.fillStyle = random() > 0.5 ? '#b3541c22' : '#0000002c'
-    pen.fillRect(random() * size, random() * size, 1 + random(), 1 + random())
+  for (let pore = 0; pore < 2600; pore++) {
+    pen.fillStyle = random() > 0.6 ? '#c0662a1a' : '#00000030'
+    pen.fillRect(random() * size, random() * size, 0.5 + random() * 0.7, 0.5 + random() * 0.7)
   }
   return canvas
 }
@@ -66,7 +67,6 @@ let cloth, skin
 
 // The colour of the lamp behind the cloth. Every branch of the tree has its own hour.
 const lampAt = [sceneWidth / 2, sceneHeight * 0.52]
-const usual = { small: 'lozenge', row: 'flower', block: 'sun', great: 'medallion' }
 export const moods = [
   {
     name: 'lamp',
@@ -78,7 +78,7 @@ export const moods = [
       [1, '#5c261a'],
     ],
     far: '#a85a2c',
-    shine: '#fff0c6',
+    shine: '#ffe6ae',
   },
   {
     name: 'moon',
@@ -102,7 +102,7 @@ export const moods = [
       [1, '#431b46'],
     ],
     far: '#9c4768',
-    shine: '#fff0dc',
+    shine: '#ffe3cf',
   },
   {
     name: 'dusk',
@@ -114,7 +114,7 @@ export const moods = [
       [1, '#221a45'],
     ],
     far: '#5b437f',
-    shine: '#ffeede',
+    shine: '#ffe4e0',
   },
   {
     name: 'ember',
@@ -126,9 +126,9 @@ export const moods = [
       [1, '#3f0d15'],
     ],
     far: '#9a2f1e',
-    shine: '#fff0c0',
+    shine: '#ffdf9c',
   },
-].map((mood) => ({ carried: 0.8, penumbra: 0.5, ornament: usual, ...mood }))
+].map((mood) => ({ carried: 0.8, penumbra: 0.5, ornament: mood.name, ...mood }))
 // Every branch of the tree has its own hour, and every level belongs to a branch.
 export const branches = [
   { from: 1, hour: 0 },
@@ -219,7 +219,7 @@ function traceLoops(pen, loops) {
 export function cutSheet(width, height, paint, density, set) {
   const plan = survey(width, height, paint, set.slack)
   const seams = set.seam === false ? [] : stitches(plan)
-  const figures = arrange(plan, seams, set.largest)
+  const figures = arrange(plan, seams, set)
   const sheet = blank(width * density, height * density)
   const pen = sheet.getContext('2d')
   pen.scale(density, density)
@@ -228,6 +228,9 @@ export function cutSheet(width, height, paint, density, set) {
     paint(pen, set.contour)
     pen.restore()
   }
+  const open = new Path2D()
+  const stay = new Path2D()
+  carve(open, stay, figures, seams, set.ornament)
   traceLoops(pen, plan.loops)
   pen.fillStyle = set.leather ? set.leather(pen) : ink
   pen.fill()
@@ -236,23 +239,21 @@ export function cutSheet(width, height, paint, density, set) {
   skin ||= hide(256)
   pen.fillStyle = pen.createPattern(skin, 'repeat')
   pen.fillRect(0, 0, width, height)
-  // Light creeps around the edge of the leather.
-  pen.lineWidth = 2.4
+  // Light creeps around every edge of the leather.
   pen.strokeStyle = set.rim || rim
+  pen.lineWidth = 2.4
   pen.stroke()
+  pen.lineWidth = 0.8
+  pen.stroke(open)
   pen.restore()
   const holes = blank(sheet.width, sheet.height)
   const knife = holes.getContext('2d')
   knife.scale(density, density)
-  knife.fillStyle = knife.strokeStyle = set.shine || '#fff0c6'
-  carve(knife, figures, set.ornament)
-  knife.lineWidth = 1.7
-  knife.lineCap = 'round'
-  knife.setLineDash([6.2, 4.4])
-  knife.beginPath()
-  for (const seam of seams)
-    seam.forEach(([left, top], index) => (index ? knife.lineTo(left, top) : knife.moveTo(left, top)))
-  knife.stroke()
+  knife.fillStyle = set.shine || '#fff0c6'
+  knife.fill(open)
+  knife.globalCompositeOperation = 'destination-out'
+  knife.fill(stay)
+  knife.globalCompositeOperation = 'source-over'
   pen.save()
   pen.setTransform(1, 0, 0, 1, 0, 0)
   pen.globalCompositeOperation = 'destination-out'
@@ -260,7 +261,7 @@ export function cutSheet(width, height, paint, density, set) {
   if (set.sparkle !== 0) {
     // Light falls straight through an opening and is brighter there than on the cloth.
     pen.globalCompositeOperation = 'destination-over'
-    pen.globalAlpha = set.sparkle || 0.4
+    pen.globalAlpha = set.sparkle || 0.6
     pen.drawImage(holes, 0, 0)
   }
   pen.restore()
@@ -275,5 +276,17 @@ export function cutPlain(level, hollows, density) {
   paintStone(pen, level, hollows)
   return { sheet, inside: () => false }
 }
-export const cutStage = (level, hollows, density, set) =>
-  cutSheet(sceneWidth, sceneHeight, (pen) => paintStone(pen, level, hollows), density, set)
+// The housing of a fan sits in the leather and hides what is behind it.
+const housing = ({ left, top, width, facing }) =>
+  facing ? [left - (facing > 0 ? 12 : 5), top, 17, width] : [left, top - 5, width, 17]
+// The way of a platform. Where it leads into the stone a slab slides over the leather.
+const slot = ({ left, top, width, travel, sideways }) => {
+  const [across, down] = sideways ? [travel, 0] : [0, travel]
+  const [from, upper] = [left + Math.min(0, across) - 3, top + Math.min(0, down) - 1]
+  return [from, upper, width + Math.abs(across) + 6, platformDepth + Math.abs(down) + 2]
+}
+export function cutStage(level, hollows, density, set) {
+  const covered = [...(level.fans || []).map(housing), ...(level.platforms || []).map(slot)]
+  const paint = (pen) => paintStone(pen, level, hollows)
+  return cutSheet(sceneWidth, sceneHeight, paint, density, { ...set, covered })
+}
