@@ -1,4 +1,4 @@
-import { piece, put, outlined, circle } from './leather.js'
+import { piece, put, circle } from './leather.js'
 import { basinDepth } from './outline.js'
 
 // Lava, water and poison are strips of dyed silk. Stagehands pull them back and forth, one behind the other,
@@ -32,109 +32,129 @@ export const dyes = [
     core: '#eefa9a',
   },
 ]
-// One wave of the upper edge, from (0, 0) to (period, 0).
+// One wave of the upper edge, from (0, 0) to (1, 0) and 1 high. Each strip has two kinds of them.
 const crests = [
-  // Tongues of fire.
-  (span, tall) =>
-    `C${span * 0.1} ${-tall * 0.2} ${span * 0.05} ${-tall * 0.7} ${span * 0.34} ${-tall}` +
-    `C${span * 0.3} ${-tall * 0.55} ${span * 0.52} ${-tall * 0.5} ${span * 0.56} ${-tall * 0.2}` +
-    `C${span * 0.66} ${-tall * 0.3} ${span * 0.62} ${-tall * 0.55} ${span * 0.8} ${-tall * 0.62}` +
-    `C${span * 0.76} ${-tall * 0.3} ${span * 0.94} ${-tall * 0.2} ${span} 0`,
-  // Breakers that curl over.
-  (span, tall) =>
-    `C${span * 0.3} 0 ${span * 0.3} ${-tall} ${span * 0.62} ${-tall}` +
-    `C${span * 0.86} ${-tall} ${span * 0.9} ${-tall * 0.45} ${span * 0.7} ${-tall * 0.36}` +
-    `C${span * 0.78} ${-tall * 0.62} ${span * 0.6} ${-tall * 0.7} ${span * 0.56} ${-tall * 0.42}` +
-    `C${span * 0.53} ${-tall * 0.1} ${span * 0.8} 0 ${span} 0`,
-  // Slow, thick ooze.
-  (span, tall) =>
-    `C${span * 0.16} 0 ${span * 0.16} ${-tall * 0.62} ${span * 0.36} ${-tall * 0.62}` +
-    `C${span * 0.56} ${-tall * 0.62} ${span * 0.52} ${-tall * 0.1} ${span * 0.68} ${-tall * 0.1}` +
-    `C${span * 0.8} ${-tall * 0.1} ${span * 0.86} 0 ${span} 0`,
+  [
+    // A tall tongue of fire with a small one in its lee, and one that licks up alone.
+    'M0 0C.1 -.2 .05 -.7 .34 -1C.3 -.55 .52 -.5 .56 -.2C.66 -.3 .62 -.55 .8 -.62C.76 -.3 .94 -.2 1 0',
+    'M0 0C.2 -.12 .3 -.3 .3 -.52C.46 -.42 .4 -.72 .66 -1C.62 -.62 .86 -.42 1 0',
+  ],
+  [
+    // A breaker that curls over, and a swell that does not break.
+    'M0 0C.3 0 .3 -1 .62 -1C.86 -1 .9 -.45 .7 -.36C.78 -.62 .6 -.7 .56 -.42C.53 -.1 .8 0 1 0',
+    'M0 0C.26 0 .34 -.86 .6 -.86C.78 -.86 .74 -.3 1 0',
+  ],
+  [
+    // Thick ooze, once as a lump that sinks and once as a slow back.
+    'M0 0C.16 0 .16 -.62 .36 -.62C.56 -.62 .52 -.1 .68 -.1C.8 -.1 .86 0 1 0',
+    'M0 0C.2 0 .24 -.5 .52 -.5C.8 -.5 .8 0 1 0',
+  ],
 ]
 const periods = [30, 34, 46]
 const tallness = { back: 10.5, mid: 8.5, front: 7 }
-const waves = 8
-function strip(role, layer) {
+// Width, height and kind of the waves of a strip. No two that follow each other are alike, and here and there one
+// lies low, as it does when cloth is pulled along by hand.
+const rhythm = [
+  [1.15, 1.18, 0],
+  [0.8, 0.62, 1],
+  [1, 0.95, 0],
+  [1.3, 1.32, 0],
+  [0.7, 0.42, 1],
+  [0.85, 0.82, 1],
+  [1.25, 1.08, 0],
+  [0.95, 0.5, 1],
+]
+const begins = { back: 0, mid: 3, front: 6 }
+function strip(role, layer, dark) {
   const period = periods[role]
-  return piece('silk ' + role + layer, 0, -14, period * waves, 60, (pen) => {
+  const length = period * rhythm.length
+  return piece('silk ' + role + layer + dark, 0, -20, length, 66, (pen) => {
     const look = dyes[role]
-    const edge = outlined((path) => {
-      for (let wave = -1; wave <= waves; wave++)
-        path.addPath(
-          new Path2D('M0 0' + crests[role](period, tallness[layer])),
-          new DOMMatrix().translate(wave * period, 0),
+    const edge = new Path2D()
+    const slits = new Path2D()
+    let left = 0
+    for (const place of rhythm.keys()) {
+      const [wide, tall, kind] = rhythm[(place + begins[layer]) % rhythm.length]
+      const span = wide * period
+      // The last wave runs on into the first one where the strip is repeated.
+      for (const across of [left - length, left, left + length])
+        edge.addPath(
+          new Path2D(crests[role][kind]),
+          new DOMMatrix([span, 0, 0, tall * tallness[layer], across, 0]),
         )
-    })
+      // Slits under the crest, long next to short.
+      for (const [middle, half, depth] of [
+        [0.3, 7 * wide, 4.6],
+        [0.74, 3.6 * tall, 6.4],
+      ]) {
+        const spot = left + middle * span
+        slits.moveTo(spot - half, depth)
+        slits.quadraticCurveTo(spot, depth - 3, spot + half, depth)
+        slits.quadraticCurveTo(spot, depth - 0.9, spot - half, depth)
+      }
+      left += span
+    }
     const body = new Path2D(edge)
-    body.rect(-period, -0.4, period * (waves + 2), 70)
-    pen.fillStyle = look[layer]
+    body.rect(-period, -0.4, length + 2 * period, 70)
+    pen.fillStyle = dark ? look.line : look[layer]
     pen.fill(body)
+    if (dark) return
     // Threads of the silk.
     pen.save()
     pen.clip(body)
     pen.globalAlpha = 0.16
     pen.fillStyle = look.shine
-    for (let thread = -12; thread < 46; thread += 2.2)
-      pen.fillRect(-period, thread, period * (waves + 2), 0.6)
+    for (let thread = -18; thread < 46; thread += 2.2) pen.fillRect(-period, thread, length + 2 * period, 0.6)
     pen.restore()
     pen.lineWidth = layer === 'front' ? 2 : 1.6
     pen.strokeStyle = look.line
     pen.stroke(edge)
     if (layer === 'back') return
-    // Slits under the crest, long next to short.
     pen.fillStyle = layer === 'front' ? look.mid : look.shine
-    pen.beginPath()
-    for (let wave = 0; wave <= waves; wave++)
-      for (const [middle, half, depth] of [
-        [0.3, 7, 4.6],
-        [0.74, 3.6, 6.4],
-      ]) {
-        const spot = (wave + middle) * period
-        pen.moveTo(spot - half, depth)
-        pen.quadraticCurveTo(spot, depth - 3, spot + half, depth)
-        pen.quadraticCurveTo(spot, depth - 0.9, spot - half, depth)
-      }
-    pen.fill()
+    pen.fill(slits)
   })
 }
-function row(brush, { left, width, top, role }, layer, drift, lift) {
-  const cloth = strip(role, layer)
-  const period = periods[role]
-  const shift = ((drift % period) + period) % period
-  for (let place = -shift; place < width; place += cloth.width) put(brush, cloth, left + place, top + lift)
+function row(brush, { left, width, top, role }, layer, dark, drift, lift) {
+  const cloth = strip(role, layer, dark)
+  const length = periods[role] * rhythm.length
+  // Pools side by side show different stretches of the strip.
+  const shift = (((drift + left * 1.7) % length) + length) % length
+  for (let place = -shift; place < width; place += length) put(brush, cloth, left + place, top + lift)
 }
-// The strips are gathered at both ends of the pool, so no wave is cut off in the open.
+// The strips are gathered at both ends of the pool, so no wave is cut off in the open. A darker strip that shows all
+// around is the fold.
 function gathered(brush, { left, top, width, depth = basinDepth }, paint) {
-  const right = left + width
   const bend = Math.min(13, width / 3)
   const foot = Math.min(9, width / 2)
-  brush.save()
-  brush.beginPath()
-  brush.moveTo(left, top + 2)
-  brush.quadraticCurveTo(left + bend * 0.35, top - 9, left + bend, top - 16)
-  brush.lineTo(right - bend, top - 16)
-  brush.quadraticCurveTo(right - bend * 0.35, top - 9, right, top + 2)
-  brush.lineTo(right, top + depth - foot)
-  brush.quadraticCurveTo(right, top + depth, right - foot, top + depth)
-  brush.lineTo(left + foot, top + depth)
-  brush.quadraticCurveTo(left, top + depth, left, top + depth - foot)
-  brush.closePath()
-  brush.clip()
-  paint()
-  brush.restore()
+  for (const fold of [0, 1.4]) {
+    const [start, end, base] = [left + fold, left + width - fold, top + depth - fold]
+    brush.save()
+    brush.beginPath()
+    brush.moveTo(start, top + 2 + fold)
+    brush.quadraticCurveTo(start + bend * 0.35, top - 9 + fold, start + bend, top - 19)
+    brush.lineTo(end - bend, top - 19)
+    brush.quadraticCurveTo(end - bend * 0.35, top - 9 + fold, end, top + 2 + fold)
+    brush.lineTo(end, base - foot)
+    brush.quadraticCurveTo(end, base, end - foot, base)
+    brush.lineTo(start + foot, base)
+    brush.quadraticCurveTo(start, base, start, base - foot)
+    brush.closePath()
+    brush.clip()
+    paint(!fold)
+    brush.restore()
+  }
 }
 const pull = (time, pace, phase) => Math.sin(time * pace + phase)
 export function silkBehind(brush, pool, time) {
-  gathered(brush, pool, () => {
-    row(brush, pool, 'back', 9 * pull(time, 0.9, 0) + time * 5, -1.5 + pull(time, 1.7, 0))
-    row(brush, pool, 'mid', 14 + 11 * pull(time, 0.8, 2) - time * 7, 2.5 + pull(time, 1.4, 1))
+  gathered(brush, pool, (dark) => {
+    row(brush, pool, 'back', dark, 9 * pull(time, 0.9, 0) + time * 5, -1.5 + pull(time, 1.7, 0))
+    row(brush, pool, 'mid', dark, 14 + 11 * pull(time, 0.8, 2) - time * 7, 2.5 + pull(time, 1.4, 1))
   })
   if (pool.role === 2) bubbles(brush, pool, time)
 }
 export function silkBefore(brush, pool, time) {
-  gathered(brush, pool, () =>
-    row(brush, pool, 'front', 5 + 12 * pull(time, 0.7, 4) + time * 9, 7.5 + 0.8 * pull(time, 1.9, 3)),
+  gathered(brush, pool, (dark) =>
+    row(brush, pool, 'front', dark, 5 + 12 * pull(time, 0.7, 4) + time * 9, 7.5 + 0.8 * pull(time, 1.9, 3)),
   )
 }
 // Poison boils: bubbles swell out of the ooze, hang for a moment and burst.
@@ -177,13 +197,13 @@ export function silkLight(brush, { left, top, width, role }) {
   const { core, light } = dyes[role]
   const halo = piece('pool light ' + role, -60, -60, 120, 80, (pen) => {
     const shade = pen.createRadialGradient(0, 0, 0, 0, 0, 58)
-    shade.addColorStop(0, core + 'dd')
-    shade.addColorStop(0.5, light + '66')
+    shade.addColorStop(0, core + 'bb')
+    shade.addColorStop(0.5, light + '44')
     shade.addColorStop(1, light + '00')
     pen.fillStyle = shade
     pen.fillRect(-60, -60, 120, 80)
   })
-  brush.drawImage(halo.sheet, left - 26, top - 44, width + 52, 60)
+  brush.drawImage(halo.sheet, left - 14, top - 33, width + 28, 45)
 }
 
 // Scraps of silk fly up where somebody drops into a pool or climbs out of it.
