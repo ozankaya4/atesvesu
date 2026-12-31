@@ -102,10 +102,10 @@ async function open({ delay = 0, script, watch, faults = [], ...options } = {}) 
     })
   // Note where every character is drawn in each frame.
   if (watch)
-    await page.route('**/render.js', async (route) => {
+    await page.route('**/app.js', async (route) => {
       const response = await route.fetch()
       const body = (await response.text()).replace(
-        /export function render\(level, state, .*\{/,
+        /^function render\(level, state, .*\{/m,
         '$&;(window.drawn ||= []).push([performance.now(), ...state.players.map(({ left, top }) => ({ left, top })), [...state.gates]])',
       )
       await route.fulfill({ response, body })

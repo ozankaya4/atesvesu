@@ -4,7 +4,6 @@ import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { createGame } from '../server.js'
 
-const preloaded = / *<link rel="modulepreload" href="([^"]+)" \/>\n/g
 test('files are compressed once and revalidated without a second download', async (context) => {
   const app = createGame()
   context.after(() => app.close())
@@ -12,7 +11,7 @@ test('files are compressed once and revalidated without a second download', asyn
   await once(app.http, 'listening')
   const request = (path, headers = {}, method = 'GET') =>
     fetch('http://127.0.0.1:' + app.http.address().port + path, { method, headers })
-  for (const path of ['/app.js', '/style.css', '/art/icons.svg', '/art/rakkas-latin-400-normal.woff2']) {
+  for (const path of ['/render.js', '/style.css', '/art/icons.svg', '/art/rakkas-latin-400-normal.woff2']) {
     const source = readFileSync(new URL('../public' + path, import.meta.url))
     const dense = path.endsWith('.woff2')
     const first = await request(path, { 'Accept-Encoding': 'gzip' })
@@ -31,28 +30,22 @@ test('files are compressed once and revalidated without a second download', asyn
   }
 })
 
-test('the page names every module it needs, so none has to wait for another', async (context) => {
+test('the page gets all its modules in one file, under the address of this version', async (context) => {
   const app = createGame()
   context.after(() => app.close())
   app.http.listen(0, '127.0.0.1')
   await once(app.http, 'listening')
-  const origin = 'http://127.0.0.1:' + app.http.address().port
-  const read = async (path) => {
-    const answer = await fetch(origin + path)
-    assert.equal(answer.status, 200, path)
-    return answer.text()
-  }
+  const read = async (path) => (await fetch('http://127.0.0.1:' + app.http.address().port + path)).text()
   const page = await read('/')
-  const source = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   const [, version, start] = page.match(/<script type="module" src="(\/v-[^/]+)(\/app\.js)">/)
-  assert.equal(page.replaceAll(preloaded, '').replaceAll(version, ''), source)
-  const named = [...page.matchAll(preloaded)].map(([, path]) => path)
-  const needed = new Set([version + start])
-  for (const path of needed)
-    for (const [, name] of (await read(path)).matchAll(/^(?:import|export|\}).*?'(\.{1,2}\/[^']+)'$/gm))
-      needed.add(new URL(name, origin + path).pathname)
-  assert.ok(needed.size > 20)
-  assert.deepEqual(named.toSorted(), [...needed].toSorted())
+  assert.equal(
+    page.replaceAll(version, ''),
+    readFileSync(new URL('../public/index.html', import.meta.url), 'utf8'),
+  )
+  const code = await read(version + start)
+  assert.doesNotMatch(code, /^(?:import|export)\b/m)
+  for (const name of ['class Netplay', 'function advance(', 'function render('])
+    assert.ok(code.includes(name), name)
 })
 
 test('the files of one version are kept by the browser, everything else is asked for again', async (context) => {

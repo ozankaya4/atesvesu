@@ -1,4 +1,5 @@
 import { editorStore } from './editor-server.js'
+import { bundle } from './bundle.js'
 import { createServer } from 'node:http'
 import { randomBytes, createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -51,18 +52,9 @@ function assets() {
   const stamp = createHash('sha256')
   for (const { tag } of files.values()) stamp.update(tag)
   const version = '/v-' + stamp.digest('base64url').slice(0, 12)
-  // The page names every module in advance. Without that the browser finds them step by step, one import at a time.
-  const modules = new Set(['/app.js'])
-  for (const path of modules) {
-    const code = files.get(path).body.toString()
-    for (const [, name] of code.matchAll(/\b(?:from|import) '(\.[^']+)'/g))
-      modules.add(new URL(name, 'http://page' + path).pathname)
-  }
-  const links = [...modules].map((path) => `<link rel="modulepreload" href="${path}" />\n    `)
-  let page = files.get('/index.html').body.toString()
-  page = page.replace('<script type="module"', links.join('') + '$&')
-  page = page.replaceAll(/(?:href|src)="(?=\/[^"]+\.(?:js|css)")/g, '$&' + version)
-  add('/index.html', Buffer.from(page))
+  const page = files.get('/index.html').body.toString()
+  add('/index.html', Buffer.from(page.replaceAll(/(?:href|src)="(?=\/[^"]+\.(?:js|css)")/g, '$&' + version)))
+  add('/app.js', Buffer.from(bundle('/app.js', (path) => files.get(path).body.toString())))
   return { files, version }
 }
 const send = (socket, data) => {
