@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { assets, createGame } from '../server.js'
 import { bundle } from '../bundle.js'
 
@@ -131,4 +131,13 @@ test('the files of one version are kept by the browser, everything else is asked
   for (const path of ['/healthz', '/campaign.json', '/missing.js', '/admin'])
     for (const place of [path, version + path]) assert.equal(await keeping(place), 'no-cache', place)
   assert.equal((await request(version + '/healthz')).status, 404)
+})
+
+test('sheets are measured by the height that is really seen', () => {
+  // On an iPhone `vh` and `vmin` count the room behind the bars of the browser, and buttons fell below the edge.
+  const folder = new URL('../public/', import.meta.url)
+  for (const name of readdirSync(folder).filter((name) => name.endsWith('.css'))) {
+    const rules = readFileSync(new URL(name, folder), 'utf8').replace(/\/\*[^]*?\*\//g, '')
+    assert.doesNotMatch(rules, /[\d.](vh|vmin|vmax)\b/, name)
+  }
 })

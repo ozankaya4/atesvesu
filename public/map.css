@@ -235,7 +235,7 @@ life-tree canvas {
 }
 /* On small fruits the seals are larger, so that the grades can be read. */
 @media (max-height: 540px), (max-width: 760px) {
-  .seal {
+  .stone .seal {
     translate: 5px 4px;
     scale: 1.4;
   }

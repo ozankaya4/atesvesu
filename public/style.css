@@ -54,11 +54,12 @@
   --amber: #ffc557;
   --poster: Rakkas, serif;
   --seam: repeating-linear-gradient(90deg, currentColor 0 7px, #0000 0 12px);
-  --edge: max(16px, 2.4vmin);
-  --thumb: clamp(68px, 18vmin, 110px);
-  /* A sheet fits into the lowest and the narrowest window without a rule of its own. */
+  --edge: max(16px, 2.4dvmin);
+  --thumb: clamp(68px, 18dvmin, 110px);
+  /* A sheet fits into the lowest and the narrowest window without a rule of its own. Heights are those that one
+     really sees: on an iPhone `vh` counts the room behind the bars of the browser, too. */
   font:
-    clamp(12px, min(3.75vw, 3.6vh, max(15px, 2.1vmin)), 20px)/1.4 Alegreya Sans,
+    clamp(12px, min(3.75vw, 3.6dvh, max(15px, 2.1dvmin)), 20px)/1.4 Alegreya Sans,
     sans-serif;
   font-variant-numeric: lining-nums;
   color: var(--lamp);
@@ -466,7 +467,7 @@ input:focus {
 }
 .window {
   flex-direction: column;
-  width: min(12.4rem, 27vh, 33vw);
+  width: min(12.4rem, 27dvh, 33vw);
   margin: 0 0.8rem;
   font-size: 1.35rem;
   box-shadow: none;
@@ -524,13 +525,13 @@ input:focus {
   max-height: 100dvh;
 }
 #hud {
-  font-size: clamp(13px, 2.1vmin, 21px);
+  font-size: clamp(13px, 2.1dvmin, 21px);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   gap: 9px 1em;
   align-content: start;
   justify-items: start;
-  padding: max(9px, 1.3vmin) max(12px, env(safe-area-inset-left));
+  padding: max(9px, 1.3dvmin) max(12px, env(safe-area-inset-left));
 }
 :where(#hud, #notice, #pad, #toast) {
   pointer-events: none;
@@ -561,7 +562,7 @@ input:focus {
   text-align: center;
 }
 .banner.defeat {
-  margin-block: 15vh;
+  margin-block: 15dvh;
 }
 #toast,
 #update {
@@ -599,7 +600,7 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
 #pad button {
   width: var(--thumb);
   aspect-ratio: 1;
-  font-size: clamp(28px, 7vmin, 46px);
+  font-size: clamp(28px, 7dvmin, 46px);
   touch-action: none;
 }
 /* A puppet may stand behind a button, so it lets some of the light through. */
@@ -675,27 +676,28 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
     gap: 0.6rem;
     padding: 1.6rem 1.6rem 1rem;
   }
-  /* The seal beside the buttons, not above them. */
+  /* The seal stands beside the buttons, not above them, and beside the sheet there is room for the two who bow. */
   main:has(.result) {
-    --half: min(46vw, 23rem);
+    --half: min(35.5vw, 19.5rem);
+    --cut: 0.6;
   }
-  .result {
-    position: relative;
-    min-height: 20.5rem;
-    padding-left: var(--half);
+  .panel.result {
+    min-height: 19rem;
+    padding: 1.6rem 1.75rem 1rem calc(var(--half) * 0.86);
   }
   .result .score {
     position: absolute;
-    inset: 0 50% 0 0;
+    inset: 0 57% 0 0;
     flex-wrap: wrap;
     align-content: center;
-    gap: 0.5rem 1.3rem;
-    padding-left: 2.6rem;
+    gap: 0.4rem 1rem;
+    padding-left: 4.1rem;
+    font-size: 1.45rem;
   }
   .result .seal {
     order: -1;
-    margin-inline: 10%;
-    font-size: 4.3rem;
+    margin-inline: -1.5rem;
+    font-size: 3.9rem;
   }
 }
 /* A small phone whose browser keeps its bars. */
@@ -705,8 +707,36 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
     gap: 0.45rem;
     padding: 1.2rem 1.6rem 0.8rem;
   }
+  /* The two characters stand beside the buttons, not above them. */
+  main:has(.window) {
+    --half: min(46vw, 24rem);
+  }
+  .panel:has(.window) {
+    display: grid;
+    grid-template: 1fr repeat(4, auto) 1fr / auto auto;
+    place-content: stretch center;
+    justify-items: center;
+    column-gap: 1.6rem;
+  }
+  .panel:has(.window) > * {
+    grid-area: 2 / 2;
+  }
+  .panel:has(.window) > h3 {
+    grid-row: 3;
+  }
+  .panel:has(.window) > .big {
+    grid-row: 4;
+  }
+  .panel:has(.window) > .minor {
+    grid-row: 5;
+  }
+  .panel > .row:has(.window) {
+    grid-area: 1 / 1 / -1;
+    align-self: center;
+  }
   .window {
-    width: 26vh;
+    width: min(9.4rem, 36dvh);
+    margin: 0 0.5rem;
   }
 }
 /* A phone held sideways: the strip above the scene holds the bar, so that it covers no gem. */
@@ -718,7 +748,7 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
     margin-bottom: clamp(
       0px,
       100dvh - 5px - 2.6 * min(3.6dvh, 21px) - min(100vw, 158dvh) / 1.7647,
-      18vmin + 12px
+      18dvmin + 12px
     );
   }
   #hud {
@@ -742,7 +772,7 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
 /* Without touch buttons beside it, the scene leaves the strip above it to the bar. */
 @media (orientation: landscape) and (pointer: fine) {
   #playfield {
-    --bar: calc(2 * max(9px, 1.3vmin) + 2.5 * clamp(13px, 2.1vmin, 21px));
+    --bar: calc(2 * max(9px, 1.3dvmin) + 2.5 * clamp(13px, 2.1dvmin, 21px));
     padding-top: var(--bar);
   }
   #game {

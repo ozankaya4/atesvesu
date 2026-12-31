@@ -863,6 +863,31 @@ const scenarios = {
     assert.equal((await playlist(quick)).at(-1), 'finish')
     assert.deepEqual(faults, [])
   },
+  'the grade of a finished level covers neither the time nor the gems': async () => {
+    for (const [width, height] of [
+      [1200, 760],
+      [844, 390],
+      [667, 330],
+      [600, 900],
+    ]) {
+      const page = await openWith(plainLevel('duo', [82, 162]), { viewport: { width, height } })
+      await playHere(page)
+      await visible(page, '.seal')
+      const free = await page.evaluate(() => {
+        const circle = document.querySelector('.seal').getBoundingClientRect()
+        const middle = [circle.left + circle.width / 2, circle.top + circle.height / 2]
+        return [...document.querySelectorAll('.score span')].map((part) => {
+          const range = document.createRange()
+          range.selectNodeContents(part)
+          const { left, top, right, bottom } = range.getBoundingClientRect()
+          const across = Math.max(left - middle[0], middle[0] - right, 0)
+          const down = Math.max(top - middle[1], middle[1] - bottom, 0)
+          return Math.round(Math.hypot(across, down) - circle.width / 2)
+        })
+      })
+      assert.ok(Math.min(...free) >= 0, `${width}x${height}: ${free}`)
+    }
+  },
   'a level against the clock has the fast music': async () => {
     const page = await openWith(plainLevel('race', [1000, 1100]), { script: noteMusic })
     await playHere(page)
