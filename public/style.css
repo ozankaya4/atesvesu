@@ -320,6 +320,13 @@ dialog::backdrop {
 dialog::backdrop {
   animation: arrive 0.3s;
 }
+/* Half a board looking out from under a sheet would ask to be pressed. */
+.menu {
+  transition: opacity 0.2s;
+}
+body:has(dialog[open]:not(.leaving)) .menu {
+  opacity: 0;
+}
 .leaving,
 .leaving::backdrop {
   animation: leave 0.16s ease-in both;
