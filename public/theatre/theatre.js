@@ -23,11 +23,12 @@ import { between, newCanvas, onSize, sharpness, softer, spread } from './layers.
 const find = (id) => document.getElementById(id)
 const [scenery, main, field, game] = ['scenery', 'main', 'playfield', 'game'].map(find)
 const [hud, dialog] = ['hud', 'dialog'].map(find)
-// Two of each, because one page is laid over the other. The third shadow is for those who come late.
+// Two of each, because one page is laid over the other.
 const cloths = [newCanvas('cloth'), newCanvas('cloth')]
-const shadows = [newCanvas('shadow'), newCanvas('shadow'), newCanvas('shadow')]
 const frames = [newCanvas('frame'), newCanvas('frame')]
-scenery.append(...cloths, figures, players, ...shadows, ...frames, audience)
+// The page that goes, soft and still sharp, the page that comes, and those who come late.
+const [going, parting, coming, late] = ['', '', '', ''].map(() => newCanvas('shadow'))
+scenery.append(...cloths, figures, players, going, parting, coming, late, ...frames, audience)
 
 let page = ''
 let current = 0
@@ -114,7 +115,7 @@ function paint() {
 
 // What is covered or gone needs no memory.
 function release() {
-  const covered = [cloths[current ^ 1], frames[current ^ 1]]
+  const covered = [cloths[current ^ 1], frames[current ^ 1], parting]
   for (const canvas of page === 'menu' ? covered : [...covered, ...solids]) canvas.width = 0
   if (page === 'room') return
   leavePlayers()
@@ -124,10 +125,16 @@ function release() {
 // Only the title and the dragons beside a sheet are alive, and only while somebody can see them.
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 let beat = 0
+// The title stands still behind a sheet, and its clock with it.
+let clock = 0
+let last = 0
 function live(now) {
   beat = requestAnimationFrame(live)
+  const passed = Math.min(now - last, 100)
+  last = now
   if (dialog.open) return
-  if (page === 'menu') animateTitle(now / 1000)
+  clock += passed
+  if (page === 'menu') animateTitle(clock / 1000)
   else animatePlayers(now / 1000)
 }
 function wake() {
@@ -141,28 +148,35 @@ paintOnReturn(paint)
 
 // A page is changed the way a figure is: on its way from the lamp to the cloth its shadow goes from large,
 // soft and pale to sharp and dark. The page that leaves goes the same way back.
-const ofPage = () => [
-  page === 'menu' ? solids : page === 'play' ? [game] : standingPlayers(),
-  main.querySelectorAll('button, .panel'),
-]
-function castShadow(canvas, [pictures, parts] = ofPage()) {
-  const sheet = newCanvas()
-  const pen = spread(sheet, 0.25)
+const standing = {
+  menu: () => solids,
+  map: () => main.querySelectorAll('life-tree canvas:not(.breath)'),
+  room: standingPlayers,
+  // The walls beside the scene go with it.
+  play: () => [game, frames[current]],
+}
+const ofPage = () => [standing[page](), main.querySelectorAll('button, .panel')]
+function portray(canvas, density, [pictures, parts] = ofPage()) {
+  const pen = spread(canvas, density)
   pen.imageSmoothingQuality = 'high'
   for (const picture of pictures) {
     const { left, top, width, height } = picture.getBoundingClientRect()
     if (width) pen.drawImage(picture, left, top, width, height)
   }
-  // What can be pressed or read is a piece of black hide.
-  pen.fillStyle = ink
+  // What can be pressed or read is a piece of black hide. The fruits of the tree let much light through.
+  pen.fillStyle = page === 'map' ? ink + 'a0' : ink
   pen.beginPath()
   for (const part of parts) {
     const { left, top, width, height } = part.getBoundingClientRect()
-    pen.roundRect(left, top, width, height, Math.min(width, height, 90) / 2)
+    const edge = part.matches('.stone') ? width * 0.13 : 0
+    const [wide, high] = [width - 2 * edge, height - 2 * edge]
+    pen.roundRect(left + edge, top + edge, wide, high, Math.min(wide, high, 90) / 2)
   }
   pen.fill()
-  spread(canvas, 0.25).drawImage(softer(sheet), 0, 0, innerWidth, innerHeight)
+  return canvas
 }
+const castShadow = (canvas, parts) =>
+  spread(canvas, 0.25).drawImage(softer(portray(newCanvas(), 0.25, parts)), 0, 0, innerWidth, innerHeight)
 const motions = []
 // Everything has to stand still to be measured.
 function settle() {
@@ -181,17 +195,19 @@ function move(element, steps, easing, duration) {
 // The dragons, when their pieces were not painted yet as the page opened.
 function comeLate(group, pictures) {
   if (still.matches) return
-  castShadow(shadows[2], [pictures, []])
-  move(shadows[2], travel(0, 0.85, 0), 'ease-out', 700)
+  castShadow(late, [pictures, []])
+  move(late, travel(0, 0.85, 0), 'ease-out', 700)
   move(group, travel(0, 0.2, 1), 'ease-out', 700)
 }
 function change(duration) {
-  const leaving = [
-    { transform: 'none', opacity: 0.9 },
-    { transform: 'scale(1.6)', opacity: 0 },
-  ]
-  move(shadows[0], leaving, 'ease-in', duration * 0.75)
-  move(shadows[1], travel(0, 0.85, 0), 'ease-out', duration).onfinish = release
+  // Sharp as it was it starts, and it grows soft on its way.
+  for (const canvas of [going, parting])
+    move(canvas, [{ transform: 'none' }, { transform: 'scale(1.6)' }], 'ease-in', duration * 0.75)
+  const softly = [{ opacity: 0 }, { opacity: 0.9, offset: 0.2 }, { opacity: 0 }]
+  const sharply = [{ opacity: 1 }, { opacity: 1, offset: 0.1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }]
+  move(going, softly, 'linear', duration * 0.75)
+  move(parting, sharply, 'linear', duration * 0.75)
+  move(coming, travel(0, 0.85, 0), 'ease-out', duration).onfinish = release
   // A friend who has just come is on his own way to the cloth.
   if (page !== 'play')
     for (const element of [figures, audience, players]) move(element, travel(0, 0.2, 1), 'ease-out', duration)
@@ -206,12 +222,22 @@ onSize(() => {
   paint()
   release()
 })
+// The first picture of a level is painted within the next frame, and the tree at the end of that frame.
+const frameOf = { play: 1, map: 2 }
+function whenPainted(act, frame = frameOf[page] || 0) {
+  if (frame) requestAnimationFrame(() => whenPainted(act, frame - 1))
+  else act()
+}
 let shown = ''
 export function setPage(name, level) {
   if (name === shown) return
   const now = performance.now() / 1000
   const met = name === 'play' && meet(now)
-  if (shown) castShadow(shadows[0])
+  if (shown) {
+    castShadow(going)
+    portray(parting, sharpness())
+    if (page === 'play') frames[current].width = 0
+  }
   const duration = shown ? 420 : 700
   shown = name
   // The caller puts the content of the page in its place first.
@@ -230,9 +256,7 @@ export function setPage(name, level) {
       wake()
     }
     if (still.matches) return release()
-    // The first picture of a level is only painted within the next frame.
-    if (page === 'play') requestAnimationFrame(() => castShadow(shadows[1]))
-    else castShadow(shadows[1])
+    whenPainted(() => castShadow(coming))
     change(duration)
   })
 }
