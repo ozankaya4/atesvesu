@@ -240,18 +240,24 @@ export function arrange({ cover, width, height }, seams, covered) {
   }
 }
 
-// A running ornament: branches that grow from their root to their bloom, with black hide between them.
+// A running ornament: branches that grow from their root to their bloom, with black hide between them. Small cuts
+// need more of it. No two branches are of one length.
 const swell = (value) => value * value * (3 - 2 * value)
 function run(cut, family, length, half, seed) {
   const bloom = half * family.tip
-  const bold = half < narrow ? 1.3 : 1
-  const wide = half * family.pitch * (half < narrow ? 1.12 : 1)
-  const count = Math.max(1, Math.round(length / (half * 32)))
-  let start = 0
-  for (let branch = 0; branch < count; branch++) {
-    const wander = branch < count - 1 ? Math.sin(seed * 40 + branch * 2.4) * half * 4 : 0
-    const stop = ((branch + 1) * length) / count + wander
-    const beats = Math.floor((stop - start - bloom) / wide + 0.4)
+  const small = half < narrow
+  const bold = small ? 1.3 : 1
+  const wide = half * family.pitch * (small ? 1.12 : 1)
+  const count = Math.max(1, Math.round(length / (half * 34)))
+  const parts = Array.from({ length: count }, (_, branch) => 0.6 + 0.8 * chance(seed * 90, branch))
+  const whole = parts.reduce((sum, part) => sum + part)
+  let place = 0
+  parts.forEach((part, branch) => {
+    const start = place
+    place += (length * part) / whole
+    const rest = branch < count - 1 ? half * (small ? 6 + 9 * part : 3.5 + 4 * part) : 0
+    const stop = place - rest
+    const beats = Math.max(1, Math.floor((stop - start - bloom) / wide + 0.4))
     const pitch = (stop - start - bloom) / beats
     for (let index = 0; index < beats; index++) {
       const way = (index + 0.35) / Math.max(1, beats * 0.75)
@@ -260,34 +266,48 @@ function run(cut, family, length, half, seed) {
       family.beat(beat, { pitch, half, ripe, index, bold, last: index === beats - 1 })
     }
     family.bloom(cut.still(stop - bloom * 0.45, bloom * 0.63).at(-bloom * 0.55, 0), bloom, branch)
-    start = stop + half * (3.5 + 6 * chance(seed * 90, branch))
-  }
+  })
 }
-// A band grows from its root to its free end. Where both ends are alike it starts in the middle. Small cuts
-// need much black hide around them, so a long narrow band has one ornament in its middle and rest to both
-// sides: here a pair of branches, there a single one, some longer and some shorter. Short and thin bands have
-// one figure and nothing else.
+// A thin band has one figure and nothing else, and so has a very short one. A short one has half a scroll. On all
+// others two runs part from a knot that lies nearer to one end, and they stop where it suits them: every place
+// has its own measures. Only what lies across the axis of a level is the same on both sides.
 function band(cut, family, { length, half, free, thin, even, seed }) {
   if (half < 3 || length < half * 2) return
-  const middle = length / 2
+  const measure = (salt, low, high) => low + (high - low) * chance(seed * 70, salt)
+  const single = (way, share) => run(way, family, length * share, half, seed)
   if (thin || length < half * 8) {
+    const middle = length / 2
     family.knot(cut.still(middle, half * 0.9), half * 0.9)
     if (length < half * 4.4) return
     for (const angle of [0, Math.PI]) family.arm(cut.at(middle, 0, angle).at(half * 0.75, 0), half * 1.2)
     return
   }
-  const start = half * 1.35
-  const most = half < narrow ? half * (20 + 18 * seed) : Infinity
-  if (free[0] !== free[1] && length < most)
-    return run(free[1] ? cut : cut.at(length, 0, Math.PI), family, length, half, seed)
-  if (!even && seed > 0.6 && length > most * 1.3) {
-    const way = seed > 0.8 ? cut.at(middle - most / 2, 0) : cut.at(middle + most / 2, 0, Math.PI)
-    return run(way, family, most, half, seed)
+  const back = cut.at(length, 0, Math.PI)
+  if (!even) {
+    // From the joint to the free end, or as it comes.
+    const lone = free[0] !== free[1]
+    const rest = length * measure(1, 0.05, 0.25)
+    if (
+      length < half * 16 ||
+      (lone && length < half * 60) ||
+      (measure(2, 0, 1) < 0.25 && length < half * 90)
+    ) {
+      const ahead = lone ? free[1] : measure(3, 0, 1) < 0.5
+      return single((ahead ? cut : back).at(lone ? 0 : rest / 2, 0), 1 - rest / length)
+    }
   }
-  const long = Math.min((middle - start) * (half < narrow ? 0.8 : 1), most)
-  family.knot(cut.still(middle, half), half)
-  run(cut.at(middle + start, 0), family, long, half, seed)
-  run(cut.at(middle - start, 0, Math.PI, 1, -1), family, long, half, seed)
+  const start = half * 1.35
+  const knot = length * (even ? 0.5 : measure(4, 0, 1) < 0.5 ? measure(5, 0.3, 0.44) : measure(5, 0.56, 0.7))
+  family.knot(cut.still(knot, half), half)
+  const shares = [measure(6, 0.55, 0.95), measure(even ? 6 : 7, 0.55, 0.95)]
+  run(cut.at(knot + start, 0), family, (length - knot - start) * shares[0], half, seed)
+  run(
+    cut.at(knot - start, 0, Math.PI, 1, -1),
+    family,
+    (knot - start) * shares[1],
+    half,
+    even ? seed : seed / 2,
+  )
 }
 
 // The figures at the joints. The blocks come first and the largest leads. A joint close to a centrepiece
@@ -351,7 +371,8 @@ function cutBands({ at, bands, joints, axis }, knifeFor, family) {
     if (side < 0) {
       const thin = thick < thinnest
       const room = thin ? Math.min(half, strip.depthAt(before + length / 2) - spare) : half
-      const [free, even] = [ends.map((joint) => !joint), axis || family.even]
+      const free = ends.map((joint) => !joint)
+      const even = axis && points.some(([left]) => Math.abs(left - axis) < nearly)
       band(cut.at(before, 0), family, { length, half: room, free, thin, even, seed })
     } else if ((side ? after : before) < ends[side].reach + 8) {
       // Both wings have the same side up.
