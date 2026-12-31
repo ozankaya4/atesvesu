@@ -280,7 +280,7 @@ function run(cut, family, length, half, seed) {
 // others two runs part from a knot that lies nearer to one end, and they stop where it suits them: every place
 // has its own measures. Only what lies across the axis of a level is the same on both sides.
 function band(cut, family, { length, half, free, thin, even, seed }) {
-  if (half < 3 || length < half * 2) return
+  if (half < 3.6 || length < half * 2) return
   const measure = (salt, low, high) => low + (high - low) * chance(seed * 70, salt)
   // A run stops where it suits it, but not before it has room for a step and its bloom.
   const reach = (way, salt) => Math.max(way * measure(salt, 0.55, 0.95), Math.min(way, half * 5.5))
