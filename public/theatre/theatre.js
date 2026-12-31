@@ -16,7 +16,7 @@ import {
   standingPlayers,
 } from './players.js'
 import { between } from '../scene/basics.js'
-import { newCanvas, onSize, sharpness, softer, spread } from './layers.js'
+import { fineness, newCanvas, onSize, sharpness, softer, spread } from './layers.js'
 import { heldUpright } from './upright.js'
 
 // The theatre behind every page. From the lamp to the eye: the cloth with its light, the figures on it, the
@@ -99,11 +99,11 @@ function paint() {
   const { width, height } = stage
   const density = sharpness()
   const cloth = spread(cloths[current], 0.5)
-  if (page === 'menu') paintTitle(cloth, stage, density, comeLate)
+  if (page === 'menu') paintTitle(cloth, stage, fineness(), comeLate)
   else paintScreen(cloth, 0.5, hour(), width, height)
   if (tale !== null) layScenery(cloth, talesOf(tale, hour()), width, height)
   if (page === 'room') {
-    placePlayers(stage, density, sheet(), comeLate)
+    placePlayers(stage, fineness(), sheet(), comeLate)
     setLamp(cloth, stage, farPlayer())
   }
   const frame = spread(frames[current], density)

@@ -49,5 +49,9 @@ export function onSize(change) {
   }
 }
 // Pixels for one point of the window. In a very large one the hide is a little less sharp, to stay quick.
-export const sharpness = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(9e6 / (innerWidth * innerHeight)))
+const pixels = (most, sum) =>
+  Math.min(most, devicePixelRatio || 1, Math.sqrt(sum / (innerWidth * innerHeight)))
+export const sharpness = () => pixels(2, 9e6)
+// The name and the figures are small on a phone, so there they have every pixel of its screen.
+export const fineness = () => Math.max(sharpness(), pixels(3, 3.7e6))
 export const softer = (canvas) => soften(soften(canvas, 2), 1)

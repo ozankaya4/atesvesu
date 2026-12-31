@@ -1079,6 +1079,16 @@ const scenarios = {
     await wait(600)
     assert.deepEqual(await scene(), [2100, 255])
   },
+  'the name and the dragons have every pixel of a phone, the large hide has fewer': async () => {
+    const page = await open({ ...phone, deviceScaleFactor: 3 })
+    await page.waitForFunction(() => document.querySelector('.dragon').width)
+    const pixels = (selector) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate(({ width, offsetWidth }) => Math.round((width / offsetWidth) * 10) / 10)
+    assert.deepEqual(await Promise.all(['.name', '.dragon', '.frame.on'].map(pixels)), [3, 3, 2])
+  },
   'a level that is being played is not cut anew after a look into another tab': async () => {
     const page = await openWith(plainLevel('duo', [1000, 1100]), { script: countPictures })
     await playHere(page)
