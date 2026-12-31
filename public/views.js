@@ -72,7 +72,7 @@ export function help(keyed) {
 }
 // An arched window with a lamp behind it and a few cuts under its sill. The figure stands on the sill, and the
 // arch cuts off what is larger. The two look at each other. Over the chosen one stands the tulip of the levels.
-function portrait(role, chosen) {
+function portrait(role) {
   const [heart, edge] = role ? ['#e9fff6', '#3aa3cb'] : ['#fff0b8', '#f08526']
   return `<puppet-portrait role-of="${role}"><svg viewBox="-4 -8 228 262" aria-hidden="true" stroke-width="2.8" stroke-dasharray="8 6.5">
     <radialGradient id="lamp${role}" cy=".62" r=".66">
@@ -84,17 +84,12 @@ function portrait(role, chosen) {
     <path fill="currentColor" d="M6 236C16 231 34 231 44 236C34 241 16 241 6 236Z
       M58 236C74 230 146 230 162 236C146 242 74 242 58 236Z
       M176 236C186 231 204 231 214 236C204 241 186 241 176 236Z"/>
-    ${chosen ? `<g class="tulip"><path fill="${heart}" d="${tulip}" transform="translate(110 -28) scale(2)"/></g>` : ''}
+    <g class="tulip"><path fill="${heart}" d="${tulip}" transform="translate(110 -28) scale(2)"/></g>
     </svg></puppet-portrait>${roleName(role)}`
 }
 export function invitePanel(role, id) {
   const choice = (value) =>
-    button(
-      'role' + value,
-      portrait(value, role === value),
-      '',
-      role === value ? 'pick window on' : 'pick window',
-    )
+    button('role' + value, portrait(value), '', role === value ? 'pick window on' : 'pick window')
   return `<section class="panel"><h2>Karakterini seç</h2>
     <h3>${id}. ${course(id).name}</h3>
     <div class="row">${choice(0)}${choice(1)}</div>

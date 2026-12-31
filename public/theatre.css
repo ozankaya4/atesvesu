@@ -122,6 +122,9 @@ puppet-portrait canvas {
   transform-origin: 50% 100%;
   animation: arrive 0.3s;
 }
+.window:not(.on) .tulip {
+  display: none;
+}
 /* Where the window is low the sheet of a result makes room for the two who bow beside it. */
 @media (max-height: 540px) and (orientation: landscape) {
   main:has(.result) {
