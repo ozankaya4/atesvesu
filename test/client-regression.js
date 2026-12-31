@@ -496,6 +496,25 @@ const scenarios = {
       await click(page, 'close')
     }
   },
+  'a finger finds every button on a phone whose browser keeps its bars': async () => {
+    const low = { ...phone, viewport: { width: 874, height: 292 } }
+    const [[host], page] = await Promise.all([pair(low), open(low)])
+    const measure = (place, selector, side) =>
+      place
+        .locator(selector)
+        .evaluateAll((parts, side) => parts.map((part) => part.getBoundingClientRect()[side]), side)
+    await choose(page)
+    const heights = await measure(page, 'dialog .big', 'height')
+    assert.ok(heights.length === 2 && Math.min(...heights) >= 43.9, String(heights))
+    const [restart, pause] = await measure(host, '#hud button', 'left')
+    assert.ok(pause - restart >= 45.9, pause - restart + ' points')
+  },
+  'a sheet in a very low window opens with its heading': async () => {
+    const page = await open({ viewport: { width: 512, height: 320 } })
+    await click(page, 'help')
+    assert.ok(await page.locator('dialog h2').evaluate((heading) => heading.getBoundingClientRect().top >= 0))
+    assert.ok(await page.locator('dialog').evaluate((sheet) => sheet.scrollHeight > sheet.clientHeight))
+  },
   'a double click never presses what has just come up under the pointer': async () => {
     const page = await open()
     await click(page, 'map')
@@ -716,15 +735,18 @@ const scenarios = {
       assert.equal(await focused(), action)
     }
   },
-  'a sheet marks its first button for the keyboard, and marks nothing on a phone': async () => {
+  'a sheet marks its first button for the keyboard only, not for a mouse or a finger': async () => {
     const chosen = (page) =>
       page.evaluate(() => {
         const { tagName, dataset } = document.activeElement
         return [tagName, dataset.action, getComputedStyle(document.activeElement).outlineStyle]
       })
     const page = await open()
-    await page.keyboard.press('Tab')
     await click(page, 'options')
+    assert.deepEqual(await chosen(page), ['DIALOG', undefined, 'none'])
+    await page.keyboard.press('Escape')
+    await page.locator('dialog').waitFor({ state: 'hidden' })
+    await button(page, 'options').press('Enter')
     assert.equal((await chosen(page))[0], 'BUTTON')
     const small = await open(phone)
     await small.locator('[data-action=options]').tap()

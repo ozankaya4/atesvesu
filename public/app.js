@@ -101,6 +101,8 @@ const touchOnly = matchMedia('(pointer: coarse)').matches
 // Tablets may still have a keyboard attached. The first key tells.
 let keyboardSeen = false
 const hasKeys = () => !touchOnly || keyboardSeen
+// Whether the last thing pressed was a key.
+let typing = false
 const held = new Set()
 const net = new Netplay()
 const pad = new Pad(find('#pad'), controls)
@@ -217,8 +219,10 @@ function modalView(type, content) {
   fill(dialog, content)
   if (dialog.open) return
   dialog.showModal()
-  // Whoever has no keys needs no mark on the first button.
-  if (!hasKeys()) dialog.focus()
+  // Only the keyboard needs a mark on the first button, and Safari would always draw it. That button may stand far
+  // down in a low window, where the heading has to come first.
+  if (!typing) dialog.focus()
+  dialog.scrollTop = 0
 }
 // The game goes on at once, and meanwhile the sheet goes back to the lamp.
 async function close() {
@@ -755,8 +759,9 @@ function binding(code) {
   if (room?.local) return direction(code, true) || direction(code, false)
   return code === 'Space' ? 4 : direction(code, wasd)
 }
+window.addEventListener('pointerdown', () => (typing = false), true)
 window.addEventListener('keydown', (event) => {
-  keyboardSeen = true
+  keyboardSeen = typing = true
   if (screen !== 'play' || modal || event.metaKey || event.ctrlKey || event.altKey) return
   if (event.code === 'Escape' && !event.repeat) {
     event.preventDefault()
