@@ -70,9 +70,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 body {
-  /* Both pictures have no size here. They are only fetched, so that none is missing when it is needed. */
+  /* These pictures have no size here. They are only fetched, so that none is missing when it is needed. */
   background:
     url(art/sheet.svg) 0 / 0,
+    url(art/seam.svg) 0 / 0,
     url(art/thumb-lit.svg) 0 / 0,
     var(--ink);
   overflow: hidden;
@@ -145,7 +146,8 @@ button {
   cursor: pointer;
   touch-action: manipulation;
 }
-/* A board: two ends and a middle that repeats whole stitches. The ink behind them hides the joints. */
+/* A board: two ends and a stretched middle. Only the stitches repeat, whole ones, and they show through two slots in
+   it. A graphics card leaves a thin line between pieces that repeat, so nothing else may. */
 :where(.big, .tool, .pick:not(.window), #hud .meter, .banner, #toast) {
   --board: url(art/plaque.svg);
   position: relative;
@@ -159,8 +161,11 @@ button {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--fill, var(--hide)) center / calc(100% - 2.3em) 100% no-repeat;
-  border-image: var(--board) 372 228 0 / 100% 1.583em 0 / 0.25em round;
+  padding: 0 1.333em;
+  background:
+    url(art/stitches.svg) 0 -0.25em / 0.5em calc(100% + 0.5em) round no-repeat content-box,
+    var(--fill, var(--hide)) center / calc(100% - 2.3em) 100% no-repeat border-box;
+  border-image: var(--board) 372 228 0 / 100% 1.583em 0 / 0.25em;
 }
 /* A pane of dyed hide in the board, for the one button that matters most. */
 :where(.big:not(.alt), .pick.on:not(.window)) {
@@ -296,9 +301,18 @@ dialog {
   background:
     var(--hide) calc(7.38rem * var(--cut)) 0 / calc(100% - 15.9rem * var(--cut)) 100% no-repeat,
     var(--hide) 0 calc(4.6rem * var(--cut)) / 100% calc(100% - 16.3rem * var(--cut)) no-repeat;
-  border-image: url(art/sheet.svg) 244 372 504 324 / calc(6.1rem * var(--cut)) calc(9.3rem * var(--cut))
-    calc(12.6rem * var(--cut)) calc(8.1rem * var(--cut)) / calc(1.3rem * var(--cut)) calc(0.6rem * var(--cut))
-    calc(0.6rem * var(--cut)) round;
+  --pieces: 244 372 504 324 / calc(6.1rem * var(--cut)) calc(9.3rem * var(--cut)) calc(12.6rem * var(--cut))
+    calc(8.1rem * var(--cut)) / calc(1.3rem * var(--cut)) calc(0.6rem * var(--cut)) calc(0.6rem * var(--cut));
+  border-image: url(art/sheet.svg) var(--pieces);
+}
+/* The stitches of the four edges, which repeat. */
+.panel::before,
+dialog::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-image: url(art/seam.svg) var(--pieces) round;
 }
 dialog {
   margin: auto;
