@@ -2,6 +2,7 @@ import { nodes } from '../tree.js'
 import { figures } from './figures.js'
 import { ink, mix, full } from '../scene/leather.js'
 import { frameSheet } from '../theatre/theatre.js'
+import { onSize } from '../theatre/layers.js'
 import { rim, soften } from '../scene/stage.js'
 import { trunk, ground, boughs, grain, worlds, hills, plumes } from './boughs.js'
 import { trace, sweep, strip, outline, wood, lens, flame, veins, turned } from './knife.js'
@@ -323,15 +324,11 @@ class LifeTree extends HTMLElement {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (fresh.length && !still) journey = { start: performance.now(), fresh: new Set(fresh) }
     known = this.way
-    this.handleEvent()
-    addEventListener('resize', this)
+    // The first call comes in the same picture, after the theatre has cut the frame of the page.
+    this.sizes = onSize(() => this.draw())
   }
   disconnectedCallback() {
-    removeEventListener('resize', this)
-  }
-  // The theatre cuts the frame of the page first, in the same picture.
-  handleEvent() {
-    requestAnimationFrame(() => this.isConnected && this.draw())
+    this.sizes.disconnect()
   }
   draw() {
     const { way, open } = this

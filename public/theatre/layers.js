@@ -23,6 +23,14 @@ export function spread(canvas, density, left = 0, top = 0, width = innerWidth, h
   brush.setTransform(density, 0, 0, density, -left * density, -top * density)
   return brush
 }
+// Calls back at once and then whenever the window changes, also when a phone gives the page the room beside its
+// camera: an iPhone does that a moment after the start, and no event of the window tells.
+export function onSize(change) {
+  const sizes = new ResizeObserver(change)
+  sizes.observe(document.body)
+  sizes.observe(document.getElementById('scenery'))
+  return sizes
+}
 export const softer = (canvas) => soften(soften(canvas, 2), 1)
 export const between = (least, value, most) => Math.min(most, Math.max(least, value))
 // Random numbers that are the same every time.

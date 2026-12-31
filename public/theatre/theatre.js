@@ -4,7 +4,7 @@ import { ink } from '../scene/leather.js'
 import { threads } from './cloth.js'
 import { paintArch, paintProscenium } from './frame.js'
 import { animateTitle, audience, figures, paintTitle, solids } from './title.js'
-import { between, newCanvas, softer, spread } from './layers.js'
+import { between, newCanvas, onSize, softer, spread } from './layers.js'
 
 // The theatre behind every page. From the lamp to the eye: the cloth with its light, the figures on it, the
 // shadows of a page that comes or goes, the black hide around the cloth, the audience, and in front of them
@@ -72,9 +72,12 @@ function dim(brush, { width, height }) {
     brush.fillRect(0, 0, width, height)
   })
 }
+const sizes = () => String([...Object.values(measure()), sharpness()])
+let painted = ''
 function paint() {
   // The window can change its size before there is a first page.
   if (!page) return
+  painted = sizes()
   const stage = measure()
   const { width, height } = stage
   const density = sharpness()
@@ -174,14 +177,11 @@ function change(duration) {
   for (const element of [main, field, hud]) move(element, appearing, 'linear')
 }
 
-let resized = 0
-addEventListener('resize', () => {
-  cancelAnimationFrame(resized)
-  resized = requestAnimationFrame(() => {
-    settle()
-    paint()
-    release()
-  })
+onSize(() => {
+  if (sizes() === painted) return
+  settle()
+  paint()
+  release()
 })
 let shown = ''
 export function setPage(name, level) {
