@@ -137,9 +137,11 @@ function followMusic() {
   else if (screen === 'won') music.play('finish')
   else music.play(screen === 'play' && !game.finishedAt ? pieceFor(course(room.level)) : null)
 }
-function motionCues(game, level, time) {
+// What happens for a moment. Its picture says how long, and nothing takes longer than a second.
+const recent = (name, time) => (effects?.[name] || []).filter(({ born }) => time - born < 1)
+function motionCues(game, level, time, found) {
   const deathAt = game.dead < 0 ? null : (effects?.deathAt ?? time)
-  const splashes = effects ? effects.splashes.filter((drop) => time - drop.born < 0.43) : []
+  const splashes = recent('splashes', time)
   const pools = game.players.map((actor) => actor.pool)
   for (const [role, actor] of game.players.entries()) {
     const before = effects?.pools[role] ?? -1
@@ -151,7 +153,12 @@ function motionCues(game, level, time) {
     splashes.push({ left, top: pool.top, role: pool.role, born: time, out })
     if (!out && game.dead < 0) tone(role ? [527, 830, 610] : [185, 236], 0.045, role ? 1 : 2.2)
   }
-  const puffs = effects ? effects.dust.filter((puff) => time - puff.born < 0.5) : []
+  const taken = recent('taken', time)
+  const fresh = effects ? found & ~effects.found : 0
+  level.gems.forEach((gem, index) => {
+    if (fresh & (1 << index)) taken.push({ ...gem, born: time })
+  })
+  const puffs = recent('dust', time)
   const falls = (game.balls || []).map((ball) => ({ left: ball.left, top: ball.top, speed: ball.velocity }))
   for (const [index, { left, top, speed }] of falls.entries()) {
     const lost = (effects?.falls[index]?.speed || 0) - Math.max(0, speed)
@@ -190,6 +197,8 @@ function motionCues(game, level, time) {
     strokes,
     loads,
     dust: puffs,
+    taken,
+    found,
     falls,
   }
 }
@@ -508,7 +517,7 @@ function loop(stamp) {
     frame = net.frame
     pose = net.pose(stamp)
   }
-  motionCues(game, level, stamp / 1000)
+  motionCues(game, level, stamp / 1000, pose.found)
   followMusic()
   render(level, pose, room.local ? null : role, stamp / 1000, effects)
   const cue =

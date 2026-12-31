@@ -597,9 +597,8 @@ export function door(brush, { left, top }, role, amount, size) {
 }
 
 // Whoever takes a gem sends it back to the lamp: it grows, turns soft and is gone.
-export const takenFor = 0.3
 export function taken(brush, { left, top, role, born }, time) {
-  const age = (time - born) / takenFor
+  const age = (time - born) / 0.3
   if (age < 0 || age >= 1) return
   const kind = Math.round(left * 0.37 + top * 0.61) % 3
   const soft = piece('soft gem ' + role + kind, -24, -21, 48, 46, (pen) => {
