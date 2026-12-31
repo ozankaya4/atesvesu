@@ -46,6 +46,11 @@ function assets() {
     const path = join(item.parentPath, item.name)
     add('/' + relative(root, path), readFileSync(path))
   }
+  // The page asks for this version of its files. These addresses never change their content, so a browser that comes
+  // back only has to ask for the page. What a module or a style names next to itself is found under the same address.
+  const stamp = createHash('sha256')
+  for (const { tag } of files.values()) stamp.update(tag)
+  const version = '/v-' + stamp.digest('base64url').slice(0, 12)
   // The page names every module in advance. Without that the browser finds them step by step, one import at a time.
   const modules = new Set(['/app.js'])
   for (const path of modules) {
@@ -54,9 +59,11 @@ function assets() {
       modules.add(new URL(name, 'http://page' + path).pathname)
   }
   const links = [...modules].map((path) => `<link rel="modulepreload" href="${path}" />\n    `)
-  const page = files.get('/index.html').body.toString()
-  add('/index.html', Buffer.from(page.replace('<script type="module"', links.join('') + '$&')))
-  return files
+  let page = files.get('/index.html').body.toString()
+  page = page.replace('<script type="module"', links.join('') + '$&')
+  page = page.replaceAll(/(?:href|src)="(?=\/[^"]+\.(?:js|css)")/g, '$&' + version)
+  add('/index.html', Buffer.from(page))
+  return { files, version }
 }
 const send = (socket, data) => {
   if (socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 1048576)
@@ -75,7 +82,7 @@ export function createGame({
   bootstrap,
 } = {}) {
   const editor = directory || bootstrap ? editorStore({ origin, directory, bootstrap }) : null
-  const files = assets()
+  const { files, version } = assets()
   const http = createServer((req, res) => {
     const path = req.url.split('?')[0]
     res.setHeader('X-Robots-Tag', 'noindex, nofollow')
@@ -98,8 +105,11 @@ export function createGame({
       res.writeHead(200, { 'Content-Type': 'application/json' })
       return res.end(JSON.stringify({ status: 'ok', revision: process.env.REVISION || 'local' }))
     }
-    const file = files.get(path === '/' ? '/index.html' : path)
+    // A page of an older version that still asks for something gets what there is now, but may not keep it.
+    const name = path.replace(/^\/v-[\w-]{12}(?=\/)/, '')
+    const file = files.get(name === '/' ? '/index.html' : name)
     if (!file || !['GET', 'HEAD'].includes(req.method)) return res.writeHead(404).end()
+    if (path === version + name) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
     res.setHeader('ETag', file.tag)
     if (file.packed) res.setHeader('Vary', 'Accept-Encoding')
     if (req.headers['if-none-match']?.split(/,\s*/).includes(file.tag)) return res.writeHead(304).end()

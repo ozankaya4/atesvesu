@@ -44,12 +44,34 @@ test('the page names every module it needs, so none has to wait for another', as
   }
   const page = await read('/')
   const source = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
-  assert.equal(page.replaceAll(preloaded, ''), source)
+  const [, version, start] = page.match(/<script type="module" src="(\/v-[^/]+)(\/app\.js)">/)
+  assert.equal(page.replaceAll(preloaded, '').replaceAll(version, ''), source)
   const named = [...page.matchAll(preloaded)].map(([, path]) => path)
-  const needed = new Set(['/app.js'])
+  const needed = new Set([version + start])
   for (const path of needed)
     for (const [, name] of (await read(path)).matchAll(/^(?:import|export|\}).*?'(\.{1,2}\/[^']+)'$/gm))
       needed.add(new URL(name, origin + path).pathname)
   assert.ok(needed.size > 20)
   assert.deepEqual(named.toSorted(), [...needed].toSorted())
+})
+
+test('the files of one version are kept by the browser, everything else is asked for again', async (context) => {
+  const app = createGame()
+  context.after(() => app.close())
+  app.http.listen(0, '127.0.0.1')
+  await once(app.http, 'listening')
+  const request = (path) => fetch('http://127.0.0.1:' + app.http.address().port + path)
+  const keeping = async (path) => (await request(path)).headers.get('cache-control')
+  const [, version] = (await (await request('/')).text()).match(/href="(\/v-[^/]+)\/style\.css"/)
+  for (const path of ['/app.js', '/style.css', '/art/rakkas-latin-400-normal.woff2']) {
+    assert.match(await keeping(version + path), /max-age=31536000, immutable/)
+    assert.equal(await keeping(path), 'no-cache')
+    // A page that was opened before the last release.
+    assert.equal(await keeping('/v-000000000000' + path), 'no-cache')
+    assert.equal(await (await request(version + path)).text(), await (await request(path)).text())
+  }
+  assert.equal(await keeping('/'), 'no-cache')
+  for (const path of ['/healthz', '/campaign.json', '/missing.js', '/admin'])
+    for (const place of [path, version + path]) assert.equal(await keeping(place), 'no-cache', place)
+  assert.equal((await request(version + '/healthz')).status, 404)
 })
