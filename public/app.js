@@ -207,7 +207,7 @@ function close() {
 function display(name, content = '') {
   screen = name
   document.body.className = name === 'map' ? 'map' : name === 'menu' || name === 'play' ? '' : 'dim'
-  setPage(name)
+  setPage(name, room ? room.level : name === 'invite' && selected)
   main.hidden = name === 'play'
   main.innerHTML = content
   hud.hidden = field.hidden = name !== 'play'

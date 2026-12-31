@@ -149,12 +149,16 @@ export const branchOf = (id) =>
   )
 export const hourOf = (id) => moods[branches[branchOf(id)].hour]
 // A shadow takes away a share of the light, however much there is. So the scenery is multiplied into the cloth.
-export function layScenery(pen, picture) {
+export function layScenery(pen, picture, width = sceneWidth, height = sceneHeight) {
+  // It fills the place, whatever the shape of that is.
+  const scale = Math.max(width / sceneWidth, height / sceneHeight)
   pen.save()
   pen.globalAlpha = 0.42
   pen.globalCompositeOperation = 'multiply'
   pen.imageSmoothingQuality = 'high'
-  pen.drawImage(picture, 0, 0, sceneWidth, sceneHeight)
+  pen.translate(width / 2, height / 2)
+  pen.scale(scale, scale)
+  pen.drawImage(picture, -sceneWidth / 2, -sceneHeight / 2, sceneWidth, sceneHeight)
   pen.restore()
 }
 export function paintScreen(pen, density, set, width = sceneWidth, height = sceneHeight) {

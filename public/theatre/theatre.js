@@ -1,4 +1,5 @@
-import { moods, paintScreen } from '../scene/stage.js'
+import { branches, branchOf, layScenery, moods, paintScreen } from '../scene/stage.js'
+import { scenery as talesOf } from '../scenery/scenery.js'
 import { ink } from '../scene/leather.js'
 import { threads } from './cloth.js'
 import { paintArch, paintProscenium } from './frame.js'
@@ -38,6 +39,9 @@ const corners = () =>
   [...main.querySelectorAll('.corner button')].map((button) => button.getBoundingClientRect())
 
 const hours = { map: moods[3], room: moods[1], play: moods[0] }
+// The pages before and after a level show the tale of its branch, far behind the cloth.
+let tale = null
+const hour = () => (tale === null ? hours[page] : moods[branches[tale].hour])
 // The colours of the light at the edge of the hide and in its cuts, from left to right.
 function tones() {
   if (page === 'menu')
@@ -45,7 +49,7 @@ function tones() {
       rim: ['#b4501a', '#b98a58', '#23759c'],
       shine: ['#ff9f3e', '#ffd080', '#fff1cf', '#a9e3e2', '#3fa6d2'],
     }
-  const [heart, near, far] = hours[page].light.map(([, color]) => color)
+  const [heart, near, far] = hour().light.map(([, color]) => color)
   return { rim: [far, near, far], shine: [far, near, heart, near, far] }
 }
 // Where a panel has something to say the lamp is turned down.
@@ -65,7 +69,8 @@ function paint() {
   const density = sharpness()
   const cloth = spread(cloths[current], 0.5)
   if (page === 'menu') paintTitle(cloth, stage, density)
-  else paintScreen(cloth, 0.5, hours[page], width, height)
+  else paintScreen(cloth, 0.5, hour(), width, height)
+  if (tale !== null) layScenery(cloth, talesOf(tale, hour()), width, height)
   if (page === 'room') dim(cloth, stage)
   const frame = spread(frames[current], density)
   if (page === 'play') paintProscenium(frame, stage, game.getBoundingClientRect())
@@ -160,7 +165,7 @@ addEventListener('resize', () => {
   })
 })
 let shown = ''
-export function setPage(name) {
+export function setPage(name, level) {
   if (name === shown) return
   if (shown) castShadow(shadows[0])
   const duration = shown ? 420 : 700
@@ -169,8 +174,10 @@ export function setPage(name) {
   queueMicrotask(() => {
     settle()
     const next = name === 'menu' || name in hours ? name : 'room'
-    if (next !== page) {
+    const behind = next === 'room' && level ? branchOf(level) : null
+    if (next !== page || behind !== tale) {
       page = next
+      tale = behind
       current ^= 1
       paint()
       wake()
