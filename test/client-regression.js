@@ -1092,10 +1092,13 @@ const scenarios = {
   'a level that is being played is not cut anew after a look into another tab': async () => {
     const page = await openWith(plainLevel('duo', [1000, 1100]), { script: countPictures })
     await playHere(page)
-    await wait(900)
     const pictures = () => page.evaluate(() => window.pictures)
-    const before = await pictures()
-    assert.ok(before > 0)
+    // A busy computer takes longer to paint them all.
+    let before
+    for (let count = 0; before !== count || !count; await wait(900)) {
+      before = count
+      count = await pictures()
+    }
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await wait(900)
     assert.equal(await pictures(), before)
