@@ -9,7 +9,7 @@ import { between, lay, newCanvas, newGroup, spread } from './layers.js'
 // shadow is large, pale and soft, and it comes up to the cloth when he does.
 const dragons = [newCanvas('dragon'), newCanvas('dragon')]
 const far = newCanvas('far')
-export const players = newGroup('figures', far, ...dragons)
+export const players = newGroup('figures players', far, ...dragons)
 players.hidden = true
 const pieces = new Pieces(players)
 const actors = [new Player(0), new Player(1)]
