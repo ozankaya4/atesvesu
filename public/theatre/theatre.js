@@ -66,8 +66,8 @@ function tones() {
   const [heart, near, far] = hour().light.map(([, color]) => color)
   return { rim: [far, near, far], shine: [far, near, heart, near, far] }
 }
-// Behind a sheet that has something to say the lamp is turned down. When a level is won it goes up, and somebody who is
-// still far away stands right before it.
+// Behind a sheet that has something to say the lamp is turned down. When a level is won it goes up, and
+// somebody who is still far away stands right before it.
 function setLamp(brush, { width, height, foot }, friend) {
   const won = main.querySelector('.result')
   const [heart, near] = hour().light.map(([, color]) => color)

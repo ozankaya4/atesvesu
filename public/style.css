@@ -290,8 +290,8 @@ dialog {
   gap: 1rem;
   text-align: center;
   color: inherit;
-  /* A cross of ink fills the middle and hides the hairlines between the pieces. The sheet itself holds the two lights
-     that shine through the flames and waves in its corners. */
+  /* A cross of ink fills the middle and hides the hairlines between the pieces. The sheet itself holds the two
+     lights that shine through the flames and waves in its corners. */
   background:
     var(--hide) calc(7.38rem * var(--cut)) 0 / calc(100% - 15.9rem * var(--cut)) 100% no-repeat,
     var(--hide) 0 calc(4.6rem * var(--cut)) / 100% calc(100% - 16.3rem * var(--cut)) no-repeat;
@@ -305,7 +305,7 @@ dialog {
   outline: 0;
   animation: arrive 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-/* Two cords hold the sheet. Around a window only the lamp is turned down: nothing colours the hide on the stage. */
+/* Two cords hold the sheet. Around a window only the lamp is turned down: nothing colours the stage. */
 dialog::backdrop,
 body.dim main {
   background:
@@ -459,8 +459,8 @@ input:focus {
     rotate: 360deg;
   }
 }
-/* The two characters, each in a window of its own. The chosen one stands under a whole arch and under the tulip that
-   marks the own dragon in a level, and there is room for it above. */
+/* The two characters, each in a window of its own. The chosen one stands under a whole arch and under the tulip
+   that marks the own dragon in a level, and there is room for it above. */
 .row:has(.window) {
   margin-top: 1.3rem;
 }

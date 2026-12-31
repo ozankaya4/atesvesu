@@ -5,9 +5,9 @@ import { Pieces, standing } from './pieces.js'
 import { between } from '../scene/basics.js'
 import { lay, newCanvas, newGroup, spread } from './layers.js'
 
-// The two dragons on the pages around a level. When it is won they stand on the lower edge of the cloth, one on each
-// side of the sheet, and bow. While one waits for the other, that other one is far behind, close to the lamp: his
-// shadow is large, pale and soft, and it comes up to the cloth when he does.
+// The two dragons on the pages around a level. When it is won they stand on the lower edge of the cloth, one
+// on each side of the sheet, and bow. While one waits for the other, that other one is far behind, close to
+// the lamp: his shadow is large, pale and soft, and it comes up to the cloth when he does.
 const dragons = [newCanvas('dragon'), newCanvas('dragon')]
 const far = newCanvas('far')
 export const players = newGroup('figures players', far, ...dragons)
@@ -23,13 +23,13 @@ let meeting = false
 let place
 
 // ---- Places ----
-// How far a figure reaches from its feet, in its own units, also when it turns over in the air. At rest it is less:
-// the snout is 31 units before the feet, and the tip of the tail 45 behind them.
+// How far a figure reaches from its feet, in its own units, also when it turns over in the air. At rest it is
+// less: the snout is 31 units before the feet, and the tip of the tail 45 behind them.
 const box = { left: -62, top: -78, width: 114, height: 106 }
 const [ahead, long] = [35, 84]
 function arrange({ width, side, tip, foot }, sheet) {
   const free = sheet.left - side
-  // Beside the sheet, on a phone with the tail behind the post. Under a sheet that hangs high they stand closer.
+  // Beside the sheet, on a phone with the tail behind the post. Under a sheet that hangs high it is closer.
   const beside = Math.max(free / long, Math.min(free / 66, 1.4))
   const under = Math.min((foot - sheet.bottom) / 72, (width / 2 - side) / long)
   const unit = Math.min(Math.max(beside, under), ((foot - tip) * 0.36) / 62)
@@ -59,8 +59,8 @@ function show(role) {
   paint(canvas.getContext('2d'), role, place.unit * place.density)
   canvas.style.transform = `translateY(${-actors[role].pose.height * place.unit}px)`
 }
-// The lamp is not a point. Each place of its flame throws a shadow of its own, and laid over each other they have no
-// edge. This is painted small, for nothing in it is sharp.
+// The lamp is not a point. Each place of its flame throws a shadow of its own, and laid over each other they
+// have no edge. This is painted small, for nothing in it is sharp.
 const flame = Array.from({ length: 18 }, (blank, index) => {
   const [turn, out] = [index * 2.4, Math.sqrt((index + 0.5) / 18)]
   return [Math.cos(turn) * out, Math.sin(turn) * out]
@@ -185,7 +185,7 @@ export function farPlayer() {
   const { unit, foot, spots } = place
   return { left: spots[away] + (away ? 8 : -8) * unit, top: foot - 58 * unit, reach: 88 * unit }
 }
-// The friend is there: he comes up to the cloth while the page changes. Answers whether there was somebody to come.
+// The friend is there: he comes up to the cloth while the page changes. Answers whether there was one.
 export function meet(time) {
   if (players.hidden || away === null || !pieces.size) return false
   journey = { from: distance, to: 0, start: time, span: 0.2 }
