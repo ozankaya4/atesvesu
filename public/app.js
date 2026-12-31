@@ -216,6 +216,8 @@ function modalView(type, content) {
   release()
   dialog.className = ''
   fill(dialog, content)
+  // Whoever has no keys needs no mark on the first button.
+  dialog.autofocus = !hasKeys()
   if (!dialog.open) dialog.showModal()
 }
 // The game goes on at once, and meanwhile the sheet goes back to the lamp.
