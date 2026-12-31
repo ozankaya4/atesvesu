@@ -249,8 +249,6 @@ function run(cut, family, length, half, seed) {
   const bold = small ? 1.3 : 1
   const wide = half * family.pitch * (small ? 1.12 : 1)
   const count = Math.max(1, Math.round(length / (half * 38)))
-  // Some bands carry the second runner of the family, if it has one.
-  const paint = family.other && chance(seed * 50, 9) < 0.4 ? family.other : family.beat
   const parts = Array.from({ length: count }, (_, branch) => 0.7 + 0.6 * chance(seed * 90, branch))
   const whole = parts.reduce((sum, part) => sum + part)
   let place = 0
@@ -266,7 +264,7 @@ function run(cut, family, length, half, seed) {
       const ripe = beats * family.pitch < 10 ? 0.7 + (0.3 * (index + 1)) / beats : swell(Math.min(1, way))
       const flip = family.steady || (index + branch) % 2 ? 1 : -1
       const beat = cut.at(start + index * pitch, 0, 0, 1, flip)
-      paint(beat, { pitch, half, ripe, index, bold, last: index === beats - 1 })
+      family.beat(beat, { pitch, half, ripe, index, bold, last: index === beats - 1 })
     }
     family.bloom(cut.still(stop - bloom * 0.45, bloom * 0.63).at(-bloom * 0.55, 0), bloom, branch)
   })
@@ -285,7 +283,7 @@ function band(cut, family, { length, half, free, thin, even, seed }) {
     for (const angle of [0, Math.PI]) family.arm(cut.at(middle, 0, angle).at(half * 0.75, 0), half * 1.2)
     return
   }
-  const back = cut.at(length, 0, Math.PI)
+  const back = cut.at(length, 0, Math.PI, 1, -1)
   if (!even) {
     // From the joint to the free end, or as it comes.
     const lone = free[0] !== free[1]
@@ -323,15 +321,10 @@ function wreath(cut, family, { left, top, radius, reach }) {
   const ring = cut.at(0, 0, Math.PI).bow(bow)
   const seed = chance(left, top)
   family.knot(ring.still(0, half), half)
-  both((side) =>
-    run(
-      ring.at(side * half * 1.5, 0, 0, 1, 1).at(0, 0, side > 0 ? 0 : Math.PI, 1, side),
-      family,
-      Math.PI * bow * 0.82,
-      half,
-      seed,
-    ),
-  )
+  both((side) => {
+    const start = ring.at(side * half * 1.5, 0, side > 0 ? 0 : Math.PI, 1, side)
+    run(start, family, Math.PI * bow * 0.82, half, seed)
+  })
 }
 
 // The figures at the joints. The blocks come first and the largest leads. A joint close to a centrepiece
@@ -399,6 +392,9 @@ function cutBands({ at, bands, joints, axis }, knifeFor, family) {
     // Beside a centrepiece there is no place for a single small figure.
     if (length < half * 8 && ends.some((joint) => joint?.block)) continue
     const seed = chance(...points[0])
+    // Everything has the same side up, wherever its band begins.
+    const [across, down] = [0, 1].map((axis) => points.at(-1)[axis] - points[0][axis])
+    const flip = Math.sign(across - down) || 1
     // The ridge of a thick place is no band: it can only carry the wings of the centrepiece.
     const side = ends.findIndex((joint) => joint?.block && radius > joint.radius * 0.8)
     if (side < 0) {
@@ -406,12 +402,12 @@ function cutBands({ at, bands, joints, axis }, knifeFor, family) {
       const room = thin ? Math.min(half, strip.depthAt(before + length / 2) - spare) : half
       const free = ends.map((joint) => !joint)
       const even = axis && points.some(([left]) => Math.abs(left - axis) < nearly)
-      band(cut.at(before, 0), family, { length, half: room, free, thin, even, seed })
+      // Some of the shelves carry the second runner of the family.
+      const second = family.other && Math.abs(across) > Math.abs(down) && chance(seed * 50, 9) < 0.45
+      const dress = second ? { ...family, beat: family.other, steady: true } : family
+      band(cut.at(before, 0, 0, 1, flip), dress, { length, half: room, free, thin, even, seed })
     } else if ((side ? after : before) < ends[side].reach + 8) {
-      // Both wings have the same side up.
-      const [from, to] = [points[0], points.at(-1)]
-      const flip = Math.sign(to[0] - from[0] - (to[1] - from[1]) || 1) * (side ? -1 : 1)
-      const start = side ? cut.at(before + length, 0, Math.PI, 1, flip) : cut.at(before, 0, 0, 1, flip)
+      const start = side ? cut.at(before + length, 0, Math.PI, 1, -flip) : cut.at(before, 0, 0, 1, flip)
       wings.get(ends[side]).push({ start, length, half, seed })
     }
   }
