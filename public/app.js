@@ -13,7 +13,7 @@ import {
   plateTravel,
 } from './physics.js'
 import { poolsAt } from './machines.js'
-import { render, arrive, prepare } from './render.js'
+import { render, arrive, prepare, sharpen } from './render.js'
 import { setPage } from './theatre/theatre.js'
 import { Music, pieceFor } from './music.js'
 import { Netplay } from './netplay.js'
@@ -750,8 +750,15 @@ function measure() {
   const whole = innerWidth > 0.9 * Math.min(window.screen.width, window.screen.height)
   document.documentElement.classList.toggle('part', !whole)
 }
-window.addEventListener('resize', measure)
+let resting
+window.addEventListener('resize', () => {
+  measure()
+  // A new sharpness paints everything anew. That waits until the window rests.
+  clearTimeout(resting)
+  resting = setTimeout(sharpen, 250)
+})
 measure()
+sharpen(0)
 window.addEventListener('storage', (event) => {
   if (event.key === 'av-scores') scores = cleanScores(load('scores', {}))
 })

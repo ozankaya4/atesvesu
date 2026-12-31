@@ -1,5 +1,5 @@
 import { puppet, forget as forgetPuppets } from './puppet/puppet.js'
-import { density, blank, clearBench, glow } from './scene/leather.js'
+import { grid, blank, clearBench, glow } from './scene/leather.js'
 import { sceneWidth, sceneHeight, basinDepth } from './scene/outline.js'
 import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, layScenery } from './scene/stage.js'
 import { scenery } from './scenery/scenery.js'
@@ -36,9 +36,12 @@ import { liftTop, plateEdge, plateHeight } from './physics.js'
 
 export { metal }
 const canvas = document.querySelector('#game')
-canvas.width = sceneWidth * density
-canvas.height = sceneHeight * density
 const brush = canvas.getContext('2d')
+function measure() {
+  canvas.width = sceneWidth * grid.density
+  canvas.height = sceneHeight * grid.density
+}
+measure()
 
 // A pool at the foot of the level that the board of a swing dips into while it turns has no bottom in sight.
 const isDeep = (level, spot) =>
@@ -55,10 +58,10 @@ let view = {}
 function viewOf(branch, hour) {
   if (view.branch === branch) return view.picture
   if (view.picture) view.picture.width = 0
-  const picture = blank(sceneWidth * density, sceneHeight * density)
+  const picture = blank(sceneWidth * grid.density, sceneHeight * grid.density)
   const pen = picture.getContext('2d')
-  pen.scale(density, density)
-  paintScreen(pen, density, hour)
+  pen.scale(grid.density, grid.density)
+  paintScreen(pen, grid.density, hour)
   layScenery(pen, scenery(branch, hour))
   view = { branch, picture }
   return picture
@@ -71,22 +74,24 @@ function* cutting(level, content, rough) {
   const back = () => viewOf(branchOf(level.id), hour)
   back()
   yield
-  const { sheet, inside } = rough ? cutPlain(level, pools, density) : cutStage(level, pools, density, hour)
+  const { sheet, inside } = rough
+    ? cutPlain(level, pools, grid.density)
+    : cutStage(level, pools, grid.density, hour)
   yield
   const shade = soften(sheet, 3)
   yield
-  const cloth = blank(sceneWidth * density, sceneHeight * density)
+  const cloth = blank(sceneWidth * grid.density, sceneHeight * grid.density)
   const pen = cloth.getContext('2d')
   pen.drawImage(back(), 0, 0)
   const bare = blank(sceneWidth, sceneHeight)
   bare.getContext('2d').drawImage(back(), 0, 0, sceneWidth, sceneHeight)
-  pen.scale(density, density)
+  pen.scale(grid.density, grid.density)
   for (const spot of pools) silkLight(pen, spot)
   pen.globalAlpha = hour.penumbra
   pen.drawImage(shade, 0, 0, sceneWidth, sceneHeight)
   yield
   const knife = sheet.getContext('2d')
-  knife.setTransform(density, 0, 0, density, 0, 0)
+  knife.setTransform(grid.density, 0, 0, grid.density, 0, 0)
   for (const shaft of level.platforms || []) cords(knife, shaft, inside)
   for (const spot of level.lifts || []) liftCords(knife, spot)
   for (const spec of level.gates) {
@@ -144,16 +149,30 @@ export function prepare(level) {
   }
   later(proceed)
 }
-// A phone may empty the pictures of a page that is out of sight. Everything is painted again when it comes back.
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return
+// Whatever is painted once is painted again after this.
+function startAfresh() {
   release(coming?.scene)
   release(scene)
   scene = cached = coming = null
+  if (view.picture) view.picture.width = 0
   view = {}
   clearBench()
   forgetPuppets()
-})
+}
+// A phone may empty the pictures of a page that is out of sight.
+document.addEventListener('visibilitychange', () => document.hidden || startAfresh())
+// The scene becomes as sharp as this window can show it, held sideways: more would only cost memory and time. Too
+// sharp by one step does no harm, so a bar of the browser that comes and goes changes nothing.
+export function sharpen(slack = 1) {
+  const [short, long] = [innerWidth, innerHeight].sort((one, other) => one - other)
+  const pixels = Math.min(long, (short * sceneWidth) / sceneHeight) * devicePixelRatio
+  const steps = Math.min(8, Math.max(4, Math.ceil((pixels / sceneWidth) * 4)))
+  const surplus = grid.density * 4 - steps
+  if (surplus >= 0 && surplus <= slack) return
+  grid.density = steps / 4
+  measure()
+  startAfresh()
+}
 
 const ease = (value) => value * value * (3 - 2 * value)
 const entry = ({ ticks, finishedAt }) =>
@@ -360,7 +379,7 @@ let arrived = null
 export const arrive = () => (arrived = calmly.matches ? null : 0)
 function zoom(amount) {
   const [middle, height] = [sceneWidth / 2, sceneHeight * 0.52]
-  brush.setTransform(density, 0, 0, density, 0, 0)
+  brush.setTransform(grid.density, 0, 0, grid.density, 0, 0)
   brush.translate(middle, height)
   brush.scale(1 + amount, 1 + amount)
   brush.translate(-middle, -height)

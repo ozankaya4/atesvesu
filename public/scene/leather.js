@@ -6,11 +6,7 @@ export const lamp = '#ffe9b8'
 export const full = Math.PI * 2
 
 // Pixels per unit of the scene. The pieces on the bench are cut for it.
-export let density = 2
-export function setDensity(value) {
-  density = value
-  clearBench()
-}
+export const grid = { density: 2 }
 
 export function blank(width, height) {
   const canvas = document.createElement('canvas')
@@ -132,7 +128,7 @@ export function hide(pen, outline, shadow = 5) {
   pen.lineJoin = 'round'
   pen.fillStyle = ink
   pen.shadowColor = ink + '70'
-  pen.shadowBlur = shadow * density
+  pen.shadowBlur = shadow * grid.density
   pen.fill(path)
   pen.shadowColor = 'transparent'
   pen.clip(path)
@@ -178,15 +174,15 @@ const bench = new Map()
 export function piece(name, left, top, width, height, paint) {
   let made = bench.get(name)
   if (!made) {
-    const sheet = blank(width * density, height * density)
+    const sheet = blank(width * grid.density, height * grid.density)
     const pen = sheet.getContext('2d')
-    pen.scale(density, density)
+    pen.scale(grid.density, grid.density)
     pen.translate(-left, -top)
     pen.lineCap = pen.lineJoin = 'round'
     paint(pen)
     bench.set(
       name,
-      (made = { sheet, left, top, width: sheet.width / density, height: sheet.height / density }),
+      (made = { sheet, left, top, width: sheet.width / grid.density, height: sheet.height / grid.density }),
     )
   }
   return made

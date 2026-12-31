@@ -777,6 +777,26 @@ const scenarios = {
     await playHere(page)
     await hears(page, ['level'])
   },
+  'the scene is as sharp as the window can show it and stays painted when that changes': async () => {
+    const page = await open()
+    await playHere(page)
+    const scene = () =>
+      page.evaluate(() => {
+        const canvas = document.querySelector('#game')
+        const spot = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1)
+        return [canvas.width, spot.data[3]]
+      })
+    await wait(600)
+    assert.deepEqual(await scene(), [1200, 255])
+    await page.setViewportSize({ width: 1900, height: 1100 })
+    await page.waitForFunction(() => document.querySelector('#game').width === 2100)
+    await wait(100)
+    assert.deepEqual(await scene(), [2100, 255])
+    // A bar of the browser that comes and goes is no reason to paint everything again.
+    await page.setViewportSize({ width: 1700, height: 1060 })
+    await wait(600)
+    assert.deepEqual(await scene(), [2100, 255])
+  },
   'a second visit downloads almost nothing': async () => {
     const page = await open()
     // The first visit has to be over, fonts included, before anything can come from the cache.
