@@ -254,6 +254,36 @@ const scenarios = {
     const sign = page.locator('dialog [data-action=invite1] use')
     await page.waitForFunction((use) => use.getBBox().width > 0, await sign.elementHandle())
   },
+  'the pieces of a board and of a sheet meet where nothing is half transparent': async () => {
+    // An iPhone lets two pieces lie over each other there, and a soft shadow would be twice as dark.
+    const page = await open()
+    const soft = (name, columns, rows) =>
+      page.evaluate(
+        async ([address, across, down]) => {
+          const picture = new Image()
+          picture.src = address
+          await picture.decode()
+          const { width, height } = picture
+          const pen = new OffscreenCanvas(width, height).getContext('2d')
+          pen.drawImage(picture, 0, 0)
+          const count = (...line) =>
+            pen.getImageData(...line).data.filter((value, at) => at % 4 === 3 && value && value < 255).length
+          return [
+            ...across.map((left) => count(left, 0, 1, height)),
+            ...down.map((top) => count(0, top, width, 1)),
+          ]
+        },
+        [`/art/${name}.svg`, columns, rows],
+      )
+    // An edge is a pixel or two wide, a shadow has two dozen on each side.
+    for (const [name, columns, rows] of [
+      ['plaque', [228, 300], []],
+      ['plaque-lit', [228, 300], []],
+      ['tag', [228, 300], []],
+      ['sheet', [324, 420], [244, 340]],
+    ])
+      for (const pixels of await soft(name, columns, rows)) assert.ok(pixels < 12, `${name}: ${pixels}`)
+  },
   'a canvas has no size before its first picture': async () => {
     // An iPhone that finds one with a point for each of its pixels shows it that coarsely for good.
     const page = await open({ ...phone, deviceScaleFactor: 3 })

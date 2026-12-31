@@ -147,12 +147,15 @@ button {
   touch-action: manipulation;
 }
 /* A board: two ends and a stretched middle. Only the stitches repeat, whole ones, and they show through its two slots.
-   A graphics card leaves a thin line between pieces that repeat, so nothing else may. */
+   A graphics card leaves a thin line between pieces that repeat, so nothing else may. An iPhone lets two pieces lie a
+   point over each other, where a soft shadow would be twice as dark: so each end only brings its own, and between them
+   it is one of the box. */
 :where(.big, .tool, .pick:not(.window), #hud .meter, .banner, #toast) {
   --board: url(art/plaque.svg);
+  --tall: 2.083em;
   position: relative;
   isolation: isolate;
-  min-height: 2.083em;
+  min-height: var(--tall);
   padding: 0.1em 1.15em 0;
   font: 1.5rem/1 var(--poster);
 }
@@ -163,14 +166,17 @@ button {
   z-index: -1;
   padding: 0 1.083em;
   background:
-    url(art/stitches.svg) 0 -0.25em / 0.5em calc(100% + 0.5em) round no-repeat content-box,
+    url(art/stitches.svg) 0 50% / 0.5em 124% round no-repeat content-box,
     var(--fill, var(--hide)) center / calc(100% - 1.95em) 100% no-repeat border-box;
-  border-image: var(--board) 372 228 0 / 100% 1.583em 0 / 0.25em;
+  border-image: var(--board) 372 228 0 / 100% 1.583em 0 / calc(0.12 * var(--tall)) 0.25em;
+  box-shadow:
+    0 -0.96em 0.19em -0.96em #1c0803e6,
+    0 0.96em 0.19em -0.96em #1c0803e6;
 }
 /* A pane of dyed hide in the board, for the one button that matters most. */
 :where(.big:not(.alt), .pick.on:not(.window)) {
   --board: url(art/plaque-lit.svg);
-  --fill: linear-gradient(var(--ink) 0.222em, #fba62a 0 calc(100% - 0.222em), var(--ink) 0);
+  --fill: linear-gradient(var(--ink) 10.7%, #fba62a 0 89.3%, var(--ink) 0);
   color: #1c0a04;
 }
 :where(.big:not(.alt), .pick.on:not(.window))::after {
@@ -264,11 +270,8 @@ button {
   .round::after {
     inset: calc(50% - 23px);
   }
-  .pick {
-    min-height: 44px;
-  }
-  .big {
-    min-height: max(2.083em, 44px);
+  :is(.big, .pick) {
+    --tall: max(2.083em, 44px);
   }
 }
 /* Pressed against the cloth: no light passes behind it any more. */
@@ -307,6 +310,14 @@ dialog {
   --pieces: 244 372 504 324 / calc(6.1rem * var(--cut)) calc(9.3rem * var(--cut)) calc(12.6rem * var(--cut))
     calc(8.1rem * var(--cut)) / calc(1.3rem * var(--cut)) calc(0.6rem * var(--cut)) calc(0.6rem * var(--cut));
   border-image: url(art/sheet.svg) var(--pieces);
+  /* As on a board: the corners bring their own soft shadow, and along the four edges it is one of the box. */
+  --edge: calc(4.1rem * var(--cut));
+  --soft: calc(0.45rem * var(--cut)) calc(-4.1rem * var(--cut)) #0a0302e6;
+  box-shadow:
+    0 calc(-1 * var(--edge)) var(--soft),
+    0 var(--edge) var(--soft),
+    calc(-1 * var(--edge)) 0 var(--soft),
+    var(--edge) 0 var(--soft);
 }
 /* The stitches of the four edges, which repeat. */
 .panel::before,
