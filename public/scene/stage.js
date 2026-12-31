@@ -242,8 +242,6 @@ const hoist = ({ centers: [near, far], axle }) => [
   [near, axle - 31, far - near, 16],
   [far - 49, axle - 26, 52, 52],
 ]
-// The tip of an exit where it reaches into the stone above it.
-const tip = ({ left, top }) => [left - 6, top - 88, 12, 20]
 const around = ([left, top, width, height], room) => [
   left - room,
   top - room,
@@ -261,7 +259,6 @@ export function* cutStage(level, hollows, density, { shine }) {
     ...housings.map((spot) => around(spot, 3)),
     ...(level.platforms || []).map(slot),
     ...(level.pulleys || []).flatMap(hoist),
-    ...level.exits.map(tip),
   ])
   const open = new Path2D()
   const stay = new Path2D()
