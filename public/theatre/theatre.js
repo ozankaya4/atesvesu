@@ -29,7 +29,7 @@ const cloths = [newCanvas('cloth'), newCanvas('cloth')]
 const frames = [newCanvas('frame'), newCanvas('frame')]
 // The page that goes, soft and still sharp, the page that comes, and those who come late.
 const [going, parting, coming, late] = ['', '', '', ''].map(() => newCanvas('shadow'))
-scenery.append(...cloths, figures, players, going, parting, coming, late, ...frames, audience)
+scenery.append(...cloths, figures, going, parting, coming, late, players, ...frames, audience)
 
 let page = ''
 let current = 0
