@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
-import { createGame } from '../server.js'
+import { assets, createGame } from '../server.js'
+import { bundle } from '../bundle.js'
 
 test('files are compressed once and revalidated without a second download', async (context) => {
   const app = createGame()
@@ -46,6 +47,12 @@ test('the page gets all its modules in one file, under the address of this versi
   assert.doesNotMatch(code, /^(?:import|export)\b/m)
   for (const name of ['class Netplay', 'function advance(', 'function render('])
     assert.ok(code.includes(name), name)
+})
+
+test('another way of joining the same modules gives another address', () => {
+  const changed = assets((...parts) => bundle(...parts) + '\n// joined anew')
+  assert.notEqual(changed.version, assets().version)
+  assert.ok(changed.files.get('/index.html').body.includes(changed.version + '/app.js'))
 })
 
 test('the files of one version are kept by the browser, everything else is asked for again', async (context) => {

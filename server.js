@@ -30,7 +30,7 @@ function currentScores({ scores, drawn }) {
 }
 // Pages that follow an invitation or come back without a count are from the time of the first ten.
 const pageKnows = ({ drawn }) => (Number.isInteger(drawn) ? drawn : 10)
-function assets() {
+export function assets(gather = bundle) {
   const files = new Map()
   const add = (path, body) => {
     const type = mime[extname(path)]
@@ -47,14 +47,14 @@ function assets() {
     const path = join(item.parentPath, item.name)
     add('/' + relative(root, path), readFileSync(path))
   }
+  add('/app.js', Buffer.from(gather('/app.js', (path) => files.get(path).body.toString())))
   // The page asks for this version of its files. These addresses never change their content, so a browser that comes
   // back only has to ask for the page. What a module or a style names next to itself is found under the same address.
   const stamp = createHash('sha256')
-  for (const { tag } of files.values()) stamp.update(tag)
+  for (const [path, { tag }] of files) stamp.update(path + tag)
   const version = '/v-' + stamp.digest('base64url').slice(0, 12)
   const page = files.get('/index.html').body.toString()
   add('/index.html', Buffer.from(page.replaceAll(/(?:href|src)="(?=\/[^"]+\.(?:js|css)")/g, '$&' + version)))
-  add('/app.js', Buffer.from(bundle('/app.js', (path) => files.get(path).body.toString())))
   return { files, version }
 }
 const send = (socket, data) => {
