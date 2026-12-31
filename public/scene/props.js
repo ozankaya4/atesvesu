@@ -1,6 +1,7 @@
 import { gateSpan, leverDuration, leverStrike, plateEdge, plateFace, plateRise } from '../physics.js'
 import { platformDepth, ballRadius, basketTop, deckAt, swingPin, gateLeft, plankHalf } from '../machines.js'
 import { dyes } from './silk.js'
+import { sign, wreath } from './signs.js'
 import {
   ink,
   full,
@@ -436,51 +437,16 @@ export function track(pen, { left, top, slides, channel }) {
   pen.restore()
 }
 
-// Two leaves under a pointed arch. Closed they show one sign, a flame or a drop. It is laid from three sheets of dyed
-// hide like the pools, and where they lie on top of each other less light comes through.
+// Two leaves of black hide under a pointed arch, each with its half of the sign.
 const arch = 'M-35 1 L-35 -44 C-35 -64 -19 -71 0 -87 C19 -71 35 -64 35 -44 L35 1Z'
 const doorway = 'M-26 0 L-26 -43 C-26 -57 -14 -63 0 -74 C14 -63 26 -57 26 -43 L26 0Z'
-const drop = 'M0 -68C3.5 -54 20 -43 20 -27C20 -14 11 -7 0 -7C-11 -7 -20 -14 -20 -27C-20 -43 -3.5 -54 0 -68Z'
-const signs = [
-  {
-    back: 'M-3 -68C5 -60 6.5 -53 3.5 -45C9.5 -47 12.5 -53 12 -60C19 -50 22 -38 20.5 -26C19 -14 11 -7 0 -7C-12 -7 -20.5 -14 -20.5 -27C-20.5 -36 -17 -43 -15 -51C-14 -46 -12.5 -42 -9 -40C-9.5 -50 -3 -58 -3 -68Z',
-    mid: 'M2.5 -50C6.5 -44 8.5 -40 6.5 -33.5C10.5 -35 12.5 -38 13 -43C17 -35 18.5 -28 17 -21C15.5 -12 9 -7 0 -7C-10 -7 -17 -12 -17 -22C-17 -29 -14 -33 -12.5 -39C-11.5 -35 -10 -32.5 -7 -31.5C-7.5 -39 .5 -43 2.5 -50Z',
-    front:
-      'M-2 -32.5C2 -29 4 -26 3 -21C6 -21.5 8 -24 9 -28C12 -23 13 -18 12 -14C11 -9.5 6 -7 0 -7C-7 -7 -12 -9.5 -12 -15C-12 -20 -10 -22 -8.5 -26C-7.5 -23 -6.5 -21 -4 -21C-5 -26 -2 -28.5 -2 -32.5Z',
-  },
-  {
-    back: drop,
-    mid: 'M-24 -28C-15 -29 -12 -43 0 -43C10 -43 12 -33 4.5 -31.5C7.5 -36 1.5 -39.5 -1.5 -35C-5 -28 9 -25 24 -36L24 0L-24 0Z',
-    front:
-      'M-24 -13C-17 -14 -14 -25 -4 -25C5 -25 7.5 -16.5 1 -15C3.5 -19 -1.5 -22 -4.5 -18C-7 -12 6 -9.5 24 -19L24 0L-24 0Z',
-  },
-]
 const leaf = (role, side) =>
   piece('leaf ' + role + side, side < 0 ? -27 : 0, -76, 27, 77, (pen) => {
-    const look = dyes[role]
     // Its outer edge disappears in the frame, whose arch it follows.
     pen.clip(shape('M-27 1 L-27 -43 C-27 -58 -14 -64 0 -75.4 C14 -64 27 -58 27 -43 L27 1Z'))
     hide(pen, plate(side < 0 ? -27 : 0, -80, 27, 82), 0)
-    pen.save()
-    pen.clip(shape(signs[role].back))
-    for (const layer of ['back', 'mid', 'front']) {
-      const sheet = signs[role][layer]
-      stain(pen, sheet, look[layer], false, 0.4)
-      pen.lineWidth = 1.7
-      pen.strokeStyle = ink
-      pen.stroke(shape(sheet))
-    }
-    pen.restore()
-    // Small lights in the corners the sign leaves free.
-    pen.fillStyle = mix(look.light, look.core, 0.4)
-    pen.beginPath()
-    for (const [across, down] of [
-      [21, -50],
-      [22.4, -5],
-      [15, -3.6],
-    ])
-      lozenge(pen, side * across, down, 2.2, 3)
-    pen.fill()
+    const { sheet, ...room } = sign(role, side)
+    pen.drawImage(sheet, room.left, room.top, room.width, room.height)
     pen.fillStyle = ink
     pen.fillRect(side < 0 ? -0.9 : 0, -76, 0.9, 77)
   })
@@ -491,25 +457,12 @@ const portal = (role) =>
     pen.globalCompositeOperation = 'destination-out'
     pen.fill(shape(doorway))
     pen.restore()
+    // Above the threshold the frame reaches a little over the leaves, so no light creeps in between.
+    pen.lineWidth = 1.2
+    pen.strokeStyle = ink
+    pen.stroke(shape(doorway.replace('Z', '')))
     const { light, core } = dyes[role]
-    stain(
-      pen,
-      outlined((path) => {
-        for (const side of [-1, 1]) {
-          for (const height of [-6, -17, -28, -39]) lozenge(path, side * 30.5, height, 2, 4.6)
-          for (const [across, down] of [
-            [27.5, -53],
-            [19.5, -62],
-            [9.5, -70.5],
-          ])
-            circle(path, side * across, down, 1.9)
-        }
-        lozenge(path, 0, -79, 2, 4)
-      }),
-      mix(light, core, 0.45),
-      false,
-      0.3,
-    )
+    stain(pen, wreath(role), mix(light, core, 0.45), false, 0.3)
   })
 const eased = (value) => value * value * (3 - 2 * value)
 export function door(brush, { left, top }, role, amount) {
