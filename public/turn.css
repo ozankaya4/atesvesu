@@ -18,7 +18,7 @@ html:not(.part) #turn {
   color: var(--ink);
   /* The two lights and the lamp between them, until the cloth is painted. */
   background:
-    radial-gradient(60vw 34dvh at 50% 27%, #fff3d6, #f6cf96b0 45%, #0000),
+    radial-gradient(84vw 34dvh at 50% 25%, #fff3d6, #f8d49ed0 50%, #0000),
     radial-gradient(46vw 60dvh at 50% 82%, #fff0d2, #0000),
     radial-gradient(76vw 52dvh at 0 84%, #ffc661, #e47a24 55%, #0000),
     radial-gradient(76vw 52dvh at 100% 84%, #a6e8ee, #2482b6 55%, #0000), #3a1a16;
