@@ -689,6 +689,24 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
     --cut: 0.7;
   }
 }
+/* On a small phone the flame of the title stands where the words of this button would be: only its sign stays. */
+@media (max-height: 540px) and (max-aspect-ratio: 13/6) and (orientation: landscape) {
+  .tool {
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+  .tool::before {
+    inset: -8%;
+    background: url(art/round.svg) center / 100%;
+    border-image: none;
+  }
+  .tool .icon {
+    font-size: 1.49rem;
+  }
+}
 /* On a narrow sheet the seal has a row of its own. */
 @media (max-width: 540px) and (orientation: portrait) {
   .score {
