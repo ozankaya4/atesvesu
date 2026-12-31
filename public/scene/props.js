@@ -439,7 +439,8 @@ export function track(pen, { left, top, slides, channel }) {
 
 // Two leaves of black hide under a pointed arch, each with its half of the sign.
 const arch = 'M-35 1 L-35 -44 C-35 -64 -19 -71 0 -87 C19 -71 35 -64 35 -44 L35 1Z'
-const doorway = 'M-26 0 L-26 -43 C-26 -57 -14 -63 0 -74 C14 -63 26 -57 26 -43 L26 0Z'
+const jambs = ' L-26 -43 C-26 -57 -14 -63 0 -74 C14 -63 26 -57 26 -43 L26 '
+const doorway = `M-26 0${jambs}0Z`
 const leaf = (role, side) =>
   piece('leaf ' + role + side, side < 0 ? -27 : 0, -76, 27, 77, (pen) => {
     // Its outer edge disappears in the frame, whose arch it follows.
@@ -460,7 +461,7 @@ const portal = (role) =>
     // Above the threshold the frame reaches a little over the leaves, so no light creeps in between.
     pen.lineWidth = 1.2
     pen.strokeStyle = ink
-    pen.stroke(shape(doorway.replace('Z', '')))
+    pen.stroke(shape(`M-26 -.9${jambs}-.9`))
     const { light, core } = dyes[role]
     stain(pen, wreath(role), mix(light, core, 0.45), false, 0.3)
   })
@@ -529,10 +530,10 @@ const hearts = [
   },
 ]
 const tips = [
-  [0, -15],
-  [16.4, -4.7],
-  [0.4, 16.6],
-  [-16.4, -4.3],
+  [0, -13.7],
+  [15.3, -4.75],
+  [0.4, 15.4],
+  [-15.2, -4.35],
 ]
 // The knife never makes the same cut twice: three ways in which the heart leans.
 const facets = [

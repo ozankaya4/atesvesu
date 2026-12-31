@@ -20,6 +20,15 @@ const tongue = (art, spine, width, slits) =>
     slits,
     { width: width * 0.19, root: 0.3, peak: 0.36, round: 1 },
   )
+// The shorter tongue that stands beside it, deeper in its dye.
+const lick = (art, spine, width, slits) =>
+  grown(
+    art,
+    leaf(spine, width, { root: 0.45, peak: 0.36, sharp: 1.2, weight: 1.3, thin: 1, round: 1 }),
+    { depth: 0.95, to: 0.12, pool: 0.5 },
+    slits,
+    { width: width * 0.2, root: 0.3, peak: 0.36, round: 1 },
+  )
 const wave = (art, spine, width, slits) =>
   grown(
     art,
@@ -34,16 +43,18 @@ const small = (art, spine, width, look) =>
 const signs = [
   [
     (art) => {
-      tongue(art, '-7,-7.6 -15.6,-18 -12.6,-33 -7.4,-42 -11.4,-56', 15.6, [[0.08, 0.22, 0.64]])
-      small(art, '-6.6,-59 -4,-63 -4.6,-68', 3, { root: 0.1, peak: 0.4, sharp: 1 })
-      art.pin(-7.6, -9.2, 3)
+      lick(art, '-7.4,-9.4 -4.6,-19 -7.2,-29 -4.2,-39.6', 5.8, [])
+      tongue(art, '-8.4,-7.6 -17.2,-18 -14.8,-33 -9.8,-42 -13.8,-56.4', 13.8, [[0.1, 0.22, 0.64]])
+      small(art, '-6.8,-52 -4.6,-56 -5.2,-61', 3, { root: 0.1, peak: 0.4, sharp: 1 })
+      art.pin(-8.2, -9.2, 3)
     },
     (art) => {
-      tongue(art, '7.6,-8.6 15.8,-21 12.8,-39 6.4,-53 9.6,-67.6', 18.4, [
-        [0.28, 0.18, 0.6],
-        [-0.36, 0.28, 0.5],
+      lick(art, '9,-9.4 18.6,-16 20.6,-28 16.6,-37.6 20.4,-50', 8.4, [[0.14, 0.38, 0.72]])
+      tongue(art, '7,-8.6 11.8,-21 8.4,-39 3.8,-53 6.8,-68.4', 14.2, [
+        [0.22, 0.18, 0.6],
+        [-0.38, 0.28, 0.5],
       ])
-      art.pin(8.4, -10.4, 3.2)
+      art.pin(8, -10.4, 3.2)
     },
   ],
   [
