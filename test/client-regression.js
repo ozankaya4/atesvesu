@@ -124,6 +124,19 @@ function noteKeys() {
     return original.call(this, text)
   }
 }
+// Counts the large pictures that somebody begins to paint.
+function countPictures() {
+  window.pictures = 0
+  const seen = new WeakSet()
+  const original = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (...kind) {
+    if (this.width >= 1200 && !seen.has(this)) {
+      seen.add(this)
+      window.pictures++
+    }
+    return original.apply(this, kind)
+  }
+}
 // From the menu to the ways to play the first level.
 async function choose(page) {
   await click(page, 'map')
@@ -796,6 +809,38 @@ const scenarios = {
     await page.setViewportSize({ width: 1700, height: 1060 })
     await wait(600)
     assert.deepEqual(await scene(), [2100, 255])
+  },
+  'a level that is being played is not cut anew after a look into another tab': async () => {
+    const page = await openWith(plainLevel('duo', [1000, 1100]), { script: countPictures })
+    await playHere(page)
+    await wait(900)
+    const pictures = () => page.evaluate(() => window.pictures)
+    const before = await pictures()
+    assert.ok(before > 0)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await wait(900)
+    assert.equal(await pictures(), before)
+    // A phone that has emptied the pictures gets them back.
+    await page.evaluate(() => {
+      const clean = CanvasRenderingContext2D.prototype.getImageData
+      CanvasRenderingContext2D.prototype.getImageData = function (...area) {
+        const picture = clean.apply(this, area)
+        if (this.canvas.width === 16) picture.data.fill(0)
+        return picture
+      }
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForFunction((count) => window.pictures > count, before)
+  },
+  'the pictures of the first window and of a pressed button are fetched before a click': async () => {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    const asked = []
+    page.on('request', (request) => asked.push(request.url().split('/').at(-1)))
+    await page.goto(origin, { waitUntil: 'networkidle' })
+    for (const name of ['sheet.svg', 'thumb-lit.svg']) assert.ok(asked.includes(name), name)
+    assert.ok(await page.evaluate(() => document.fonts.check('1em Rakkas', 'İğ')))
+    assert.ok(await page.evaluate(() => document.fonts.check('500 1em Alegreya Sans', 'ğ')))
   },
   'a second visit downloads almost nothing': async () => {
     const page = await open()
