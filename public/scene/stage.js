@@ -125,7 +125,7 @@ export const moods = [
     far: '#9a2f1e',
     shine: '#ffdf9c',
   },
-].map((mood) => ({ lamp: lampAt, carried: 0.8, penumbra: 0.5, ornament: mood.name, ...mood }))
+].map((mood) => ({ lamp: lampAt, penumbra: 0.5, ornament: mood.name, ...mood }))
 // Every branch of the tree has its own hour, and every level belongs to a branch.
 export const branches = [
   { from: 1, hour: 0 },

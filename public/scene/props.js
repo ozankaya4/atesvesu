@@ -1,6 +1,7 @@
 import { gateSpan, leverDuration, leverStrike, plateEdge, plateFace, plateRise } from '../physics.js'
 import { platformDepth, ballRadius, basketTop, deckAt, swingPin, gateLeft, plankHalf } from '../machines.js'
 import { dyes } from './silk.js'
+import { mark } from './marks.js'
 import {
   ink,
   full,
@@ -23,10 +24,12 @@ import {
 } from './leather.js'
 
 // The parts of the machines, cut from black hide. What belongs to a switch has windows in the colour of that switch.
-export const metal = ['#ffc21f', '#b45cf0', '#2fc98a', '#ff5d86', '#4c7dff', '#fff3d9', '#ff8420', '#19b4cf']
-const yellow = '#ffc93a'
+// The eight also differ in how light they are, for eyes that confuse some of the colours.
+export const metal = ['#ffd01f', '#b968fb', '#0f9a68', '#fb80a2', '#2347ea', '#fff3d9', '#e8540d', '#22d3ea']
+// Undyed hide has the colour of what no switch moves.
+const straw = '#e0b56c'
 const amber = '#f0a040'
-const copper = '#d9772b'
+const copper = '#c08a52'
 
 const line = (pen, left, top, width, height, color) => {
   pen.beginPath()
@@ -79,20 +82,24 @@ const rosette = (radius) =>
     )
   })
 const wheel = (brush, left, top, radius, angle) => put(brush, rosette(Math.round(radius)), left, top, angle)
-// The head of a pin, with a small star in the colour of its machine.
-const pin = (color) =>
-  piece('pin ' + color, -14, -14, 28, 28, (pen) => {
+// The head of a pin, with the sign of its switch or a small star.
+const pin = (channel) =>
+  piece('pin ' + channel, -14, -14, 28, 28, (pen) => {
     hide(
       pen,
       outlined((path) => circle(path, 0, 0, 9)),
       3,
     )
+    if (channel !== undefined) {
+      pen.fillStyle = lit(metal[channel])
+      return mark(pen, channel, 0, 0, 0.95)
+    }
     stain(
       pen,
       outlined((path) => {
         for (let place = 0; place < 6; place++) petal(path, (place / 6) * full, 2.6, 7.4, 1.9)
       }),
-      color,
+      straw,
       false,
       0.4,
     )
@@ -100,20 +107,31 @@ const pin = (color) =>
 
 const link = 12
 const links = 20
+// Light creeps around every link, so the chain is seen in front of black hide, too.
+function forge(pen, trace) {
+  pen.beginPath()
+  trace(pen)
+  for (const [width, color] of [
+    [4, '#9a5426'],
+    [2.4, ink],
+  ]) {
+    pen.lineWidth = width
+    pen.strokeStyle = color
+    pen.stroke()
+  }
+}
 function chain(brush, left, top, right, foot, offset = 0) {
   const length = Math.hypot(right - left, foot - top)
   const strip = piece('chain', -6, 0, 12, link * links, (pen) => {
-    pen.strokeStyle = ink
     pen.lineCap = 'butt'
-    pen.lineWidth = 2.4
-    pen.beginPath()
-    for (let place = -1; place <= links; place++) {
-      pen.moveTo(3.3, place * link + 6)
-      pen.ellipse(0, place * link + 6, 3.3, 4.9, 0, 0, full)
-      pen.moveTo(0, place * link + 9)
-      pen.lineTo(0, place * link + 15)
-    }
-    pen.stroke()
+    forge(pen, (path) => {
+      for (let place = -1; place <= links; place++) {
+        path.moveTo(3.3, place * link + 6)
+        path.ellipse(0, place * link + 6, 3.3, 4.9, 0, 0, full)
+        path.moveTo(0, place * link + 9)
+        path.lineTo(0, place * link + 15)
+      }
+    })
   })
   const pixels = strip.sheet.width / 12
   brush.save()
@@ -131,15 +149,13 @@ function chain(brush, left, top, right, foot, offset = 0) {
 // Where the chain lies on a wheel, link by link from the crown of the wheel down to its side.
 function wrap(brush, left, top, radius, side, offset) {
   const step = link / radius
-  const single = piece('link', -6, -10, 12, 20, (pen) => {
-    pen.strokeStyle = ink
-    pen.lineWidth = 2.4
-    pen.beginPath()
-    pen.ellipse(0, 0, 3.3, 4.9, 0, 0, full)
-    pen.moveTo(0, 3)
-    pen.lineTo(0, 9)
-    pen.stroke()
-  })
+  const single = piece('link', -6, -10, 12, 20, (pen) =>
+    forge(pen, (path) => {
+      path.ellipse(0, 0, 3.3, 4.9, 0, 0, full)
+      path.moveTo(0, 3)
+      path.lineTo(0, 9)
+    }),
+  )
   const quarter = Math.PI / 2
   for (let angle = (((offset / radius) % step) + step) % step; angle < quarter; angle += step)
     put(
@@ -151,11 +167,9 @@ function wrap(brush, left, top, radius, side, offset) {
     )
 }
 
-// Dyed hide behind a lattice of pointed ovals with a tulip in each, as in the windows of old houses.
-const tulip =
-  'M0 -6.4 C1.9 -4.4 1.8 -2.6 3.9 -4.4 C5 -0.6 3.2 2.6 0.7 3.2 L0.7 6.6 L-0.7 6.6 L-0.7 3.2 C-3.2 2.6 -5 -0.6 -3.9 -4.4 C-1.8 -2.6 -1.9 -4.4 0 -6.4Z'
-function lattice(pen, left, top, width, height, color) {
-  stain(pen, plate(left, top, width, height, 1.5), color)
+// Dyed hide behind a lattice of pointed ovals with a sign in each, as in the windows of old houses.
+function lattice(pen, left, top, width, height, channel) {
+  stain(pen, plate(left, top, width, height, 1.5), metal[channel])
   const rows = Math.max(1, Math.round(height / 23))
   const step = height / rows
   const middle = left + width / 2
@@ -193,12 +207,7 @@ function lattice(pen, left, top, width, height, color) {
   pen.beginPath()
   for (let row = 1; row < rows; row++) lozenge(pen, middle, top + row * step, 4.6, 4.6, 0.5)
   pen.fill()
-  for (let row = 0; row < rows; row++) {
-    pen.save()
-    pen.translate(middle, top + (row + 0.5) * step)
-    pen.fill(shape(tulip))
-    pen.restore()
-  }
+  for (let row = 0; row < rows; row++) mark(pen, channel, middle, top + (row + 0.5) * step, 1)
   pen.restore()
 }
 const gatePiece = (channel, span, edge) =>
@@ -206,7 +215,7 @@ const gatePiece = (channel, span, edge) =>
     const color = metal[channel]
     hide(pen, plate(-16, 0, 32, span, 1.5))
     const [upper, lower] = edge === 'top' ? [8, 4] : [4, 8]
-    lattice(pen, -12, upper, 24, span - upper - lower, color)
+    lattice(pen, -12, upper, 24, span - upper - lower, channel)
     line(pen, -13, edge === 'top' ? 2.4 : span - 5, 26, 2.6, lit(color))
   })
 // The room above a gate: under a low ceiling it slides up into a slot in the stone.
@@ -230,8 +239,8 @@ export function gate(brush, level, spec, amount) {
   if (spec.sinks) return put(brush, gatePiece(channel, span, 'top'), left, top - span + span * amount)
   if (spec.rises) return put(brush, gatePiece(channel, span, 'top'), left, top - span - span * amount)
   // An ordinary one goes up out of sight.
-  const { room, stone } = gateRoom(level, spec)
-  const crest = stone ? stone.top + 2 : top - room
+  if (amount >= 1) return
+  const crest = top - gateRoom(level, spec).room
   brush.save()
   brush.beginPath()
   brush.rect(left - 24, crest, 48, top - crest + 8)
@@ -240,15 +249,22 @@ export function gate(brush, level, spec, amount) {
   brush.restore()
 }
 // Where a gate comes out of the stone, and where it will come down again.
-export function mouth(pen, level, spec) {
+export function mouth(pen, level, spec, inside) {
   if (spec.turns || spec.slides) return
   const { left, top, channel, sinks } = spec
   const { stone, room } = gateRoom(level, spec)
   if (!sinks && !stone) return
   const upper = sinks ? top : top - room - 13
+  // It ends where the stone ends.
+  const reach = (side) => {
+    let way = 22
+    while (way > 15 && !inside(left + side * way, upper + 6.5)) way--
+    return way
+  }
+  const [before, after] = [reach(-1), reach(1)]
   const edge = sinks
-    ? `M-22 0 L22 0 L22 5 C22 10 16 13 9 13 L-9 13 C-16 13 -22 10 -22 5Z`
-    : `M-9 0 L9 0 C16 0 22 3 22 8 L22 13 L-22 13 L-22 8 C-22 3 -16 0 -9 0Z`
+    ? `M-${before} 0 L${after} 0 L${after} 5 C${after} 10 ${after - 6} 13 ${after - 13} 13 L${13 - before} 13 C${6 - before} 13 -${before} 10 -${before} 5Z`
+    : `M${13 - before} 0 L${after - 13} 0 C${after - 6} 0 ${after} 3 ${after} 8 L${after} 13 L-${before} 13 L-${before} 8 C-${before} 3 ${6 - before} 0 ${13 - before} 0Z`
   pen.save()
   pen.translate(left, upper)
   hide(pen, edge, 0)
@@ -284,6 +300,9 @@ const deck = (channel, width, bright) =>
       bright,
       0.7,
     )
+    pen.fillStyle = ink
+    for (const [place, middle] of spread(count, 3.5, width - 3.5).entries())
+      if (Math.abs(place - (count - 1) / 2) % 2 < 1) mark(pen, channel, middle, 14.2, 0.62)
   })
 export function platform(brush, shaft, offset, active) {
   const { left, top } = deckAt(shaft, offset)
@@ -296,7 +315,7 @@ function plank(brush, { left, top, channel, slant = 0, ...spec }, amount) {
   brush.translate(left, top - span + plankHalf)
   brush.rotate((Math.PI / 2) * (1 - amount) - Math.atan(slant / span) * amount)
   put(brush, deck(channel, span, false), -plankHalf, -plankHalf)
-  put(brush, pin(metal[channel]))
+  put(brush, pin(channel))
   brush.restore()
 }
 // The trough of a pool that slides into the stone.
@@ -318,8 +337,9 @@ export function basin(brush, shaft, offset) {
   )
   put(brush, trough, left, top)
 }
-// Beaded cords show where a platform travels, coloured tassels where it stops. In the stone nobody could see them.
-function cord(brush, left, top, length, upright, inside) {
+// Beaded cords show where a platform travels, coloured tassels where it stops. In the stone the way goes on as
+// small dyed windows.
+function cord(brush, left, top, length, upright, inside, color) {
   const covered = (along) => (upright ? inside(left, top + along) : inside(left + along, top))
   brush.save()
   brush.translate(left, top)
@@ -329,34 +349,67 @@ function cord(brush, left, top, length, upright, inside) {
     const open = along < length && !covered(along)
     if (open) start ??= along
     else if (start !== null) {
-      line(brush, start, -0.9, along - start, 1.8, ink)
+      // The gap beside a platform is no way.
+      if (along - start > 6) line(brush, start, -0.9, along - start, 1.8, ink)
       start = null
     }
   }
-  brush.beginPath()
+  const beads = new Path2D()
+  const windows = new Path2D()
   for (const spot of spread(Math.max(1, Math.round(length / 14)), 0, length))
-    if (!covered(spot)) lozenge(brush, spot, 0, 3.6, 2.7, 0.55)
-  brush.fill()
+    lozenge(covered(spot) ? windows : beads, spot, 0, 3.6, 2.7, 0.55)
+  brush.fill(beads)
+  stain(brush, windows, color, false, 0.2)
   brush.restore()
 }
-export function cords(brush, { left, top, width, travel, channel, sideways, pool }, inside) {
-  if (pool !== undefined) return
-  const tassel = piece('tassel ' + channel, -9, -6, 18, 14, (pen) => {
+const tassel = (channel) =>
+  piece('tassel ' + channel, -9, -6, 18, 14, (pen) => {
     hide(pen, 'M-7 -4 L7 -4 L5.4 5 L-5.4 5Z', 2)
     stain(pen, 'M-4.6 -2 L4.6 -2 L3.6 3 L-3.6 3Z', metal[channel], false, 0.3)
   })
+const hangers = ({ left, top, width, travel }) => ({
+  sides: [left + 17, left + width - 17],
+  end: top + travel + platformDepth,
+})
+// Whether silk covers a tassel at the end of the way, so that it has to hang in front of the pool.
+export const drowned = (level, shaft) => {
+  const { sides, end } = hangers(shaft)
+  return (
+    !shaft.sideways &&
+    level.pools.some(
+      ({ left, top, width }) =>
+        sides.some((side) => side > left && side < left + width) &&
+        end > top - 12 &&
+        end < top + platformDepth,
+    )
+  )
+}
+export function tassels(brush, shaft, offset = 0) {
+  const { sides, end } = hangers(shaft)
+  // The platform hides them when it gets there.
+  brush.globalAlpha = Math.min(1, Math.abs(shaft.travel - offset) / 24)
+  for (const side of sides) put(brush, tassel(shaft.channel), side, end - 3)
+  brush.globalAlpha = 1
+}
+export function cords(brush, level, shaft, inside) {
+  const { left, top, width, travel, channel, sideways, pool } = shaft
+  if (pool !== undefined) return
   const length = Math.abs(travel) + (sideways ? width : platformDepth)
+  const color = metal[channel]
   if (sideways) {
     const middle = top + platformDepth / 2
     const end = travel > 0 ? left + width + travel - 4 : left + travel + 4
-    cord(brush, Math.min(left, left + travel), middle, length, false, inside)
-    if (!inside(end, middle)) put(brush, tassel, end, middle, Math.PI / 2)
+    cord(brush, Math.min(left, left + travel), middle, length, false, inside, color)
+    if (inside(end, middle)) stain(brush, plate(end - 1.6, middle - 6.4, 3.2, 12.8, 1.6), color, false, 0.3)
+    else put(brush, tassel(channel), end, middle, Math.PI / 2)
     return
   }
-  const end = top + travel + platformDepth
-  for (const side of [left + 17, left + width - 17]) {
-    cord(brush, side, Math.min(top, top + travel), length, true, inside)
-    if (!inside(side, end)) put(brush, tassel, side, end - 3)
+  const { sides, end } = hangers(shaft)
+  const wet = drowned(level, shaft)
+  for (const side of sides) {
+    cord(brush, side, Math.min(top, top + travel), length, true, inside, color)
+    if (inside(side, end)) stain(brush, plate(side - 6.4, end - 4.6, 12.8, 3.2, 1.6), color, false, 0.3)
+    else if (!wet) put(brush, tassel(channel), side, end - 3)
   }
 }
 // A platform that rises and sinks by itself.
@@ -512,11 +565,20 @@ const portal = (role) =>
     )
   })
 const eased = (value) => value * value * (3 - 2 * value)
-export function door(brush, { left, top }, role, amount) {
+// Under a low ceiling both doors of a level are smaller.
+export const doorTall = 88
+export function doorLight(brush, { left, top }, role, amount, size) {
+  const { light, shine } = dyes[role]
+  glow(brush, left, top - 40 * size, 100 * size, shine, light, eased(amount))
+}
+export function door(brush, { left, top }, role, amount, size) {
+  brush.save()
+  brush.translate(left, top)
+  brush.scale(size, size)
+  brush.save()
   const open = eased(amount)
   if (open) {
-    const { core, light, shine } = dyes[role]
-    glow(brush, left, top - 40, 100, shine, light, open)
+    const { core, shine } = dyes[role]
     const daylight = piece('daylight ' + role, -27, -76, 54, 77, (pen) => {
       const fall = pen.createLinearGradient(0, -74, 0, 0)
       fall.addColorStop(0, core)
@@ -525,16 +587,35 @@ export function door(brush, { left, top }, role, amount) {
       pen.fillStyle = fall
       pen.fill(shape(doorway))
     })
-    brush.save()
-    brush.translate(left, top)
     put(brush, daylight)
     brush.clip(shape(doorway))
-    for (const side of [-1, 1]) put(brush, leaf(role, side), side * 25 * open)
-    brush.restore()
-  } else for (const side of [-1, 1]) put(brush, leaf(role, side), left, top)
-  put(brush, portal(role), left, top)
+  }
+  for (const side of [-1, 1]) put(brush, leaf(role, side), side * 25 * open)
+  brush.restore()
+  put(brush, portal(role))
+  brush.restore()
 }
 
+// Whoever takes a gem sends it back to the lamp: it grows, turns soft and is gone.
+export const takenFor = 0.3
+export function taken(brush, { left, top, role, born }, time) {
+  const age = (time - born) / takenFor
+  if (age < 0 || age >= 1) return
+  const kind = Math.round(left * 0.37 + top * 0.61) % 3
+  const soft = piece('soft gem ' + role + kind, -24, -21, 48, 46, (pen) => {
+    const small = blank(24, 23)
+    const thumb = small.getContext('2d')
+    thumb.imageSmoothingQuality = 'high'
+    thumb.drawImage(cut(role, kind).sheet, 0, 0, 24, 23)
+    pen.drawImage(small, -24, -21, 48, 46)
+  })
+  brush.save()
+  brush.translate(left, top - 14 * age)
+  brush.scale(1 + 0.9 * age, 1 + 0.9 * age)
+  brush.globalAlpha = (1 - age) ** 1.5
+  put(brush, age < 0.2 ? cut(role, kind) : soft)
+  brush.restore()
+}
 // Gems are cut from black hide, and behind every opening lies dyed hide in one, two or three layers, so that each pane
 // lets more or less light through. The knife never makes the same cut twice, so there are three of them.
 const jewel = [
@@ -631,9 +712,7 @@ export function button(brush, level, { left, top, channel }, stroke, active) {
       0.9,
     )
     pen.fillStyle = ink
-    pen.beginPath()
-    for (const spot of [-15, 0, 15]) lozenge(pen, spot, -height * 0.4, 4.6, height * 0.32, 0.35)
-    pen.fill()
+    for (const spot of [-15, 0, 15]) mark(pen, channel, spot, -height * 0.44, height * 0.056)
   })
   put(brush, plateOf, left, top)
 }
@@ -657,9 +736,7 @@ export function lever(brush, { left, top, channel }, angle, ticks, active) {
       0.9,
     )
     pen.fillStyle = ink
-    pen.beginPath()
-    circle(pen, 0, -35, 1.9)
-    pen.fill()
+    mark(pen, channel, 0, -35, 0.62)
   })
   const foot = piece(['foot', channel, active].join(' '), -30, -18, 60, 28, (pen) => {
     hide(pen, 'M-22 7.5 C-22 -3 -13 -10.5 0 -10.5 C13 -10.5 22 -3 22 7.5Z', 4)
@@ -760,14 +837,15 @@ const crateBody = (heavy) =>
         )
       }
   })
-export function crate(brush, { left, angle, channel, weight = 1 }, top, shown) {
-  if (shown < 1) glow(brush, left, top - 23, 60, lit(metal[channel]), metal[channel], 1 - shown * 0.4)
+export const crateLight = (brush, { left, top, rise, channel }, shown) =>
+  glow(brush, left, top - rise - 23, 80, lit(metal[channel]), metal[channel], 1 - shown)
+export function crate(brush, { left, angle, weight = 1 }, top, shown) {
   brush.globalAlpha = shown
   put(brush, crateBody(weight > 1), left, top, angle)
   brush.globalAlpha = 1
 }
 
-// A hoop of the same copper hide as the crates, since both can be pushed. Its whirl shows which way it rolls.
+// A hoop of undyed hide. Its whirl shows which way it rolls.
 export function ball(brush, { left, top, angle }) {
   const body = piece('ball', -22, -22, 44, 44, (pen) => {
     hide(
@@ -810,7 +888,7 @@ const board = (width, pinned) =>
   piece((pinned ? 'hanging board ' : 'board ') + width, -width / 2 - 6, -16, width + 12, 32, (pen) => {
     const half = width / 2
     hide(pen, plate(-half, -10, width, 20, 4))
-    for (const edge of [-8.2, 5.6]) line(pen, 4 - half, edge, width - 8, 2.6, yellow)
+    for (const edge of [-8.2, 5.6]) line(pen, 4 - half, edge, width - 8, 2.6, straw)
     const count = Math.max(1, Math.floor((width - 26) / 17))
     const reach = (count * 17) / 2
     pierce(
@@ -821,7 +899,7 @@ const board = (width, pinned) =>
       }),
       0.35,
     )
-    if (pinned) put(pen, pin(yellow))
+    if (pinned) put(pen, pin())
     // One half is the other one turned around, down to the last pore. So nobody can tell when the board is upside
     // down.
     const { canvas } = pen
@@ -895,7 +973,7 @@ const basket = (width) =>
       pen,
       `M${-half} 0 L${half} 0 L${half} 9 C${half} 16 ${half - 8} 20 ${half - 18} 20 L${18 - half} 20 C${8 - half} 20 ${-half} 16 ${-half} 9Z`,
     )
-    line(pen, 3.5 - half, 2.2, width - 7, 2.6, yellow)
+    line(pen, 3.5 - half, 2.2, width - 7, 2.6, straw)
     pierce(
       pen,
       outlined((path) => {
@@ -905,7 +983,7 @@ const basket = (width) =>
       0.35,
     )
   })
-export function pulley(brush, level, hoist, travel, loads) {
+export function pulley(brush, level, hoist, travel) {
   const { centers, width, axle, ratchet } = hoist
   const height = axle - 23
   // The level chain disappears behind the walls between its two wheels.
@@ -939,7 +1017,7 @@ export function pulley(brush, level, hoist, travel, loads) {
         stain(
           pen,
           outlined((path) => circle(path, -35.5, 36.5, 3.4)),
-          yellow,
+          '#7a4a26',
           false,
           0.4,
         )
@@ -948,24 +1026,28 @@ export function pulley(brush, level, hoist, travel, loads) {
     }
     wheel(brush, spot + sign * 23, axle, 22, -travel / 23)
     for (const aside of [-1, 1]) chain(brush, spot, hook + 8, spot + aside * (width / 2 - 10), upper + 1)
-    put(brush, pin(yellow), spot, hook + 4)
-    put(brush, basket(width), spot, upper)
-    for (let place = 0; place < 3; place++) {
-      const burning = loads[side] > place
-      const left = spot + 18 * place - 18
-      if (burning) glow(brush, left, upper + 12, 20, '#fff0b8', '#ffb63a', 0.95)
-      const light = piece('load ' + burning, -6, -6, 12, 12, (pen) =>
-        stain(
-          pen,
-          outlined((path) => circle(path, 0, 0, 4.4)),
-          burning ? '#ffe28a' : '#8a3f18',
-          burning,
-          0.6,
-        ),
-      )
-      put(brush, light, left, upper + 12)
-    }
+    put(brush, pin(), spot, hook + 4)
   })
+}
+export function pan(brush, hoist, side, travel, load) {
+  const spot = hoist.centers[side]
+  const upper = basketTop(hoist, side, travel)
+  put(brush, basket(hoist.width), spot, upper)
+  for (let place = 0; place < 3; place++) {
+    const burning = load > place
+    const left = spot + 18 * place - 18
+    if (burning) glow(brush, left, upper + 12, 20, '#fff0b8', '#ffb63a', 0.95)
+    const light = piece('load ' + burning, -6, -6, 12, 12, (pen) =>
+      stain(
+        pen,
+        outlined((path) => circle(path, 0, 0, 4.4)),
+        burning ? '#ffe28a' : '#8a3f18',
+        burning,
+        0.6,
+      ),
+    )
+    put(brush, light, left, upper + 12)
+  }
 }
 
 // A fan in the floor or, turned to its side, in a wall. The painter gets the scene as if it blew upwards from (0, 0).
@@ -977,14 +1059,15 @@ export function facing(brush, { left, top, width, facing: side }, paint) {
   brush.restore()
 }
 export function fan(brush, { width, channel, tint }, angle) {
-  const color = metal[channel ?? tint] || yellow
+  const own = channel ?? tint
+  const color = metal[own] || straw
   const housing = piece(['fan', width, color].join(' '), -6, -11, width + 12, 30, (pen) => {
     hide(
       pen,
       `M0 12 L0 1 C0 -4 5 -5 10 -5 L${width - 10} -5 C${width - 5} -5 ${width} -4 ${width} 1 L${width} 12Z`,
     )
-    stain(pen, plate(8, -0.6, width - 16, 7.2, 3.6), mix(color, ink, 0.62), false, 0.8)
-    line(pen, 9, -3.6, width - 18, 1.7, color)
+    stain(pen, plate(8, 0.4, width - 16, 7.2, 3.6), mix(color, ink, 0.42), false, 0.8)
+    line(pen, 9, -3.7, width - 18, 2.8, lit(color))
   })
   put(brush, housing)
   // The blades flicker behind the slot.
@@ -992,9 +1075,9 @@ export function fan(brush, { width, channel, tint }, angle) {
   for (let blade = 0; blade < 5; blade++) {
     const side = Math.sin(angle + (blade * Math.PI) / 2.5)
     const half = 2 + 3 * Math.abs(Math.cos(angle + (blade * Math.PI) / 2.5))
-    lozenge(brush, width / 2 + side * (width / 2 - 15), 3, half, 2.8, 0.6)
+    lozenge(brush, width / 2 + side * (width / 2 - 15), 4, half, 2.8, 0.6)
   }
   brush.fillStyle = color
   brush.fill()
-  put(brush, pin(color), width / 2, 3, angle)
+  put(brush, pin(own), width / 2, 3, angle)
 }

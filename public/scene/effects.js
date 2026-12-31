@@ -62,7 +62,7 @@ export function bumped(brush, amount) {
     put(brush, star(), side * (10 + 14 * (1 - amount)), 3 - actorHeight + (1 - amount) * 6, side * 0.4)
 }
 // A small tulip of light, head down, over the figure that this player moves.
-export function marker(brush, role) {
+export function marker(brush, role, feet) {
   const sign = piece('marker ' + role, -12, -13, 24, 26, (pen) => {
     const outline =
       'M0 8 C-4 4 -8 1 -7.4 -6 C-5.6 -4.8 -4.4 -4 -3.4 -3.6 C-3 -5.6 -1.6 -7.4 0 -8.6 C1.6 -7.4 3 -5.6 3.4 -3.6 C4.4 -4 5.6 -4.8 7.4 -6 C8 1 4 4 0 8Z'
@@ -72,8 +72,8 @@ export function marker(brush, role) {
     pen.fillStyle = dyes[role].shine
     pen.fill(shape(outline))
   })
-  // Its foot is just above the crest.
-  put(brush, sign, 0, -70)
+  // Its foot is just above the crest, and it stays in the picture when the figure leaves it at the top.
+  put(brush, sign, 0, Math.max(-70, 13 - feet))
 }
 // Some grains leap aside where a ball comes down hard.
 export function dust(brush, { left, top, born, force }, time) {
@@ -106,18 +106,24 @@ export function defeat(brush, actor, role, age, time, paint) {
     const size = 1 - gone * 0.84
     brush.scale((1 + squash * 0.21) * size, (1 - squash * 0.28) * size)
     brush.translate(0, 23)
-    brush.globalAlpha = 1 - gone
-    paint({ ...body, horizontal: 0, grounded: age < 0.08, velocity: -5 + spring * 7 })
+    paint({ ...body, horizontal: 0, grounded: age < 0.08, velocity: -5 + spring * 7 }, 1 - gone)
     brush.restore()
   }
   burst(brush, body, role, age)
 }
+const bursting = (age) => (age - 0.25) / 0.84
+const middle = (actor) => [actor.left - actor.face * 10, Math.min(679, actor.top) - 57]
+// The light he carried flares up on the cloth.
+export function lastLight(brush, actor, role, age) {
+  const amount = bursting(age)
+  if (amount > 0 && amount < 1)
+    glow(brush, ...middle(actor), 130, dyes[role].shine, dyes[role].light, (1 - amount) ** 2)
+}
 function burst(brush, actor, role, age) {
-  const amount = (age - 0.25) / 0.84
+  const amount = bursting(age)
   if (amount < 0 || amount >= 1) return
-  const { core, light, shine } = dyes[role]
-  const [left, top] = [actor.left - actor.face * 10, actor.top - 57]
-  glow(brush, left, top, 110, shine, light, (1 - amount) ** 2)
+  const { core } = dyes[role]
+  const [left, top] = middle(actor)
   brush.save()
   brush.translate(left, top)
   // A ring of light runs over the cloth.

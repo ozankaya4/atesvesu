@@ -6,7 +6,7 @@ import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, layScenery }
 import { scenery } from './scenery/scenery.js'
 import { silkBehind, silkBefore, silkLight, splash, wake } from './scene/silk.js'
 import { wind, calm } from './scene/wind.js'
-import { exertion, bumped, marker, dust, defeat } from './scene/effects.js'
+import { exertion, bumped, marker, dust, defeat, lastLight } from './scene/effects.js'
 import {
   metal,
   gate,
@@ -14,18 +14,25 @@ import {
   sill,
   track,
   cords,
+  drowned,
+  tassels,
   platform,
   basin,
   button,
   lever,
   crate,
+  crateLight,
   ball,
   trestle,
   seesaw,
   swing,
   pulley,
+  pan,
   door,
+  doorLight,
+  doorTall,
   gem,
+  taken,
   fan,
   facing,
   ice,
@@ -67,6 +74,16 @@ function viewOf(branch, hour) {
   view = { branch, picture }
   return picture
 }
+// How far the stone leaves room for the doors. Both of a level have the same size.
+function doorSize(level, inside) {
+  const free = level.exits.map(({ left, top }) => {
+    const most = Math.min(doorTall, top - 3)
+    let height = 40
+    while (height < most && ![-12, 0, 12].some((aside) => inside(left + aside, top - height))) height++
+    return height
+  })
+  return Math.min(...free) / doorTall
+}
 // Everything of a level that never moves, painted once: the light on the cloth with the soft shadow of the stone,
 // and the sheet of leather that is the stone. It takes a few steps, so that a page can go on between them.
 function* cutting(level, content, rough) {
@@ -93,16 +110,20 @@ function* cutting(level, content, rough) {
   yield
   const knife = sheet.getContext('2d')
   knife.setTransform(grid.density, 0, 0, grid.density, 0, 0)
-  for (const shaft of level.platforms || []) cords(knife, shaft, inside)
+  for (const shaft of level.platforms || []) cords(knife, level, shaft, inside)
   for (const spot of level.lifts || []) liftCords(knife, spot)
   for (const spec of level.gates) {
     track(knife, spec)
-    mouth(knife, level, spec)
+    mouth(knife, level, spec, inside)
   }
   for (const slope of level.slopes || []) ice(knife, slope)
   for (const spot of level.seesaws || []) trestle(knife, level, spot)
   for (const role of [0, 1]) yield* dressing(role, grid.density)
-  return { content, rough, hour, pools, cloth, bare, shade, sheet }
+  // A gate that hangs in the air has no sill.
+  const sills = level.gates.map(({ left, top }) => inside(left, top + 4))
+  const wet = (level.platforms || []).map((shaft) => shaft.pool === undefined && drowned(level, shaft))
+  const doors = doorSize(level, inside)
+  return { content, rough, hour, pools, cloth, bare, shade, sheet, sills, wet, doors }
 }
 function finish(steps) {
   for (;;) {
@@ -117,11 +138,11 @@ const release = (scene) => {
 
 // The scene on show, the object it was made from, and the one that is being cut for later.
 let scene, cached, coming
-let hour, pools, cloth, bare, shade, sheet
+let hour, pools, cloth, bare, shade, sheet, sills, wet, doors
 function change(next) {
   if (scene !== next) release(scene)
   scene = next
-  ;({ hour, pools, cloth, bare, shade, sheet } = next)
+  ;({ hour, pools, cloth, bare, shade, sheet, sills, wet, doors } = next)
   clearBench()
   calm()
 }
@@ -214,36 +235,52 @@ function character(level, state, role, me, time) {
     actor.left + (entering ? (level.exits[role].left - actor.left) * entering : 0),
     actor.top + actor.depth - 9 * entering,
   )
-  brush.globalAlpha = 1 - entering * entering
   const size = 1 - entering * 0.46
   brush.scale(size, size)
   brush.rotate(lean(actor, role, time))
-  if (role === me && !state.finishedAt && !actor.bump) marker(brush, role)
+  if (role === me && !state.finishedAt && !actor.bump) marker(brush, role, actor.top + actor.depth)
   if (actor.bump) bumped(brush, actor.bump / 11)
-  puppet(brush, actor, role, time, { contact, size: grid.density })
+  whole(1 - entering * entering, (pen) => puppet(pen, actor, role, time, { contact, size: grid.density }))
   brush.restore()
 }
-// Each of the two carries a light, and it colours the cloth behind them.
+// Whoever fades does it as one piece, so he is painted at full strength on a sheet of his own first.
+const spare = document.createElement('canvas')
+function whole(strength, paint) {
+  if (strength >= 1) return paint(brush)
+  spare.width = spare.height = 180 * grid.density
+  const pen = spare.getContext('2d')
+  pen.scale(grid.density, grid.density)
+  pen.translate(90, 120)
+  paint(pen)
+  brush.globalAlpha = strength
+  brush.drawImage(spare, -90, -120, 180, 180)
+}
+// Each of the two carries a light behind the cloth. It adds to the light of the lamp, so it can only make the cloth
+// brighter, whatever the hour.
 const halos = [
-  ['#ffeaa6', '#ff9a3a'],
-  ['#e9fcf8', '#74cbe2'],
+  ['#ffd98a', '#e0661a'],
+  ['#c4ecf4', '#3a9ad6'],
 ]
 function halo(state, role, time, effects) {
   const actor = state.players[role]
   const flicker = role ? 0.03 * Math.sin(time * 1.9) : 0.05 * Math.sin(time * 9) * Math.sin(time * 5.3)
   const left = state.dead === role ? Math.max(0, 1 - (time - effects.deathAt) / 0.5) : 1 - entry(state)
-  // Side by side neither light may drown the other.
-  const [one, other] = state.players
-  const near = Math.max(0, 1 - Math.hypot(one.left - other.left, one.top - other.top) / 260)
-  if (left)
-    glow(
-      brush,
-      actor.left,
-      actor.top - 26,
-      230,
-      ...halos[role],
-      hour.carried * (1 + flicker) * (1 - 0.4 * near) * left,
-    )
+  if (!left) return
+  // Side by side each of them lights the cloth on his own side, or the two colours would mix to a grey fog.
+  const other = state.players[1 - role]
+  const [across, down] = [actor.left - other.left, actor.top - other.top]
+  const distance = Math.hypot(across, down)
+  const push = Math.max(0, 30 - distance * 0.06) / Math.max(12, distance)
+  brush.globalCompositeOperation = 'screen'
+  glow(
+    brush,
+    actor.left + across * push,
+    actor.top - 26 + down * push,
+    Math.min(230, 105 + distance * 0.55),
+    ...halos[role],
+    0.78 * (1 + flicker) * left,
+  )
+  brush.globalCompositeOperation = 'source-over'
 }
 
 // Where the board of a swing turns through a shallow pool, its lower end goes behind the stone around it.
@@ -280,26 +317,37 @@ function inBasin({ left, width, top }, paint) {
   brush.restore()
 }
 
+// A basket that hangs over a pool can sink into it, but one has to see it there.
+const overPool = (level, { centers, width }, side) =>
+  level.pools.some((pool) => {
+    const edge = centers[side] - width / 2
+    return pool.left < edge + width && pool.left + pool.width > edge
+  })
+function pans(level, state, wet) {
+  state.pulleys.forEach(({ travel, loads }, index) => {
+    for (const side of [0, 1])
+      if (overPool(level, level.pulleys[index], side) === wet)
+        pan(brush, level.pulleys[index], side, travel, loads[side])
+  })
+}
+const shownOf = (box, ticks) => (box.returned ? Math.min(1, (ticks - box.returned) / 24) : 1)
 function machines(level, state) {
   state.seesaws.forEach(({ angle }, index) => seesaw(brush, level.seesaws[index], angle))
   level.swings?.forEach((hanger, index) => {
     const { angle, tilt = 0 } = state.swings[index]
     swing(brush, hanger, angle, tilt, () => throughBasin(level, hanger))
   })
-  state.pulleys.forEach(({ travel, loads }, index) =>
-    pulley(brush, level, level.pulleys[index], travel, loads),
-  )
+  state.pulleys.forEach(({ travel }, index) => pulley(brush, level, level.pulleys[index], travel))
+  pans(level, state, false)
   level.gates.forEach((spec, index) => {
     if (spec.turns || spec.slides) gate(brush, level, spec, state.gates[index])
-    else sill(brush, spec, state.gates[index])
+    else if (sills[index]) sill(brush, spec, state.gates[index])
   })
   level.pads.forEach((pad, index) => {
     if (!pad.lever) button(brush, level, pad, state.switches[index], !!(state.active & (1 << pad.channel)))
   })
   for (const box of state.crates) {
-    // A crate that is back on its hatch fades in within a glow of the colour of the lever.
-    const shown = box.returned ? Math.min(1, (state.ticks - box.returned) / 24) : 1
-    crate(brush, box, box.top - box.rise, shown)
+    crate(brush, box, box.top - box.rise, shownOf(box, state.ticks))
   }
   level.platforms?.forEach((shaft, index) => {
     if (shaft.pool === undefined)
@@ -312,6 +360,16 @@ const blowing = (state, index) => state.fans?.[index] || { power: 1, turn: 0 }
 function play(level, state, me, time, effects) {
   brush.drawImage(cloth, 0, 0, sceneWidth, sceneHeight)
   for (const role of [0, 1]) halo(state, role, time, effects)
+  // All light lies on the cloth, behind the black hide.
+  level.exits.forEach((spot, role) => {
+    if (state.players[role].door) doorLight(brush, spot, role, state.players[role].door, doors)
+  })
+  // A crate that is back on its hatch fades in within a glow of the colour of the lever.
+  for (const box of state.crates) {
+    const shown = shownOf(box, state.ticks)
+    if (shown < 1) crateLight(brush, box, shown)
+  }
+  if (state.dead >= 0) lastLight(brush, state.players[state.dead], state.dead, time - effects.deathAt)
   const waters = poolsAt(level, state)
   const troughs = (level.platforms || []).flatMap((shaft, index) =>
     shaft.pool === undefined ? [] : [{ shaft, offset: state.platforms[index].offset }],
@@ -327,6 +385,7 @@ function play(level, state, me, time, effects) {
   level.gates.forEach((spec, index) => {
     if (!spec.turns && !spec.slides) gate(brush, level, spec, state.gates[index])
   })
+  for (const treasure of effects.taken || []) taken(brush, treasure, time)
   brush.drawImage(sheet, 0, 0, sceneWidth, sceneHeight)
   for (const spot of pools) silkBehind(brush, spot, time)
   for (const { shaft, offset, shown } of troughs)
@@ -334,7 +393,7 @@ function play(level, state, me, time, effects) {
       basin(brush, shaft, offset)
       silkBehind(brush, riding(shaft, offset), time)
     })
-  level.exits.forEach((spot, role) => door(brush, spot, role, state.players[role].door))
+  level.exits.forEach((spot, role) => door(brush, spot, role, state.players[role].door, doors))
   level.fans?.forEach((spot, index) =>
     facing(brush, spot, () =>
       fan(brush, spot, spot.channel === undefined ? time * 21 : blowing(state, index).turn),
@@ -359,13 +418,17 @@ function play(level, state, me, time, effects) {
   // In front of the characters, or a pushing snout would cover the ball.
   for (const stone of state.balls || []) ball(brush, stone)
   if (state.dead >= 0)
-    defeat(brush, state.players[state.dead], state.dead, time - effects.deathAt, time, (actor) =>
-      puppet(brush, actor, state.dead, time, { dying: true, size: grid.density }),
+    defeat(brush, state.players[state.dead], state.dead, time - effects.deathAt, time, (actor, strength) =>
+      whole(strength, (pen) => puppet(pen, actor, state.dead, time, { dying: true, size: grid.density })),
     )
   // The strip nearest to the cloth covers the shins of whoever wades.
   for (const spot of pools) silkBefore(brush, spot, time)
   for (const { shaft, offset, shown } of troughs)
     inBasin(shown, () => silkBefore(brush, riding(shaft, offset), time))
+  pans(level, state, true)
+  level.platforms?.forEach((shaft, index) => {
+    if (wet[index]) tassels(brush, shaft, state.platforms[index].offset)
+  })
   for (const actor of state.players)
     if (actor.pool >= 0 && actor.depth > 0) wake(brush, waters[actor.pool], actor, time)
   for (const spray of effects.splashes) splash(brush, spray, time)
