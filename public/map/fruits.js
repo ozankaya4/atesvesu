@@ -126,8 +126,8 @@ export function stone(kind, state = 'open', number = '', grade = '') {
   const [base, size] = text
   const cut = (name, data, more = '') => (data ? `<path class="${name}" d="${data}" ${more}/>` : '')
   const digits = (name) => `<text class="${name}" x="50" y="${base}" font-size="${size}">${number}</text>`
-  const seal = `<g class="seal ${grade}" transform="translate(${mark})">
-    <path d="${wax}"/><text y="7" font-size="20">${grade}</text></g>`
+  const seal = `<g transform="translate(${mark})"><g class="seal ${grade}">
+    <path d="${wax}"/><text y="7" font-size="20">${grade}</text></g></g>`
   return `<svg viewBox="0 0 100 100" aria-hidden="true">
     ${cut('skin', skins[number % skins.length])}${cut('pane', pane, `fill="url(#lamp-${state})"`)}
     ${cut('fire', seeds)}${cut('water', seeds, 'transform="matrix(-1 0 0 1 100 0)"')}

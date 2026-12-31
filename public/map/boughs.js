@@ -66,8 +66,9 @@ export const ground = [
   [800, 806],
   [1050, 799],
   [2100, 803],
-  [2100, 1500],
-  [-900, 1500],
+  // In a narrow window it reaches far down.
+  [2100, 5000],
+  [-900, 5000],
 ]
 
 // The boughs. `from` is the level they start at, their fruits hang in the order of their numbers.

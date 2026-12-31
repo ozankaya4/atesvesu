@@ -90,7 +90,7 @@ life-tree canvas {
 .legend {
   justify-content: flex-end;
   gap: 1.1em;
-  font: 800 max(calc(var(--ground) * 0.17), 11px) / 1 "Alegreya Sans";
+  font: 800 max(calc(var(--ground) * 0.17), 13px) / 1 "Alegreya Sans";
 }
 .legend span {
   display: flex;
@@ -121,10 +121,12 @@ life-tree canvas {
 .stone:enabled:is(:hover, :focus-visible) svg {
   transform: scale(1.1);
 }
+/* A line of light, and a dark one around that, so that it shows on the bright lamp and on the dark trunk. */
 .stone:focus-visible {
-  outline-color: #ffe9b8;
-  outline-offset: 2px;
+  outline: 3px solid #ffe9b8;
+  outline-offset: 3px;
   border-radius: 50%;
+  box-shadow: 0 0 0 9px #140a08;
 }
 .stone text {
   font-family: Rakkas;
@@ -231,10 +233,25 @@ life-tree canvas {
     height: 1.7em;
   }
 }
-/* In a narrow window the legend stands under the heading. */
+/* On small fruits the seals are larger, so that the grades can be read. */
+@media (max-height: 540px), (max-width: 760px) {
+  .seal {
+    translate: 5px 4px;
+    scale: 1.4;
+  }
+}
+/* In a narrow window the legend stands under the heading, and the tree in the middle of what is left. */
 @media (max-aspect-ratio: 17/20) {
   body.map main {
     --ground: 11dvh;
+  }
+  .tree {
+    inset-block-start: max(7dvh, (81dvh - 90vw) * 0.55);
+  }
+  .legend {
+    gap: 0.8em;
+    font-size: min(calc(var(--ground) * 0.17), 3.6vw);
+    white-space: nowrap;
   }
   .map-head,
   .legend {
