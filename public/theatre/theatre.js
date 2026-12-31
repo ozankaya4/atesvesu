@@ -6,6 +6,7 @@ import { paintArch, paintProscenium } from './frame.js'
 import { paintOnReturn } from '../scene/renew.js'
 import { animateTitle, audience, figures, pair, paintTitle, solids } from './title.js'
 import { between, newCanvas, onSize, softer, spread } from './layers.js'
+import { heldUpright } from './upright.js'
 
 // The theatre behind every page. From the lamp to the eye: the cloth with its light, the figures on it, the
 // shadows of a page that comes or goes, the black hide around the cloth, the audience, and in front of them
@@ -76,8 +77,8 @@ function dim(brush, { width, height }) {
 const sizes = () => String([...Object.values(measure()), sharpness()])
 let painted = ''
 function paint() {
-  // The window can change its size before there is a first page.
-  if (!page) return
+  // The window can change its size before there is a first page. A phone held upright has a page of its own.
+  if (!page || heldUpright()) return
   painted = sizes()
   const stage = measure()
   const { width, height } = stage
@@ -121,7 +122,8 @@ function live(now) {
 }
 function wake() {
   cancelAnimationFrame(beat)
-  if (page === 'menu' && !document.hidden && !still.matches) beat = requestAnimationFrame(live)
+  if (page === 'menu' && !document.hidden && !still.matches && !heldUpright())
+    beat = requestAnimationFrame(live)
 }
 still.addEventListener('change', wake)
 document.addEventListener('visibilitychange', wake)
@@ -191,6 +193,7 @@ onSize(() => {
   settle()
   paint()
   release()
+  wake()
 })
 let shown = ''
 export function setPage(name, level) {
@@ -210,7 +213,7 @@ export function setPage(name, level) {
       paint()
       wake()
     }
-    if (still.matches) return release()
+    if (still.matches || heldUpright()) return release()
     // The first picture of a level is only painted within the next frame.
     if (page === 'play') requestAnimationFrame(() => castShadow(shadows[1]))
     else castShadow(shadows[1])

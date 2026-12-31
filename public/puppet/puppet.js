@@ -118,7 +118,7 @@ function hang(parent, pin, turn, across = 0, down = 0) {
   return { pin, left: left + across, top: top + down, turn: (parent?.turn || 0) + turn }
 }
 // Two bones and a paw between a hip and an ankle. `bend` says to which side the knee goes.
-function limb([left, top], [foot, ankle], { upper, lower }, bend, tilt) {
+export function limb([left, top], [foot, ankle], { upper, lower }, bend, tilt) {
   const [across, down] = [foot - left, ankle - top]
   const span = min(upper + lower - 0.02, max(2, hypot(across, down)))
   const inner = acos(min(1, (upper ** 2 + span ** 2 - lower ** 2) / (2 * upper * span)))
@@ -271,12 +271,14 @@ function show(pen, set, pieces, { across, down, origin }, blend) {
 }
 
 // A figure that shrinks or comes closer says for which size its pieces are painted, or they would be painted
-// anew for every frame.
-export function puppet(brush, actor, role, time, { dying = false, contact = null, size } = {}) {
+// anew for every frame. Outside of the levels `act` may hang the pieces differently, and answers how far they
+// reach then.
+export function puppet(brush, actor, role, time, { dying = false, contact = null, size, act } = {}) {
   const matrix = brush.getTransform()
   const scale = size || hypot(matrix.a, matrix.b)
   const set = dress(role, scale)
   const { at, look, compress } = pose(actor, role, time, dying, contact)
+  const reach = act?.(at) || room
   const [behind, front] = layers(at, look, role, contact?.grip)
   const [wide, tall] = [actor.face * (1 + compress * 0.2), 1 - compress * 0.3]
   const view = {
@@ -290,7 +292,7 @@ export function puppet(brush, actor, role, time, { dying = false, contact = null
     // A large figure is put together on a canvas of its own, where its hides can darken each other without
     // darkening the scene. It covers whole pixels of the scene, so nothing is resampled twice.
     const edge = (pick, axis) => {
-      const far = (way) => pick(...room[way].map((place) => place * view[way][axis]))
+      const far = (way) => pick(...reach[way].map((place) => place * view[way][axis]))
       return view.origin[axis] + far('across') + far('down')
     }
     const [left, top] = [floor(edge(min, 0)), floor(edge(min, 1))]
