@@ -14,8 +14,8 @@ steps.push('app', words.name, doubled(unit.size))
     '/first.js': "steps.push('first')\n",
     '/tools/number.js': `import { name } from '../words.js'
 steps.push('number after ' + name)
-const unit = { size: 21 }
-export { unit }
+const thing = { size: 21 }
+export { thing as unit }
 export function twice(value) {
   return value * 2
 }
@@ -28,6 +28,21 @@ export class Word {}
   const steps = []
   new Function('steps', code)(steps)
   assert.deepEqual(steps, ['first', 'words', 'number after fire', 'app', 'fire', 42])
+})
+test('a name that nobody exports stops the server, too', () => {
+  const numbers = 'export const one = 1,\n  two = 2\n'
+  assert.throws(
+    () => joined({ '/app.js': "import { one, two } from './numbers.js'\n", '/numbers.js': numbers }),
+    /\/app\.js asks \.\/numbers\.js for two, which it does not export/,
+  )
+  assert.throws(
+    () =>
+      joined({
+        '/app.js': "import * as numbers from './numbers.js'\nnumbers.one + numbers.two\n",
+        '/numbers.js': numbers,
+      }),
+    /for two, which it does not export/,
+  )
 })
 test('what cannot be joined stops the server instead of the page', () => {
   assert.throws(() => joined({ '/app.js': 'export default 4\n' }), /cannot be joined: \/app\.js/)

@@ -44,9 +44,9 @@ import { ballHasRoom, clearance, hasRoom, moveBalls, placeBalls, playerClearance
 import { width, height } from './levels.js'
 import { layoutOf } from './layout.js'
 
-export const leftKey = 1,
-  rightKey = 2,
-  jumpKey = 4
+export const leftKey = 1
+export const rightKey = 2
+export const jumpKey = 4
 // Distances are in canvas pixels. Both modes advance at 60 Hz.
 export const speed = 2.25
 export const jumpSpeed = 3.93
