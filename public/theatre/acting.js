@@ -1,14 +1,14 @@
 import { jumpSpeed } from '../physics.js'
 import { habits, nothing, places } from './plays.js'
 
-// How the two come alive on the stage between the levels. plays.js says what they do; here they breathe and look about,
-// and whatever is loose on them follows.
+// How the two come alive on the stage between the levels. plays.js says what they do; here they breathe and
+// look about, and whatever is loose on them follows.
 const { sin, cos, PI, exp, abs, tanh, floor } = Math
 const { friend, us, seal, paws } = places
 
 // ---- What follows by its own weight ----
-// Each hangs from the head, the trunk or the piece before it: where it points at rest, how quickly it swings, how soon
-// it calms down, how much a jolt moves it, and how much of the lean of what carries it its weight takes back.
+// Each hangs from the head, the trunk or the piece before it: where it points at rest, how quickly it swings,
+// how soon it calms down, how much a jolt moves it, and how much of the lean of its carrier it takes back.
 const loose = [
   {
     front: { from: 'head', way: [-0.1, -1], haste: 13, calm: 0.22, jolt: 0.34 },
@@ -26,7 +26,7 @@ const loose = [
     fin: { from: 'rise', way: [0.6, -0.8], haste: 10, calm: 0.2, jolt: 0.3 },
   },
 ]
-// How long such a piece is, and the most that it bends away from its pin. Nothing is torn off by a hard landing.
+// How long such a piece is, and the most that it bends away from its pin, so that no landing tears it off.
 const [long, supple] = [22, 0.8]
 const step = 1 / 120
 
@@ -52,7 +52,7 @@ export class Player {
     this.start = time
     this.next = time + play.length + 3 + this.role * 4
   }
-  // One more moment of his life. Now and then he does something small, but never while the other one is at it.
+  // One more moment. Now and then he does something small, but never while the other one is at it.
   live(time, other) {
     if (time > this.next && other) this.next = time + 1.3
     if (time > this.next) {
@@ -107,8 +107,8 @@ export class Player {
     }
     return pose
   }
-  // Lets the loose pieces follow, always by the same small step, however many pictures there are in a second. After a
-  // pause they hang still.
+  // Lets the loose pieces follow, always by the same small step, however many pictures there are in a second.
+  // After a pause they hang still.
   advance(time) {
     if (abs(time - this.clock) > 0.4) {
       this.clock = time - step

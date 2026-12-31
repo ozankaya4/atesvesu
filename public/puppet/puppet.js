@@ -28,8 +28,8 @@ const order = [
   { behind: ['tail', 'flame'], under: ['crestBack', 'beard'], over: ['crestFront'] },
   { behind: ['tail', 'bend', 'rise', 'fin', 'mane'], under: ['quiff'], over: [] },
 ]
-// No pose reaches farther than this, except for a paw on the slant of a button. Buttons are always small. Whoever plays
-// on the stage of the theatre needs more room.
+// No pose reaches farther than this, except for a paw on the slant of a button. Buttons are always small.
+// Whoever plays on the stage of the theatre needs more room.
 const reaches = {
   still: { across: [-47, 37], down: [-66, 9] },
   playing: { across: [-60, 50], down: [-78, 14] },
@@ -62,8 +62,8 @@ export function wornFor(role, scale) {
 }
 // How many pixels a unit has in the pieces of a size.
 const detail = (scale) => (scale < fineFrom ? scale * 2 : scale)
-// A size in which both have been painted and that will do for the wanted one, because its pieces are large enough and
-// not much too large. 0 when there is none.
+// A size in which both have been painted and that will do for the wanted one, because its pieces are large
+// enough and not much too large. 0 when there is none.
 export function sizeFor(wanted) {
   const near = (scale) => detail(scale) > wanted * 0.998 && detail(scale) < wanted * 2.4
   const sizes = wardrobe.map(({ scale }) => scale).filter(near)
@@ -154,8 +154,8 @@ function limb([left, top], [foot, ankle], { upper, lower }, bend, tilt) {
   ]
 }
 
-// In a level only the game moves him. On the stage of the theatre he also plays: he leans on his waist and sinks, his
-// paws step ahead or up, and whatever hangs from a pin can turn further than it would by itself.
+// In a level only the game moves him. On the stage of the theatre he also plays: he leans on his waist and
+// sinks, his paws step ahead or up, and whatever hangs from a pin can turn further than it would by itself.
 const plain = {
   lean: 0,
   sink: 0,

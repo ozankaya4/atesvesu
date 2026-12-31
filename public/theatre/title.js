@@ -203,7 +203,7 @@ addEventListener('pointermove', ({ clientX, clientY, pointerType }) => {
   if (pointerType === 'mouse') aim = [(clientX / innerWidth) * 2 - 1, (clientY / innerHeight) * 2 - 1]
 })
 const lean = [0, 0]
-// The way that is left to a goal becomes shorter by the same share in the same time, however many pictures there are.
+// The way left to a goal becomes shorter by the same share in the same time, however many pictures it takes.
 let passed = 0
 let before = 0
 const near = (haste) => 1 - Math.exp(-haste * passed)

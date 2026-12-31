@@ -1,8 +1,9 @@
-// What the two dragons play beside the sheets: the bow after a level, by its grade, and what they do while they wait.
-// A play is a few phrases for one of them. A phrase names the parts that move and, for each, the places of its line as
-// 'when,value when,value', in seconds and in units of the scene or in radians. Everybody is seen as somebody who
-// looks to the right. In a phrase nothing starts or ends together: the chest leads, the head comes late, and what
-// hangs from a pin follows by its own weight, which acting.js looks after.
+// What the two dragons play beside the sheets: the bow after a level, by its grade, and what they do while
+// they wait. A play is a few phrases for one of them. A phrase names the parts that move and, for each, the
+// places of its line as 'when,value when,value', in seconds and in units of the scene or in radians.
+// Everybody is seen as somebody who looks to the right. In a phrase nothing starts or ends together: the
+// chest leads, the head comes late, and what hangs from a pin follows by its own weight, which acting.js
+// looks after.
 const { max } = Math
 
 // A line through its places is smooth, never leaves the room between two of them and rests at every turn.
@@ -59,8 +60,8 @@ function play(...phrases) {
 export const nothing = play()
 
 // ---- Phrases ----
-// A breath lifts the chest, the trunk goes down while one paw slides ahead, the head follows, and when the back is up
-// again it still hangs. `stay` is the time below.
+// A breath lifts the chest, the trunk goes down while one paw slides ahead, the head follows, and when the
+// back is up again it still hangs. `stay` is the time below.
 function bow(start, { depth = 1, pace = 1, stay = 0.5 } = {}) {
   const down = (when) => start + when * pace
   const up = (when) => down(0.8 + when) + stay
@@ -75,8 +76,9 @@ function bow(start, { depth = 1, pace = 1, stay = 0.5 } = {}) {
   }
   return { ...phrase(parts, [down, up], depth), shut: [[down(0.62), up(0.34)]] }
 }
-// He gathers himself, stretches, and is thrown as high as his time in the air allows, for the ground pulls everybody
-// alike. `over` is a somersault, `round` a turn about the rod that holds a puppet, and `hard` a landing that takes long.
+// He gathers himself, stretches, and is thrown as high as his time in the air allows, for the ground pulls
+// everybody alike. `over` is a somersault, `round` a turn about the rod that holds a puppet, and `hard` a
+// landing that takes long.
 const pull = 570
 function leap(start, { air, gather = 0.5, over = 0, round = 0, hard = 1 }) {
   const [off, back] = [start + gather, start + gather + air]
@@ -150,7 +152,7 @@ const look = (text) => ({
 // Two for each grade, so that the next bow is not the last one again.
 export const plays = {
   A: [
-    // He cannot wait and goes head over heels. She lets him land first, then she leaps higher, and bows lower.
+    // He cannot wait and goes head over heels. She lets him land, then she leaps higher, and bows lower.
     [
       play(
         look('0 friend, .25 seal, 1.6 friend, 2.1 us, 3.5 friend, 4.4 us'),

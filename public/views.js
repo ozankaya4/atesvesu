@@ -67,8 +67,8 @@ export function help() {
   </div>
   ${button('close', 'Anladım')}`
 }
-// An arched window with a lamp behind it and a few cuts under its sill. The figure stands on the sill, and the
-// arch cuts off what is larger. The two look at each other. Over the chosen one stands the tulip of the levels.
+// An arched window with a lamp behind it and a few cuts under its sill. The figure stands on the sill, and
+// the arch cuts off what is larger. The two look at each other. The chosen one has the tulip of the levels.
 function portrait(role, chosen) {
   const [heart, edge] = role ? ['#e9fff6', '#3aa3cb'] : ['#fff0b8', '#f08526']
   return `<puppet-portrait role-of="${role}"><svg viewBox="-4 -8 228 262" aria-hidden="true" stroke-width="2.8" stroke-dasharray="8 6.5">

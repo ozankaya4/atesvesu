@@ -15,9 +15,10 @@ export const standing = {
   bump: 0,
   load: 0,
 }
-// The pieces of the dragons of a page, in the size that it needs or a little larger. When they have to be painted it
-// takes a moment, and the page does not wait for it: until they are there those of the last size have to do, and on
-// the first visit the two come to the cloth a little later than the rest. `size` is 0 as long as there are none.
+// The pieces of the dragons of a page, in the size that it needs or a little larger. When they have to be
+// painted it takes a moment, and the page does not wait for it: until they are there those of the last size
+// have to do, and on the first visit the two come to the cloth a little later than the rest. `size` is 0 as
+// long as there are none.
 export class Pieces {
   size = 0
   end = () => {}
