@@ -247,6 +247,21 @@ button {
     background: none;
   }
 }
+/* A finger may miss by some points and still means the button. */
+@media (pointer: coarse) {
+  :is(.minor, .wide)::before,
+  :is(.round, .tool)::after {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 23px) 0;
+  }
+  .round::after {
+    inset: calc(50% - 23px);
+  }
+  .pick {
+    min-height: 44px;
+  }
+}
 /* Pressed against the cloth: no light passes behind it any more. */
 button:enabled:active {
   scale: 0.96;

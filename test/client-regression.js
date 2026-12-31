@@ -648,6 +648,34 @@ const scenarios = {
     const desktop = await open({ viewport: { width: 600, height: 900 } })
     assert.equal(await desktop.locator('#turn').isVisible(), false)
   },
+  'a thumb button lets the puppet behind it be seen': async () => {
+    // On this phone the buttons lie over the lower corners of the scene, where both start.
+    const players = await pair({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true })
+    const [host] = players
+    const thin = () =>
+      host.evaluate(() =>
+        [...document.querySelectorAll('#pad button')].map((button) => button.matches('.thin')),
+      )
+    await host.waitForFunction(() => document.querySelector('#pad .thin'))
+    assert.deepEqual(await thin(), [true, false, false])
+    for (const player of players) await player.keyboard.down('KeyD')
+    await host.waitForFunction(() => !document.querySelector('#pad [data-key="1"].thin'))
+    for (const player of players) await player.keyboard.up('KeyD')
+    // Its neighbour of the bar can be missed by a few points.
+    const size = await host.locator('[data-action=pause]').boundingBox()
+    await host.mouse.click(size.x + size.width / 2, size.y + size.height + 2)
+    await host.locator('dialog').filter({ hasText: 'Oyun duraklatıldı' }).waitFor()
+  },
+  'the keyboard stays on the switch that was pressed': async () => {
+    const page = await open()
+    await click(page, 'options')
+    const focused = () => page.evaluate(() => document.activeElement.dataset.action)
+    for (const action of ['sound', 'music', 'swap', 'arrows']) {
+      await page.locator(`[data-action=${action}]`).focus()
+      await page.keyboard.press('Enter')
+      assert.equal(await focused(), action)
+    }
+  },
   'a long press on a phone selects nothing in the game': async () => {
     const [host] = await pair(phone)
     const ends = await host.evaluate(() =>
