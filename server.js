@@ -56,7 +56,10 @@ export function assets(gather = bundle) {
   for (const [path, { tag }] of files) stamp.update(path + tag)
   const version = '/v-' + stamp.digest('base64url').slice(0, 12)
   const page = files.get('/index.html').body.toString()
-  add('/index.html', Buffer.from(page.replaceAll(/(?:href|src)="(?=\/[^"]+\.(?:js|css)")/g, '$&' + version)))
+  add(
+    '/index.html',
+    Buffer.from(page.replaceAll(/(?:href|src)="(?=\/[^"]+\.(?:js|css|svg|png)")/g, '$&' + version)),
+  )
   return { files, version }
 }
 const send = (socket, data) => {

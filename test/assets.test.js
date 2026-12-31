@@ -73,6 +73,9 @@ test('the tab and the home screen of a phone find their icons', async (context) 
   const [icon, touch] = ['icon', 'apple-touch-icon'].map(
     (name) => page.match(new RegExp(`<link rel="${name}"[^>]* href="([^"]+)"`))[1],
   )
+  // A browser keeps an icon by its address for weeks, long after the picture there has changed.
+  const [, version] = page.match(/href="(\/v-[^/]+)\/style\.css"/)
+  for (const address of [icon, touch]) assert.ok(address.startsWith(version + '/'), address)
   assert.match(await (await request(icon)).text(), /^<svg /)
   const picture = Buffer.from(await (await request(touch)).arrayBuffer())
   assert.deepEqual(
