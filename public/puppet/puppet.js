@@ -39,13 +39,11 @@ let stages = []
 // The pieces of a figure for one size. It takes a moment to paint them, so whoever knows the size can have it done
 // before the figure is needed, one piece after the other.
 export function* dressing(role, scale) {
-  const fine = scale >= fineFrom
-  // A small figure that comes up to the cloth keeps its pieces, they are sharp enough for that.
-  const [density, slack] = fine ? [scale, 0.002] : [scale * 2, 0.08]
-  const worn = wardrobe.find((entry) => entry.role === role && abs(entry.scale / scale - 1) < slack)
+  const worn = wardrobe.find((entry) => entry.role === role && abs(entry.scale / scale - 1) < 0.002)
   if (worn) return worn.set
   if (wardrobe.length > 7) wardrobe.shift()
-  const { dye } = cast[role]
+  const fine = scale >= fineFrom
+  const [density, { dye }] = [fine ? scale : scale * 2, cast[role]]
   const legs = Object.values(limbs).flat()
   const set = {}
   for (const [part, art] of Object.entries(cast[role])) {
@@ -234,9 +232,11 @@ function show(pen, set, pieces, { across, down, origin }, blend) {
   }
 }
 
-export function puppet(brush, actor, role, time, dying = false, contact = null) {
+// A figure that shrinks or comes closer says for which size its pieces are painted, or they would be painted
+// anew for every frame.
+export function puppet(brush, actor, role, time, { dying = false, contact = null, size } = {}) {
   const matrix = brush.getTransform()
-  const scale = hypot(matrix.a, matrix.b)
+  const scale = size || hypot(matrix.a, matrix.b)
   const set = dress(role, scale)
   const { at, look, compress } = pose(actor, role, time, dying, contact)
   const [behind, front] = layers(at, look, role, contact?.grip)

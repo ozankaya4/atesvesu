@@ -221,7 +221,7 @@ function character(level, state, role, me, time) {
   brush.rotate(lean(actor, role, time))
   if (role === me && !state.finishedAt && !actor.bump) marker(brush, role)
   if (actor.bump) bumped(brush, actor.bump / 11)
-  puppet(brush, actor, role, time, false, contact)
+  puppet(brush, actor, role, time, { contact, size: grid.density })
   brush.restore()
 }
 // Each of the two carries a light, and it colours the cloth behind them.
@@ -359,7 +359,7 @@ function play(level, state, me, time, effects) {
   for (const stone of state.balls || []) ball(brush, stone)
   if (state.dead >= 0)
     defeat(brush, state.players[state.dead], state.dead, time - effects.deathAt, time, (actor) =>
-      puppet(brush, actor, state.dead, time, true),
+      puppet(brush, actor, state.dead, time, { dying: true, size: grid.density }),
     )
   // The strip nearest to the cloth covers the shins of whoever wades.
   for (const spot of pools) silkBefore(brush, spot, time)
