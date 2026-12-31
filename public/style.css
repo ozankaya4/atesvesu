@@ -55,6 +55,7 @@
   --poster: Rakkas, serif;
   --seam: repeating-linear-gradient(90deg, currentColor 0 7px, #0000 0 12px);
   --edge: max(16px, 2.4vmin);
+  --thumb: clamp(68px, 18vmin, 110px);
   /* A sheet fits into the lowest and the narrowest window without a rule of its own. */
   font:
     clamp(11.5px, min(3.75vw, 3.6vh, max(15px, 2.1vmin)), 20px)/1.4 Alegreya Sans,
@@ -582,7 +583,7 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
   gap: 12px;
 }
 #pad button {
-  width: clamp(68px, 18vmin, 110px);
+  width: var(--thumb);
   aspect-ratio: 1;
   font-size: clamp(28px, 7vmin, 46px);
   touch-action: none;
@@ -689,6 +690,19 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
   #hud {
     padding-top: 3px;
     font-size: min(3.6dvh, 21px);
+  }
+}
+/* On a long phone the scene lies between the buttons, and no thumb covers anything. On a small one it would become
+   too small, so there it reaches a little below them. */
+@media (pointer: coarse) and (orientation: landscape) and (min-aspect-ratio: 2/1) {
+  #pad {
+    padding: 0 12px;
+  }
+  #game {
+    --between: min(158dvh, max(100vw - 3 * var(--thumb) - 52px, 140dvh));
+    width: var(--between);
+    margin-bottom: max(0px, 44dvh - var(--between) / 3.5294);
+    margin-left: calc(var(--thumb) + 12px);
   }
 }
 /* Without touch buttons beside it, the scene leaves the strip above it to the bar. */

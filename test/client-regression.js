@@ -441,19 +441,25 @@ const scenarios = {
     for (const player of [page, host, guest])
       assert.equal(await player.locator('#dialog').getAttribute('open'), null)
   },
-  'the clock and buttons stay above the scene on a phone held sideways': async () => {
+  'nothing covers the scene on a phone held sideways': async () => {
     for (const [width, height] of [
       [740, 340],
       [844, 390],
       [932, 430],
     ]) {
       const [host] = await pair({ viewport: { width, height }, hasTouch: true, isMobile: true })
-      const low = await host.evaluate(() => {
+      const over = await host.evaluate(() => {
         const scene = document.querySelector('#game').getBoundingClientRect()
-        const parts = [...document.querySelectorAll('#hud .meter, #hud button')]
-        return Math.max(...parts.map((part) => part.getBoundingClientRect().bottom)) - scene.top
+        const boxes = (selector) =>
+          [...document.querySelectorAll(selector)].map((part) => part.getBoundingClientRect())
+        const [, right, jump] = boxes('#pad button')
+        return [
+          Math.max(...boxes('#hud .meter, #hud button').map(({ bottom }) => bottom)) - scene.top,
+          right.right - scene.left,
+          scene.right - jump.left,
+        ]
       })
-      assert.ok(low <= 1, width + ' by ' + height + ': ' + low)
+      assert.ok(Math.max(...over) <= 1, width + ' by ' + height + ': ' + over)
       if (process.env.SHOTS) await host.screenshot({ path: process.env.SHOTS + '/phone' + width + '.png' })
       await host.close()
     }
