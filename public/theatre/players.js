@@ -1,5 +1,6 @@
 import { puppet } from '../puppet/puppet.js'
 import { Player } from './acting.js'
+import { plays } from './plays.js'
 import { Pieces, standing } from './pieces.js'
 import { between, lay, newCanvas, newGroup, spread } from './layers.js'
 
@@ -12,8 +13,9 @@ export const players = newGroup('figures', far, ...dragons)
 players.hidden = true
 const pieces = new Pieces(players)
 const actors = [new Player(0), new Player(1)]
-// Who stands on the cloth, who is still away, and the grade for which they bow.
-let [here, away, grade] = [[], null, '']
+// Who stands on the cloth, who is still away, and how they bow.
+let [here, away, bow] = [[], null, null]
+let bows = 0
 let meeting = false
 let place
 
@@ -114,10 +116,10 @@ export function castPlayers(sheet, now, delay, still) {
   const seal = sheet?.querySelector('.seal')
   here = seal ? [0, 1] : alone ? [Number(alone)] : []
   away = alone ? 1 - alone : null
-  grade = seal?.textContent
+  bow = seal && plays[seal.textContent][bows++ % 2]
   const gone = alone && !sheet.querySelector('#link')
-  journey = { from: gone ? 0 : 1.4, to: 1, start: now, span: still ? 0.001 : 1.8 }
-  for (const role of roles()) actors[role].enter(now, delay, grade, still)
+  journey = { from: gone ? 0 : 1.4, to: 1, start: now + delay, span: still ? 0.001 : 1.8 }
+  for (const role of roles()) actors[role].enter(now, delay, bow, still && 1.6)
   meeting = false
 }
 export function placePlayers(stage, density, sheet, come) {
@@ -143,7 +145,7 @@ export function placePlayers(stage, density, sheet, come) {
   }
   pieces.fit(unit * density, picture, () => {
     const now = performance.now() / 1000
-    for (const role of roles()) actors[role].enter(now, 0.55, grade)
+    for (const role of roles()) actors[role].enter(now, 0.55, bow)
     journey.start = now
     come(players, standingPlayers())
   })
@@ -166,7 +168,7 @@ export function farPlayer() {
 // The friend is there: he comes up to the cloth while the page changes. Answers whether there was somebody to come.
 export function meet(time) {
   if (players.hidden || away === null || !pieces.size) return false
-  journey = { from: distance, to: 0, start: time, span: 0.34 }
+  journey = { from: distance, to: 0, start: time, span: 0.26 }
   return (meeting = true)
 }
 export function leavePlayers() {

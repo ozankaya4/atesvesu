@@ -192,8 +192,10 @@ function change(duration) {
   ]
   move(shadows[0], leaving, 'ease-in', duration * 0.75)
   move(shadows[1], travel(0, 0.85, 0), 'ease-out', duration).onfinish = release
-  // A friend who has just come is on his own way to the cloth.
-  if (page !== 'play')
+  // A friend who has just come is on his own way to the cloth, and there both make room for the level.
+  const giving = [{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }]
+  if (page === 'play') move(players, giving, 'linear', duration)
+  else
     for (const element of [figures, audience, players]) move(element, travel(0, 0.2, 1), 'ease-out', duration)
   // What can be pressed or played stands in its place from the first moment: there only the shadow travels.
   const appearing = [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }]
