@@ -66,6 +66,7 @@ function paintCloth() {
     ...both(52 * unit, between + 14 * unit, 66 * unit, 0.7),
     { left: middle, top: foot - 70 * unit, reach: 46 * unit, strength: 0.8, hue: 0 },
     { left: middle, top: between, reach: 46 * unit, strength: 0.86, hue: 0 },
+    ...both(title.offsetWidth * 0.46, words, 42 * unit, 0.5),
     { left: middle, top: words, reach: 54 * unit, strength: 0.92, hue: 0 },
     { left: middle, top: down - 10 * zoom, reach: 170 * zoom, strength: 0.6, hue: 0 },
   ])
