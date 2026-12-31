@@ -238,6 +238,11 @@ function home() {
 function invitation() {
   display('invite', view.invitePanel(role, selected))
 }
+// One lamp goes down while the other comes up.
+function take(next) {
+  role = next
+  for (const value of [0, 1]) find(`[data-action=role${value}]`).classList.toggle('on', value === role)
+}
 function showTree() {
   const known = room?.scores || scores
   display('map', view.tree(known, !!room, room?.local))
@@ -565,14 +570,8 @@ const actions = {
     save('fire-wasd', fireWasd)
     configure()
   },
-  role0: () => {
-    role = 0
-    invitation()
-  },
-  role1: () => {
-    role = 1
-    invitation()
-  },
+  role0: () => take(0),
+  role1: () => take(1),
   map: () => (room ? command({ type: 'map' }) : showTree()),
   help: () => modalView('help', view.help(hasKeys())),
   editor: () => location.assign('/admin'),
