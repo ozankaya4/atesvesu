@@ -1,4 +1,5 @@
 import { plait, sweep } from './sweep.js'
+import * as puppet from '../puppet/hide.js'
 import { soften } from '../scene/stage.js'
 import { dice, newCanvas, spread } from './layers.js'
 
@@ -281,18 +282,25 @@ const pieces = [
     ],
   },
 ]
-// Pins of gut string where two pieces are tied together.
+// Where two pieces are tied together: a disc of dyed hide and a knot of gut string, the same as on the puppets.
+// Where the names meet, Fire wears the colour of the friend, as it does on its jaw. [left, top, radius, kind, turn]
 const pins = [
-  [182, -6, 4.6],
-  [252, -25, 4],
-  [386, -92, 4],
-  [440, 0, 4.6],
-  [546, 53, 5.4],
-  [101, -186, 4.6],
-  [632, -16, 4.6],
-  [642, -176, 4.6],
-  [762, -60, 4.6],
+  [182, -6, 7, 'fire', 0.5],
+  [252, -25, 6.4, 'fire', -0.9],
+  [386, -92, 6.4, 'fire', 1.3],
+  [440, 0, 7, 'fire', -0.3],
+  [546, 53, 8.4, 'friend', 0.2],
+  [101, -186, 7, 'fire', 0],
+  [632, -16, 7, 'water', 0.9],
+  [642, -176, 7, 'water', -0.5],
+  [762, -60, 7, 'water', 1.7],
 ]
+const knot = (look) => puppet.piece([0, 0], (art) => art.pin(0, 0, 3, look))
+const knots = {
+  fire: ['fire', knot()],
+  water: ['water', knot()],
+  friend: ['fire', knot({ depth: 0.36, other: true })],
+}
 // The small word between them is black: a few cuts for Fire in the one letter, a few for Water in the other.
 const ve = [
   {
@@ -415,19 +423,17 @@ export function lettering(scale) {
     pen.translate(-left, 0)
   }
   pen.globalCompositeOperation = 'source-over'
-  for (const [left, top, radius] of pins) {
-    pen.beginPath()
-    pen.arc(left, top, radius, 0, 7)
-    pen.fillStyle = '#170a07'
-    pen.fill()
-    pen.beginPath()
-    sweep(pen, [
-      [left - radius * 0.62, top + radius * 0.3, 0],
-      [left, top - radius * 0.1, radius * 0.3],
-      [left + radius * 0.62, top - radius * 0.34, 0],
-    ])
-    pen.fillStyle = '#ffe9b8'
-    pen.fill()
+  const tied = {}
+  for (const [left, top, radius, kind, turn] of pins) {
+    const size = radius / 3
+    const [dye, steps] = knots[kind]
+    const { sheet, ...room } = (tied[kind] ||= puppet.bake(steps, scale * size, dye, true))
+    pen.save()
+    pen.translate(left, top)
+    pen.rotate(turn)
+    pen.scale(size, size)
+    pen.drawImage(sheet, room.left, room.top, room.width, room.height)
+    pen.restore()
   }
   pen.translate(494, -46)
   pen.scale(0.4, 0.4)
