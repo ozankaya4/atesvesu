@@ -206,11 +206,16 @@ for (const name of ['pointerdown', 'pointerup', 'touchend']) document.addEventLi
 function modalView(type, content) {
   modal = type
   release()
+  dialog.className = ''
   dialog.innerHTML = content
   if (!dialog.open) dialog.showModal()
 }
-function close() {
+// The game goes on at once, and meanwhile the sheet goes back to the lamp.
+async function close() {
   modal = ''
+  dialog.className = 'leaving'
+  await Promise.allSettled(dialog.getAnimations().map(({ finished }) => finished))
+  if (modal) return
   dialog.close()
   dialog.replaceChildren()
 }
@@ -399,7 +404,7 @@ function openRoom(packet) {
 function showRoom(message) {
   const wasPlaying = room?.mode === 'game'
   // Keys and touches held through a restart belong to the next attempt as well.
-  const carry = wasPlaying && screen === 'play' && !dialog.open && !room.paused && !message.paused
+  const carry = wasPlaying && screen === 'play' && !modal && !room.paused && !message.paused
   room = message
   if (room.layout) install(room.layout)
   find('#pad').hidden = !!room.local
@@ -707,7 +712,7 @@ function binding(code) {
 }
 window.addEventListener('keydown', (event) => {
   keyboardSeen = true
-  if (screen !== 'play' || dialog.open || event.metaKey || event.ctrlKey || event.altKey) return
+  if (screen !== 'play' || modal || event.metaKey || event.ctrlKey || event.altKey) return
   if (event.code === 'Escape' && !event.repeat) {
     event.preventDefault()
     actions.pause()

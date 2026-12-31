@@ -308,6 +308,37 @@ const scenarios = {
     assert.ok(Number(after.slice(3)) - Number(before.slice(3)) >= 2, before + ' to ' + after)
     assert.equal(await page.locator('#dialog').getAttribute('open'), null)
   },
+  'a sheet that is closed goes back to the lamp while the game is already playing': async () => {
+    const page = await openWith(plainLevel('duo', [1000, 1100]), { script: noteKeys })
+    await playHere(page)
+    await wait(900)
+    // Slow enough to be watched.
+    await page.addStyleTag({
+      content: '.leaving, .leaving::backdrop { animation-duration: 900ms !important }',
+    })
+    await click(page, 'pause')
+    await visible(page, 'dialog[open]')
+    const scene = () => page.evaluate(() => document.querySelector('#game').toDataURL().length)
+    await click(page, 'continue')
+    assert.equal(await page.locator('dialog.leaving[open]').count(), 1)
+    const before = await scene()
+    await page.keyboard.down('KeyD')
+    await wait(400)
+    assert.equal(await page.locator('dialog.leaving[open]').count(), 1)
+    assert.notEqual(await scene(), before)
+    // Whoever asks for it again gets it back whole.
+    await page.keyboard.press('Escape')
+    await page.locator('dialog:not(.leaving)[open]').filter({ hasText: 'Devam Et' }).waitFor()
+    await wait(700)
+    assert.ok(await page.locator('[data-action=continue]').isVisible())
+    await click(page, 'continue')
+    await page.locator('dialog[open]').waitFor({ state: 'detached' })
+    // With less motion it is gone at once.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await click(page, 'pause')
+    await click(page, 'continue')
+    assert.equal(await page.locator('dialog[open]').count(), 0)
+  },
   'neither the map nor the pause menu tells how a level is solved': async () => {
     const page = await open()
     const dialog = page.locator('#dialog')
@@ -438,8 +469,9 @@ const scenarios = {
     await visible(guest, '.tree')
     await click(guest, 'stone1')
     await Promise.all([visible(host, '#game'), visible(guest, '#game')])
+    // The menu of the pause needs a moment to go. Nothing takes its place.
     for (const player of [page, host, guest])
-      assert.equal(await player.locator('#dialog').getAttribute('open'), null)
+      await player.locator('dialog[open]').waitFor({ state: 'detached' })
   },
   'nothing covers the scene on a phone held sideways': async () => {
     for (const [width, height] of [

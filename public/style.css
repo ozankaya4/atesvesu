@@ -305,6 +305,16 @@ dialog::backdrop {
 dialog::backdrop {
   animation: arrive 0.3s;
 }
+.leaving,
+.leaving::backdrop {
+  animation: leave 0.16s ease-in both;
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    scale: 1.06;
+  }
+}
 /* From the lamp to the cloth: large and pale at first, then sharp and dark. */
 @keyframes arrive {
   from {
