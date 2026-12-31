@@ -17,8 +17,9 @@ const browser = await chromium.launch()
 const pages = [await browser.newPage(), await browser.newPage()]
 const frames = [new Map(), new Map()],
   faults = []
+// A sheet on its way back to the lamp no longer counts.
 const click = (page, action) =>
-  page.locator('[data-action="' + action + '"]:visible').click({ timeout: 4000 })
+  page.locator(`[data-action="${action}"]:visible:not(.leaving *)`).click({ timeout: 4000 })
 const [fire, water] = pages
 const until = async (tick) => {
   const end = Date.now() + 7500

@@ -16,7 +16,9 @@ const host = await browser.newPage({
   permissions: ['clipboard-write', 'clipboard-read'],
 })
 const guest = await browser.newPage({ viewport: { width: 1024, height: 768 } })
-const click = (page, action) => page.locator('[data-action="' + action + '"]:visible').click()
+// A sheet on its way back to the lamp no longer counts.
+const button = (page, action) => page.locator(`[data-action="${action}"]:visible:not(.leaving *)`)
+const click = (page, action) => button(page, action).click()
 const visible = (page, selector) => page.locator(selector).waitFor({ state: 'visible' })
 const pause = async (page) => {
   await click(page, 'pause')

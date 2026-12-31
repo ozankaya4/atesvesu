@@ -12,7 +12,9 @@ app.http.listen(0, '127.0.0.1')
 await once(app.http, 'listening')
 const origin = 'http://127.0.0.1:' + app.http.address().port
 const browser = await chromium.launch()
-const click = (page, action) => page.locator('[data-action="' + action + '"]:visible').click()
+// A sheet on its way back to the lamp no longer counts.
+const button = (page, action) => page.locator(`[data-action="${action}"]:visible:not(.leaving *)`)
+const click = (page, action) => button(page, action).click()
 const visible = (page, selector) => page.locator(selector).waitFor({ state: 'visible' })
 
 function countTones() {
