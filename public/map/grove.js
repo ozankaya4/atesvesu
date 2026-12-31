@@ -2,7 +2,7 @@ import { nodes } from '../tree.js'
 import { figures } from './figures.js'
 import { ink, mix, full } from '../scene/leather.js'
 import { frameSheet } from '../theatre/theatre.js'
-import { onSize } from '../theatre/layers.js'
+import { onSize, sharpness } from '../theatre/layers.js'
 import { rim, soften } from '../scene/stage.js'
 import { paintOnReturn } from '../scene/renew.js'
 import { trunk, ground, boughs, grain, worlds, hills, plumes } from './boughs.js'
@@ -364,9 +364,7 @@ class LifeTree extends HTMLElement {
     breath.className = 'breath'
     // The next lamps breathe only when the light has reached them.
     if (running) breath.style.animationDelay = '1.4s'
-    // On a very large window the hide is a little less sharp, so that it stays quick.
-    const density = Math.min(2, devicePixelRatio, Math.sqrt(9e6 / (innerWidth * innerHeight)))
-    const hide = layer(density, paintHide, way, open, fresh)
+    const hide = layer(sharpness(), paintHide, way, open, fresh)
     this.replaceChildren(layer(0.5, paintGlow, way, open), breath, hide)
     this.classList.toggle('running', running)
     if (!running) return

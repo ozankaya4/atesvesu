@@ -62,15 +62,15 @@ export function bumped(brush, amount) {
     put(brush, star(), side * (10 + 14 * (1 - amount)), 3 - actorHeight + (1 - amount) * 6, side * 0.4)
 }
 // A small tulip of light, head down, over the figure that this player moves.
+export const tulip =
+  'M0 8 C-4 4 -8 1 -7.4 -6 C-5.6 -4.8 -4.4 -4 -3.4 -3.6 C-3 -5.6 -1.6 -7.4 0 -8.6 C1.6 -7.4 3 -5.6 3.4 -3.6 C4.4 -4 5.6 -4.8 7.4 -6 C8 1 4 4 0 8Z'
 export function marker(brush, role, feet) {
   const sign = piece('marker ' + role, -12, -13, 24, 26, (pen) => {
-    const outline =
-      'M0 8 C-4 4 -8 1 -7.4 -6 C-5.6 -4.8 -4.4 -4 -3.4 -3.6 C-3 -5.6 -1.6 -7.4 0 -8.6 C1.6 -7.4 3 -5.6 3.4 -3.6 C4.4 -4 5.6 -4.8 7.4 -6 C8 1 4 4 0 8Z'
     pen.lineWidth = 3.6
     pen.strokeStyle = ink
-    pen.stroke(shape(outline))
+    pen.stroke(shape(tulip))
     pen.fillStyle = dyes[role].shine
-    pen.fill(shape(outline))
+    pen.fill(shape(tulip))
   })
   // Its foot is just above the crest, and it stays in the picture when the figure leaves it at the top.
   put(brush, sign, 0, Math.max(-70, 13 - feet))

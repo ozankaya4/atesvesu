@@ -66,3 +66,67 @@
 #game {
   outline: 0;
 }
+/* The light of a friend who is not there is out. The film leaves the curl of the frame alone. */
+.panel {
+  position: relative;
+  isolation: isolate;
+}
+.panel[data-alone]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: calc(0.55rem * var(--cut));
+  bottom: calc(0.45rem * var(--cut));
+  width: calc(8.3rem * var(--cut));
+  height: calc(11.2rem * var(--cut));
+  background: #140a08a8;
+  clip-path: polygon(0 0, 100% 0, 100% 86%, 79% 100%, 0 100%);
+}
+.panel[data-alone="1"]::after {
+  left: calc(0.55rem * var(--cut));
+  scale: -1 1;
+}
+/* portrait.js paints the figure over the drawing of its window. */
+puppet-portrait {
+  position: relative;
+  width: 100%;
+}
+puppet-portrait > * {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+puppet-portrait canvas {
+  position: absolute;
+  inset: 0;
+}
+.tulip {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: arrive 0.3s;
+}
+/* Where the window is low the sheet of a result makes room for the two who bow beside it. */
+@media (max-height: 540px) and (orientation: landscape) {
+  main:has(.result) {
+    --half: min(35.5vw, 19.5rem);
+  }
+  .result {
+    min-height: 19rem;
+    padding: 1.6rem 1.3rem 1rem calc(var(--half) * 0.86);
+  }
+  .result .score {
+    inset: 0 57% 0 0;
+    gap: 0.4rem 1rem;
+    padding-left: 3.6rem;
+    font-size: 1.45rem;
+  }
+  .result .seal {
+    margin-inline: -1rem;
+    font-size: 3.6rem;
+  }
+}
+/* players.js moves these every moment. */
+.far,
+.players .dragon {
+  will-change: transform;
+}

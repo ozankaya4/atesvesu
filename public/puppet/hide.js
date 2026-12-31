@@ -9,8 +9,8 @@ const dyes = {
   fire: ['#ffe27a', '#ffc02a', '#ff9417', '#fb6a18', '#ee4a1c', '#cf2c18', '#a31712', '#6f0c10', '#3a0708'],
   water: ['#d6fbe8', '#9df0dc', '#5fd9dc', '#2fb6dc', '#1893cf', '#0f70b6', '#0a4f93', '#07316a', '#04163a'],
 }
-const inks = { fire: '#1d0604', water: '#04102a' }
-const lamp = '#fff2cc'
+export const inks = { fire: '#1d0604', water: '#04102a' }
+export const lamp = '#fff2cc'
 
 const channels = (color) => [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16))
 function ramp(colors) {

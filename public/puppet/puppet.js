@@ -1,6 +1,7 @@
 import { speed, jumpSpeed, plateRise } from '../physics.js'
 import { footPose, stride } from './stride.js'
-import { bake } from './hide.js'
+import { bake, inks, lamp } from './hide.js'
+import { flow, mark, outline, trace } from './pen.js'
 import { isEmptied, letGoOnReturn } from '../scene/renew.js'
 import * as fire from './fire.js'
 import * as water from './water.js'
@@ -27,8 +28,12 @@ const order = [
   { behind: ['tail', 'flame'], under: ['crestBack', 'beard'], over: ['crestFront'] },
   { behind: ['tail', 'bend', 'rise', 'fin', 'mane'], under: ['quiff'], over: [] },
 ]
-// No pose reaches farther than this, except for a paw on the slant of a button. Buttons are always small.
-const room = { across: [-47, 37], down: [-66, 9] }
+// No pose reaches farther than this, except for a paw on the slant of a button. Buttons are always small. Whoever plays
+// on the stage of the theatre needs more room.
+const reaches = {
+  still: { across: [-47, 37], down: [-66, 9] },
+  playing: { across: [-60, 50], down: [-78, 14] },
+}
 
 // Below this many pixels for one unit the thin lines are left out, and the pieces are painted twice as large
 // as they are shown.
@@ -135,8 +140,22 @@ function limb([left, top], [foot, ankle], { upper, lower }, bend, tilt) {
   ]
 }
 
+// In a level only the game moves him. On the stage of the theatre he also plays: he leans on his waist and sinks, his
+// paws step ahead or up, and whatever hangs from a pin can turn further than it would by itself.
+const plain = {
+  lean: 0,
+  sink: 0,
+  head: 0,
+  jaw: 0,
+  brow: 0,
+  front: 0,
+  back: 0,
+  beard: 0,
+  tail: [0, 0, 0, 0],
+  paws: {},
+}
 // Everything that this moment decides: where each piece hangs, and which look he has.
-function pose(actor, role, time, dying, contact) {
+function pose(actor, role, time, dying, contact, part) {
   const { pins, bones, jaw, brow, crestBack, crestFront, beard, quiff } = cast[role]
   const { load, slope } = actor
   const [bump, landing] = [actor.bump / 11, actor.landing / 7]
@@ -165,7 +184,8 @@ function pose(actor, role, time, dying, contact) {
   const swing = run * 0.06 * sin(phase * 2 + 0.8) + breath * 0.012
   const fold = landing * 0.2 + bump * 0.16 + load * 0.16 - push * 0.12 - abs(air) * 0.08 + swing
   const sink = under + bob + compress * 21
-  const trunk = (bend) => hang(null, pins.waist, pitch * 0.48 + bend, push * 2.5, sink)
+  const trunk = (bend) =>
+    hang(null, pins.waist, pitch * 0.48 + bend + part.lean, push * 2.5, sink + part.sink)
   const at = { rump: trunk(fold * (role ? 1.3 : 1)), chest: trunk(-fold * (role ? 0.4 : 1)) }
 
   const leg = (side, end) => {
@@ -174,8 +194,9 @@ function pose(actor, role, time, dying, contact) {
     const brace = actor.grounded ? actor.strain : 0
     const [pin, size] = front ? [pins.shoulder, bones.front] : [pins.hip, bones.rear]
     const { ahead, stand } = stance[side + end]
-    let foot = pin[0] + stand + step.x * (1 - brace * 0.7) + brace * (front ? 3.1 : -7.4)
-    let ankle = -ankleHeight - step.lift * (1 - brace * 0.88) + drop(foot)
+    const [far, high] = part.paws[side + end] || [0, 0]
+    let foot = pin[0] + stand + step.x * (1 - brace * 0.7) + brace * (front ? 3.1 : -7.4) + far
+    let ankle = -ankleHeight - step.lift * (1 - brace * 0.88) + drop(foot) - high
     let { tilt } = step
     const joint = carry(front ? at.chest : at.rump, pin)
     joint[0] += ahead
@@ -205,43 +226,67 @@ function pose(actor, role, time, dying, contact) {
   const late = (place) => 0.05 * sin(drift - place * 0.9) + sway * sin(phase - place * 1.1)
   if (role) {
     const [left, top] = carry(at.chest, pins.nape)
-    const turn = pitch + nod - 0.08 - reach * 0.16
+    const turn = pitch + nod - 0.08 - reach * 0.16 + part.head
     at.head = { pin: pins.neck, left: left - reach * 3, top: top + compress * 5, turn }
-    at.quiff = hang(at.head, quiff.pin, air * 0.16 - run * 0.09 + late(1) * 0.7)
-    at.mane = hang(at.chest, pins.mane, air * 0.14 + run * 0.05 + late(2) * 0.6)
-    at.tail = hang(at.rump, pins.tail, late(0) - fold)
-    at.bend = hang(at.tail, pins.bend, lift * 0.1 + late(1))
-    at.rise = hang(at.bend, pins.rise, lift * 0.1 + late(2))
-    at.fin = hang(at.rise, pins.fin, late(3) * 1.2 - lift * 0.3 - fold)
+    at.quiff = hang(at.head, quiff.pin, air * 0.16 - run * 0.09 + late(1) * 0.7 + part.front)
+    at.mane = hang(at.chest, pins.mane, air * 0.14 + run * 0.05 + late(2) * 0.6 + part.back)
+    at.tail = hang(at.rump, pins.tail, late(0) - fold + part.tail[0])
+    at.bend = hang(at.tail, pins.bend, lift * 0.1 + late(1) + part.tail[1])
+    at.rise = hang(at.bend, pins.rise, lift * 0.1 + late(2) + part.tail[2])
+    at.fin = hang(at.rise, pins.fin, late(3) * 1.2 - lift * 0.3 - fold + part.tail[3])
   } else {
-    const across = run * 1.2 + push * 1.9 + shake * 0.8 - reach * 4 - 0.8
-    const down = 1 + under + bob * 0.68 + compress * 28 - slope * 1.9
-    at.head = hang(null, pins.neck, pitch + nod - reach * 0.2, across, down)
-    at.crestBack = hang(at.head, crestBack.pin, air * 0.2 - run * 0.08 + late(2))
-    at.crestFront = hang(at.head, crestFront.pin, air * 0.1 - run * 0.12 + late(1))
-    at.beard = hang(at.head, beard.pin, air * 0.12 + run * 0.06 + late(3) * 0.6)
-    at.tail = hang(at.rump, pins.tail, lift * 0.6 + late(0))
-    at.flame = hang(at.tail, pins.flame, lift * 0.4 + late(1.4) * 1.5)
+    // His neck sits on the chest and goes where that leans.
+    const [waist, height] = pins.waist
+    const neck = carry({ pin: pins.waist, left: waist, top: height + part.sink, turn: part.lean }, pins.neck)
+    const across = run * 1.2 + push * 1.9 + shake * 0.8 - reach * 4 - 0.8 + neck[0] - pins.neck[0]
+    const down = 1 + under + bob * 0.68 + compress * 28 - slope * 1.9 + neck[1] - pins.neck[1]
+    at.head = hang(null, pins.neck, pitch + nod - reach * 0.2 + part.head, across, down)
+    at.crestBack = hang(at.head, crestBack.pin, air * 0.2 - run * 0.08 + late(2) + part.back)
+    at.crestFront = hang(at.head, crestFront.pin, air * 0.1 - run * 0.12 + late(1) + part.front)
+    at.beard = hang(at.head, beard.pin, air * 0.12 + run * 0.06 + late(3) * 0.6 + part.beard)
+    at.tail = hang(at.rump, pins.tail, lift * 0.6 + late(0) + part.tail[0])
+    at.flame = hang(at.tail, pins.flame, lift * 0.4 + late(1.4) * 1.5 + part.tail[1])
   }
 
   // Ateş never closes his mouth, except to grit his teeth. Su opens his only when it hurts, or in a leap.
   const clench = min(1, effort * 1.6)
   const calm = role ? max(0, -air) * 0.1 : 0.04 * abs(air) + 0.02 * breath - 0.2 * clench
-  at.jaw = hang(at.head, jaw.pin, hurt ? (role ? 0.24 : 0.12) : calm)
-  at.brow = hang(at.head, brow.pin, hurt ? -0.16 : clench * 0.12, 0, hurt ? -2.2 : clench * 1.6)
+  at.jaw = hang(at.head, jaw.pin, (hurt ? (role ? 0.24 : 0.12) : calm) + part.jaw)
+  at.brow = hang(at.head, brow.pin, hurt ? -0.16 : clench * 0.12, 0, (hurt ? -2.2 : clench * 1.6) - part.brow)
   const blink = (time + 0.61 * role) % 3.75 < 0.1
-  const look = hurt ? 'wince' : blink ? 'lid' : effort > 0.5 ? 'squint' : 'eye'
-  at[look] = at.head
+  const look = part.look || (hurt ? 'wince' : blink ? 'lid' : effort > 0.5 ? 'squint' : 'eye')
+  at[look] = at.gaze = at.head
   return { at, look, compress }
 }
 
+// The pupil of an open eye, away from the place where it is painted. The lids lie over it.
+const eyes = []
+function wander(pen, role, [across, down]) {
+  const { gaze, dye } = cast[role]
+  const eye = (eyes[role] ||= [
+    ...[gaze.white, gaze.pupil].map((text) => trace(new Path2D(), outline(text).edge)),
+    ...gaze.lids.map(([line, weight, look]) => trace(new Path2D(), mark(flow(line), weight, 0, look))),
+  ])
+  const [white, pupil, ...lids] = eye
+  pen.fillStyle = lamp
+  pen.fill(white)
+  pen.fillStyle = inks[dye]
+  pen.save()
+  pen.clip(white)
+  pen.translate(across, down)
+  pen.fill(pupil)
+  pen.restore()
+  for (const lid of lids) pen.fill(lid)
+}
+
 // What stands behind the trunk and what lies in front of it, each from back to front.
-function layers(at, look, role, grip) {
+function layers(at, look, role, grip, gaze) {
   const parts = (names) => names.map((name) => [name, at[name]])
   const leg = (side, end) =>
     at.legs[side + end].map((place, index) => [limbs[end][index] + (side === 'far' ? 'Far' : ''), place])
   const { behind, under, over } = order[role]
-  const [arm, face] = [leg('near', 'Front'), parts(['jaw', ...over, look, 'brow'])]
+  const wandering = gaze && look === 'eye' ? ['gaze'] : []
+  const [arm, face] = [leg('near', 'Front'), parts(['jaw', ...over, look, ...wandering, 'brow'])]
   const trunk = [...parts(['rump', 'chest']), ...leg('near', 'Rear')]
   // A paw that holds a lever passes in front of the face.
   const front = grip ? [...parts(under), ...face, ...arm] : [...arm, ...parts(under), ...face]
@@ -252,7 +297,7 @@ function layers(at, look, role, grip) {
 }
 
 // Draws pieces one after the other. A view tells where one unit to the right and one down lead on the canvas.
-function show(pen, set, pieces, { across, down, origin }, blend) {
+function show(pen, set, pieces, { across, down, origin, eye }, blend) {
   for (const [part, { pin, left, top, turn }] of pieces) {
     const art = set[part]
     const [along, aside] = [cos(turn), sin(turn)]
@@ -266,29 +311,32 @@ function show(pen, set, pieces, { across, down, origin }, blend) {
       across[0] * column + down[0] * row + origin[0],
       across[1] * column + down[1] * row + origin[1],
     )
-    pen.drawImage(art.sheet, art.left, art.top, art.width, art.height)
+    if (art) pen.drawImage(art.sheet, art.left, art.top, art.width, art.height)
+    else eye(pen)
   }
 }
 
 // A figure that shrinks or comes closer says for which size its pieces are painted, or they would be painted
 // anew for every frame.
-export function puppet(brush, actor, role, time, { dying = false, contact = null, size } = {}) {
+export function puppet(brush, actor, role, time, { dying = false, contact = null, size, part = plain } = {}) {
   const matrix = brush.getTransform()
   const scale = size || hypot(matrix.a, matrix.b)
   const set = dress(role, scale)
-  const { at, look, compress } = pose(actor, role, time, dying, contact)
-  const [behind, front] = layers(at, look, role, contact?.grip)
+  const { at, look, compress } = pose(actor, role, time, dying, contact, part)
+  const [behind, front] = layers(at, look, role, contact?.grip, part.gaze)
   const [wide, tall] = [actor.face * (1 + compress * 0.2), 1 - compress * 0.3]
   const view = {
     across: [matrix.a * wide, matrix.b * wide],
     down: [matrix.c * tall, matrix.d * tall],
     origin: [matrix.e, matrix.f],
+    eye: (pen) => wander(pen, role, part.gaze),
   }
   brush.save()
   if (scale < fineFrom) show(brush, set, [...behind, ...front], view)
   else {
     // A large figure is put together on a canvas of its own, where its hides can darken each other without
     // darkening the scene. It covers whole pixels of the scene, so nothing is resampled twice.
+    const room = part === plain ? reaches.still : reaches.playing
     const edge = (pick, axis) => {
       const far = (way) => pick(...room[way].map((place) => place * view[way][axis]))
       return view.origin[axis] + far('across') + far('down')

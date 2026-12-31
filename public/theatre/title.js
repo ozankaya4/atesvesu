@@ -1,10 +1,11 @@
 import { ink } from '../scene/leather.js'
-import { dressBoth, puppet, wornFor } from '../puppet/puppet.js'
+import { puppet } from '../puppet/puppet.js'
 import { soften } from '../scene/stage.js'
 import { lettering, nameBox } from './lettering.js'
 import { giant, giantPlaces, lampPlace } from './giants.js'
 import { catNeck, drawCat, drawFriends, drawMoth } from './crowd.js'
 import { lightCloth } from './cloth.js'
+import { Pieces, standing } from './pieces.js'
 import { between, lay, newCanvas, newGroup, softer, spread } from './layers.js'
 
 // The title is a poster with three pairs at three depths. On the cloth stand the two small dragons, with the
@@ -13,7 +14,7 @@ import { between, lay, newCanvas, newGroup, softer, spread } from './layers.js'
 const giants = newCanvas('giants')
 const glows = [newGroup('glow warm'), newGroup('glow cool')]
 const dragons = [newCanvas('dragon'), newCanvas('dragon')]
-export const pair = newGroup('figures', ...dragons)
+const pair = newGroup('figures', ...dragons)
 const name = newCanvas('name')
 const wings = [newCanvas('soft'), newCanvas('sharp')]
 const moth = newGroup('moth', ...wings)
@@ -120,36 +121,18 @@ function paintName() {
   pen.drawImage(letters, ...box)
 }
 
-export const standing = {
-  left: 0,
-  top: 0,
-  velocity: 0,
-  horizontal: 0,
-  distance: 0,
-  slope: 0,
-  grounded: true,
-  sliding: false,
-  strain: 0,
-  landing: 0,
-  bump: 0,
-  load: 0,
-}
-// The size for which the pieces of the dragons are painted, or 0 as long as they are not.
-let fitted = 0
+const pieces = new Pieces(figures)
 function paintDragon(role, time) {
-  if (!fitted) return
+  if (!pieces.size) return
   const { foot, size, spots } = place
   const brush = dragons[role].getContext('2d')
   brush.clearRect(spots[role] - size, foot - size * 2, size * 2, size * 3)
   brush.save()
   brush.translate(spots[role], foot + 1)
   brush.scale(size / 62, size / 62)
-  puppet(brush, { ...standing, face: role ? -1 : 1 }, role, time, { size: fitted })
+  puppet(brush, { ...standing, face: role ? -1 : 1 }, role, time, { size: pieces.size })
   brush.restore()
 }
-// Their pieces take a moment, and the page does not wait for it: until they are there those of the last size have to
-// do, and on the first visit the two come to the cloth a little later than the rest.
-let endFitting = () => {}
 function placeDragons(come) {
   const { foot, size, spots, density } = place
   const unit = size / 62
@@ -158,20 +141,7 @@ function placeDragons(come) {
       spread(canvas, density, spots[role] - 46 * unit, foot - 72 * unit, 92 * unit, 76 * unit)
       paintDragon(role, 1)
     })
-  const ready = (scale) => scale && [0, 1].every((role) => wornFor(role, scale))
-  endFitting()
-  const wanted = unit * density
-  if (ready(wanted)) fitted = wanted
-  else if (!ready(fitted)) fitted = 0
-  show()
-  if (fitted === wanted) return
-  endFitting = dressBoth(wanted, () => {
-    const late = !fitted
-    fitted = wanted
-    if (figures.hidden) return
-    show()
-    if (late) come()
-  })
+  pieces.fit(unit * density, show, () => come(pair, dragons))
 }
 // Black against the light, with a hair of it on the side of each lamp: under the black lie two coloured
 // copies, each a little nearer to its lamp.
@@ -233,6 +203,10 @@ addEventListener('pointermove', ({ clientX, clientY, pointerType }) => {
   if (pointerType === 'mouse') aim = [(clientX / innerWidth) * 2 - 1, (clientY / innerHeight) * 2 - 1]
 })
 const lean = [0, 0]
+// The way that is left to a goal becomes shorter by the same share in the same time, however many pictures there are.
+let passed = 0
+let before = 0
+const near = (haste) => 1 - Math.exp(-haste * passed)
 // Several slow waves laid over each other never look like a machine. The result is between -1 and 1.
 const wave = (time, ...speeds) =>
   speeds.reduce((sum, speed, index) => sum + Math.sin(time * speed + index * 1.7), 0) / speeds.length
@@ -257,14 +231,16 @@ function flyMoth(time) {
   return (Math.atan2(down, Math.abs(across) + 90 * scale) + 0.25) * Math.min(1, (1 - far) * 2)
 }
 export function animateTitle(time) {
+  passed = between(0, time - before, 0.1)
+  before = time
   for (const role of [0, 1]) paintDragon(role, time)
-  lean.forEach((value, axis) => (lean[axis] += (aim[axis] - value) * 0.05))
+  lean.forEach((value, axis) => (lean[axis] += (aim[axis] - value) * near(3.1)))
   const across = (lean[0] * 0.012 + wave(time, 0.53, 0.31) * 0.004) * place.width
   const down = (lean[1] * 0.006 + wave(time, 0.41, 0.67) * 0.002) * place.width
   giants.style.transform = `translate(${-across}px, ${-down}px)`
   glows[0].style.opacity = 0.5 + 0.22 * wave(time, 2.3, 5.1, 9.7)
   glows[1].style.opacity = 0.5 + 0.22 * wave(time, 0.9, 1.4)
-  const step = (flyMoth(time) - gaze) * 0.08
+  const step = (flyMoth(time) - gaze) * near(5)
   gaze += step
   const flick = Math.max(0, Math.sin(time * 5.2)) * Math.max(0, Math.sin(time * 0.61)) ** 12
   if (Math.abs(step) > 0.0003 || flick > 0.01) paintCat(flick)

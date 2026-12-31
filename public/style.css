@@ -290,7 +290,8 @@ dialog {
   gap: 1rem;
   text-align: center;
   color: inherit;
-  /* A cross of ink fills the middle and hides the hairlines between the pieces. The corners stay open. */
+  /* A cross of ink fills the middle and hides the hairlines between the pieces. The sheet itself holds the two lights
+     that shine through the flames and waves in its corners. */
   background:
     var(--hide) calc(7.38rem * var(--cut)) 0 / calc(100% - 15.9rem * var(--cut)) 100% no-repeat,
     var(--hide) 0 calc(4.6rem * var(--cut)) / 100% calc(100% - 16.3rem * var(--cut)) no-repeat;
@@ -302,8 +303,7 @@ dialog {
   margin: auto;
   animation: arrive 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-/* Two cords hold the sheet. Around a window the lamp is turned down, and two small lights stay behind it. Behind
-   a page of its own the theatre paints them on the cloth. */
+/* Two cords hold the sheet. Around a window only the lamp is turned down: nothing colours the hide on the stage. */
 dialog::backdrop,
 body.dim main {
   background:
@@ -312,12 +312,7 @@ body.dim main {
     var(--night, none);
 }
 dialog::backdrop {
-  --night:
-    radial-gradient(22.5rem at calc(50% - var(--half) * 0.7) 66%, #fc6, #f82c 30%, #f625 62%, #0000),
-    radial-gradient(22.5rem at calc(50% + var(--half) * 0.7) 66%, #dff, #5cec 30%, #19c4 62%, #0000),
-    #0c0504d8;
-}
-dialog::backdrop {
+  --night: #0c0504cc;
   animation: arrive 0.3s;
 }
 /* Half a board looking out from under a sheet would ask to be pressed. */
@@ -462,46 +457,31 @@ input:focus {
     rotate: 360deg;
   }
 }
-/* The two characters, each in a window of its own. The lamp behind the other one is out. */
+/* The two characters, each in a window of its own. The chosen one stands under a whole arch and under the tulip that
+   marks the own dragon in a level, and there is room for it above. */
+.row:has(.window) {
+  margin-top: 1.3rem;
+}
 .window {
   flex-direction: column;
-  width: min(12.4rem, 31vh, 33vw);
+  width: min(12.4rem, 27vh, 33vw);
   margin: 0 0.8rem;
   font-size: 1.35rem;
   box-shadow: none;
 }
-puppet-portrait {
-  position: relative;
-  width: 100%;
-}
-puppet-portrait > * {
-  display: block;
-  width: 100%;
-}
-puppet-portrait canvas {
-  position: absolute;
-  inset: 0;
-}
-.window :is(.lamp, canvas) {
-  transition: opacity 0.2s;
-}
 .window:not(.on) svg {
   color: #a07c50;
 }
-.window:not(.on) .lamp {
-  opacity: 0.13;
+.window:not(.on):is(:hover, :focus-visible) svg {
+  color: #dcb984;
 }
-.window:not(.on) canvas {
-  opacity: 0.55;
-}
-.window:not(.on):is(:hover, :focus-visible) :is(.lamp, canvas) {
-  opacity: 0.7;
-}
-.window:focus-visible svg {
-  stroke-width: 6;
+.window.on svg {
+  stroke-width: 4;
   stroke-dasharray: none;
 }
-
+.window:focus-visible svg {
+  stroke-width: 7;
+}
 /* ---- The end of a level ---- */
 .score {
   display: flex;
