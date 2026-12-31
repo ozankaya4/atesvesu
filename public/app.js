@@ -812,6 +812,8 @@ onSize(() => {
   clearTimeout(resting)
   resting = setTimeout(sharpen, 250)
 })
+// The first call of onSize only comes after the first picture.
+measure()
 sharpen(0)
 window.addEventListener('storage', (event) => {
   if (event.key === 'av-scores') scores = cleanScores(load('scores', {}))
