@@ -560,10 +560,12 @@ check(6, 'Yamaç altındaki havuz ve zemin görünür', async () => {
     const { render } = await import('/render.js')
     const { begin } = await import('/physics.js')
     const canvas = document.querySelector('#game')
+    const density = canvas.width / 1200
     const capture = (slopes) => {
       const level = { ...scene, slopes }
       render(level, begin(level), null, 0, { splashes: [] })
-      return [...canvas.getContext('2d').getImageData(810, 390, 60, 37).data]
+      const spot = [810, 390, 60, 37].map((value) => value * density)
+      return [...canvas.getContext('2d').getImageData(...spot).data]
     }
     return [capture([]), capture([{ left: 650, top: 185, end: 320, width: 360 }])]
   }, original)
@@ -597,28 +599,29 @@ check(8, 'Odaktaki Duraklat düğmesinde Boşluk tek işlem yapar', async () => 
   await type('Space')
   assert.equal(await control('pause').getAttribute('title'), 'Devam et')
 })
-let releaseBackground
 check(
   9,
-  'Geç gelen orman ilk işlem beklemeden çizilir',
+  'Sürüklenen taş beklemeden çizilir, el durunca oyması tamamlanır',
   async () => {
-    const sample = () => page.evaluate(() => document.querySelector('#game').toDataURL())
-    await page.waitForTimeout(180)
-    const before = await sample()
-    releaseBackground()
-    await page.waitForLoadState('load')
-    await page.waitForTimeout(140)
-    assert.notEqual((await sample()) === before, true)
+    // How many pixels of the block let the light of the lamp through.
+    const openings = (left) =>
+      page.evaluate((left) => {
+        const canvas = document.querySelector('#game')
+        const spot = [left + 14, 134, 132, 62].map((value) => (value * canvas.width) / 1200)
+        const { data } = canvas.getContext('2d').getImageData(...spot)
+        return data.filter((value, place) => place % 4 === 0 && value > 140).length
+      }, left)
+    assert.ok((await openings(500)) > 200)
+    await page.mouse.move(...(await point(580, 165)))
+    await page.mouse.down()
+    for (const step of [10, 20, 30, 40]) await page.mouse.move(...(await point(580 + step, 165)))
+    const moving = await openings(540)
+    await page.mouse.up()
+    assert.equal(moving, 0)
+    await page.waitForTimeout(500)
+    assert.ok((await openings(540)) > 200)
   },
-  async () => {
-    const ready = new Promise((resolve) => {
-      releaseBackground = resolve
-    })
-    await page.route('**/art/hall.webp', async (route) => {
-      await ready
-      await route.continue()
-    })
-  },
+  (level) => level.floors.push({ left: 500, top: 120, width: 160, depth: 90 }),
 )
 check(11, 'Hata sonrası bekleme artar ve güncel sürüm kaydedilir', async () => {
   const attempts = []

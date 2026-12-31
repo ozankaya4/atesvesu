@@ -1,6 +1,6 @@
 import { begin, advance, stepMs, formatTime, elapsed } from '/physics.js'
 import { moveMachines, along, covers, deckAt, poolsAt } from '/machines.js'
-import { render, backgroundReady, metal } from '/render.js'
+import { render, sketch, metal } from '/render.js'
 import { SharedKeyboard } from '/local.js'
 import {
   collections,
@@ -841,7 +841,7 @@ function buildPalette() {
     if (k === 'swings') Object.assign(o, { drop: 62, top: 340 })
     if (k === 'fans') o.reach = 60
     const [x, y, w, h] = bounds(entry)
-    render(data, begin(data), null, 0, { splashes: [] })
+    sketch(data, begin(data), { splashes: [] })
     const c = tile.querySelector('canvas')
     const r =
       k === 'seesaws'
@@ -852,9 +852,11 @@ function buildPalette() {
             ? [x - 8, y - 48, w + 16, h + 52]
             : [x - 4, y - 4, w + 8, h + 8]
     const ratio = Math.min(c.width / r[2], c.height / r[3])
+    // The canvas has more pixels than the scene has units.
+    const density = $('#game').width / 1200
     c.getContext('2d').drawImage(
       $('#game'),
-      ...r,
+      ...r.map((value) => value * density),
       (144 - r[2] * ratio) / 2,
       (80 - r[3] * ratio) / 2,
       r[2] * ratio,
@@ -961,7 +963,7 @@ function outline(e, color, active) {
     for (const [a, b] of handles(e)) {
       const size = 4.5 / scale
       ctx.fillStyle = color
-      ctx.strokeStyle = '#022a26'
+      ctx.strokeStyle = '#140a08'
       ctx.lineWidth = 1 / scale
       ctx.fillRect(a - size, b - size, size * 2, size * 2)
       ctx.strokeRect(a - size, b - size, size * 2, size * 2)
@@ -974,13 +976,25 @@ function linkEnd({ left, top, width, facing, length = gateLength }) {
     ? [left + width / 2, top - 60, left + width / 2, top + 11]
     : [left, top - 18, left, top - length * 0.6]
 }
+// Cutting the ornament of the stone takes a moment. While the level changes from one move of the hand to the next
+// only its outline is drawn, and the ornament follows as soon as the hand rests.
+let changedAt = 0
+let polish
+function drawScene(resting) {
+  const data = { ...level }
+  const hurried = !resting && performance.now() - changedAt < 260
+  if (!resting) changedAt = performance.now()
+  clearTimeout(polish)
+  if (hurried) {
+    sketch(data, begin(data), { splashes: [] })
+    polish = setTimeout(() => level && !game && drawScene(true), 160)
+  } else render(data, begin(data), null, 0, { splashes: [] })
+}
 function draw(redraw = true) {
   if (!level || game) return
-  if (redraw) {
-    const data = { ...level }
-    render(data, begin(data), null, 0, { splashes: [] })
-  }
+  if (redraw) drawScene()
   ctx.clearRect(0, 0, 1200, 680)
+  ctx.shadowBlur = 0
   if (grid) {
     const step = interval() * (interval() * scale < 7 ? Math.ceil(7 / (interval() * scale)) : 1)
     ctx.beginPath()
@@ -993,9 +1007,12 @@ function draw(redraw = true) {
       ctx.lineTo(1200, y)
     }
     ctx.lineWidth = 1 / scale
-    ctx.strokeStyle = '#bef5de16'
+    ctx.strokeStyle = '#fff3d92e'
     ctx.stroke()
   }
+  // The thin lines of a selection have to show on lit cloth as well as on black hide.
+  ctx.shadowColor = '#140a08'
+  ctx.shadowBlur = 3
   for (const p of level.pads)
     for (const gate of [...level.gates, ...level.platforms, ...level.fans])
       if (p.channel === gate.channel && (links || selection.some((e) => e.o === p || e.o === gate))) {
@@ -1009,11 +1026,11 @@ function draw(redraw = true) {
         ctx.setLineDash([])
       }
   if (hover && !selected(hover)) outline(hover, '#ffe194', false)
-  for (const e of selection) outline(e, '#66ffdc', true)
+  for (const e of selection) outline(e, '#8ff4ff', true)
   if (gesture?.rect) {
-    ctx.fillStyle = '#60ffcc24'
+    ctx.fillStyle = '#8ff4ff24'
     ctx.fillRect(...gesture.rect)
-    ctx.strokeStyle = '#79f6cc'
+    ctx.strokeStyle = '#8ff4ff'
     ctx.lineWidth = 1 / scale
     ctx.strokeRect(...gesture.rect)
   }
@@ -1913,7 +1930,6 @@ function adaptPanels() {
 narrowWindow.addEventListener('change', adaptPanels)
 adaptPanels()
 buildPalette()
-backgroundReady.then(() => draw())
 let initial = 1
 try {
   initial = clamp(Number(localStorage.getItem('av-editor-slot')) || 1, 1, 32)
