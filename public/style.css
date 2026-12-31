@@ -700,7 +700,7 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
   .result .seal {
     order: -1;
     margin-inline: -1.5rem;
-    font-size: 3.9rem;
+    font-size: min(3.9rem, 7.6vw);
   }
 }
 /* A small phone whose browser keeps its bars. */
