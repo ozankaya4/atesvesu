@@ -1,6 +1,6 @@
-# Ateş ve Su · Orman Tapınağı
+# Ateş ve Su
 
-[Oyunu aç](https://atesvesu.ozankaya.net) · Aynı bilgisayarda veya çevrimiçi oynanan, 32 özgün bölümlü iki kişilik platform oyunu.
+[Oyunu aç](https://atesvesu.ozankaya.net) · Aynı bilgisayarda veya çevrimiçi oynanan, 32 özgün bölümlü iki kişilik platform oyunu. Oyun bir Karagöz perdesinde geçer.
 
 ## Birlikte oynamak
 
@@ -8,14 +8,14 @@
 - **Aynı Klavyede Oyna** ile iki kişi tek klavyeyi paylaşır. Ateş için ← ↑ →, Su için A W D kullanın. Zıplama tuşları ↑ ve W. **Ayarlar → Aynı klavyede → Tuşları değiştir** ile iki oyuncunun tuşlarını yer değiştirin. Bu tercih çevrimiçi tuş ayarından bağımsız saklanır.
 - **Arkadaşını Davet Et** ile Ateş veya Su’yu seç. **Davet Linki Oluştur** ile tek kullanımlık bağlantıyı al. Arkadaşın katıldığında oyun başlar. Bağlantıyı alan ilk kişi diğer karakteri alır.
 - **Rastgele Eşleş** yalnızca sırada bekleyen diğer oyuncularla eşleştirir. Sırada bekleyenin seçtiği bölüm açılır. O bölüm diğer oyuncuya henüz kapalıysa onun seçtiği açılır. İkisi de ortak açık değilse ilk bitmemiş ortak bölüm açılır.
-- **Ayarlar → Çevrimiçi** bölümünde WASD veya yön tuşlarını seç. Çevrimiçi oynarken boşluk tuşuyla da zıplayabilirsin. Sarı ok seni gösterir. Telefonda ekrandaki tuşları kullan. Esc her iki modda da oyunu duraklatır.
+- **Ayarlar → Çevrimiçi** bölümünde WASD veya yön tuşlarını seç. Çevrimiçi oynarken boşluk tuşuyla da zıplayabilirsin. Başının üstünde lale duran karakter senindir. Telefonda ekrandaki tuşları kullan. Esc her iki modda da oyunu duraklatır.
 - Ateş lavda, Su suda yürür. Yeşil zehir iki karakteri de düşürür. Koşarken hız kazanırsın. Alçak bir tavana çarparsan zıplaman yarıda kalır.
 - Kolu ortayı geçene kadar yön tuşuyla it. Erken bırakırsan geri döner. Yatan kolun gövdesi bir yamaçtır: üstünden tırmanarak geçilir. Dibinden gelen kolu itmez, üstüne çıkar. Kapatmak için ters taraftan it. İkinci oyuncu aynı yönden geçerse kol yerinde kalır. Basınç düğmesinin eğimli kenarından çıkıp ortasında bir an dur veya üzerine sandık it. Düğme aşağı indiğinde geçit açılır.
 - Geçit kapanırken altında durursan başına iner, seni yakın olduğun tarafa iter ve kapanır. Tam ortadaysan hangi yana gideceğin şansa kalır. Altına itilen kutu veya top geçidi açık tutar.
 - Alttaki kutuyu itince üstündeki de onunla gider. Üstteki bir taşa takılırsa yerinde kalır, altı boşalınca düşer.
 - Bazı bölümlerde kapaktan düşen kutu, kolunu geri çevirince yuvasına döner. Üstünde biri veya bir kutu varken bekler. Üst üste iki kutu, ikisinin de kapağı kapanınca döner.
 - Salıncağın tahtası düzken ayağı tutar. Eğildikçe kayganlaşır: duran aşağı kayar, dik tahtadan daha hızlı.
-- Kendi kapına vardığında kanatlar açılır. Elmas biçimli bölümlerde bütün beyaz elmasları toplayın. İkiniz de kendi kapınızın önünde durduğunuz anda süre durur ve kapılar arkanızdan kapanır. Önünden koşup geçmek bölümü bitirmez. En iyi derece için taşların tamamını hedef süre içinde toplayın.
+- Kendi kapına vardığında kanatlar açılır. Haritada elmas biçiminde duran bölümlerde bütün beyaz elmasları toplayın. İkiniz de kendi kapınızın önünde durduğunuz anda süre durur ve kapılar arkanızdan kapanır. Önünden koşup geçmek bölümü bitirmez. En iyi derece için taşların tamamını hedef süre içinde toplayın.
 - Dördüncü taşı geçince beş yol açılır. Bölüm bitince iki tarayıcı da oda haritasındaki ilerlemeyi kendi kayıtlarıyla birleştirir. Yeni davet oda sahibinin kayıtlarını kullanır. En iyi süre ve derece ayrı ayrı saklanır.
 
 ## Parçalar
@@ -32,6 +32,12 @@ Bölümlerde ve editörde kullanılan parçalar şöyle davranır.
 - **Top** ağır bir taş küredir. Rampadan kendiliğinden yuvarlanır, düz zeminde yandan itince giderek hızlanır ve bırakınca uzun süre yuvarlanır. Çukurdaki düğmenin üstünde durup onu basılı tutar. Tam tepesinde durabilir ve oradan zıplayabilirsin, kenarına basarsan kayarsın. Zehirde yavaşlayan top gittiği yöne sürüklenerek karşıya geçer, duran top yakın kıyıya çıkar.
 - **Tahterevalli** üzerindeki kuvvetin etkisi merkeze uzaklığınla artar. Bir uca sert iniş yapmak karşı uçtaki kutuyu havalandırabilir. İnen tahta altındaki oyuncunun veya kutunun üstünde durur, kutu daralan aralığa itilemez. **Başlangıç açısı** verilirse bir ucu aşağıda başlar. **Ağır uç** verilirse boş kalan tahta hep o yana iner: 120 değeri, merkezden 120 piksel uzakta duran bir oyuncu kadar çeker.
 - **Zincirli Terazi** üzerindeki sarı ışıklar yükü gösterir. Kutu, top ve oyuncu birer birimdir. Demir köşeli ağır bir kutu iki veya üç birim sayılır. Ağır kefe iner. Eşit yükte hareket eden kefeler hızını korur. Birinizin zıplaması dengeyi değiştirir. Kefeler farklı yükseklikte asılabilir. Mandallı bir zincir yalnız sağ kefeyi kaldırır, o da içinde biri varken. Yürümeye başlayınca sol kefe boşalsa da durmaz.
+
+## Görünüş
+
+Arkada bir lamba, önünde bez, ikisinin arasında kesilmiş deri vardır. Taş, ışık geçirmeyen siyah deridir ve bıçakla oyulmuştur. Boyalı deri bir düğme ile açtığı kapıyı aynı renkle gösterir. Havuzlar boyalı ipek şeritlerdir. Uzaktaki manzara soluk ve yumuşaktır, üstüne basılmaz. Haritadaki her dalın kendi saati, manzarası ve oyma deseni vardır.
+
+Hazır resim kullanılmaz, sahneyi tarayıcı çizer. `public/stage.js` ışığı ve oyulacak deriyi, `ornament.js` oymaları, `scenery.js` uzaktaki manzarayı, `props.js` makineleri, `silk.js` havuzları, `puppet.js` iki kuklayı çizer. Bölüm değişince taş bir kez oyulur, her karede yalnızca hareket eden parçalar yerine konur.
 
 ## Bölüm editörü
 

@@ -1,7 +1,7 @@
 import * as view from './views.js'
 import { levels, course } from './levels.js'
 import { designs } from './designs.js'
-import { cleanScores, combine, nodes, renew } from './tree.js'
+import { cleanScores, combine, finished, nodes, renew, unlocked } from './tree.js'
 import {
   formatTime,
   elapsed,
@@ -224,7 +224,11 @@ function invitation() {
   display('invite', view.invitePanel(role, selected))
 }
 function showTree() {
-  display('map', view.tree(room?.scores || scores, !!room, room?.local))
+  const known = room?.scores || scores
+  display('map', view.tree(known, !!room, room?.local))
+  // Two who are together start at once when they pick a stone, most often the next new one.
+  const next = room && nodes.find(({ id }) => unlocked(id, known) && !finished(known[id]))
+  if (next) prepare(course(next.id))
 }
 function waitScreen() {
   display('wait', view.waiting(role, location.origin + '/#' + room.invite, room.level))
