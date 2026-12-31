@@ -1,15 +1,8 @@
 /* The theatre behind the page. theatre.js paints its canvases and says where the buttons of the title stand. */
-body {
-  background: #140a08;
-}
 #scenery {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
-  background: none;
   overflow: hidden;
-}
-#scenery::before {
-  content: none;
 }
 #scenery * {
   position: absolute;
@@ -55,9 +48,7 @@ body {
   position: absolute;
   inset: var(--desk-top) 0 auto;
   height: var(--desk-height);
-  padding: 0;
   justify-content: center;
-  transform: none;
 }
 /* The name is painted on the cloth. This one is for those who listen. */
 .menu h1 {
@@ -72,10 +63,6 @@ body {
   font-size: var(--desk-size);
   gap: 0.62em;
 }
-#playfield {
-  background: none;
-}
 #game {
-  box-shadow: none;
   outline: 0;
 }

@@ -1,8 +1,5 @@
 body.map main {
   display: block;
-  padding: 0;
-  background: none;
-  backdrop-filter: none;
   --ground: 12dvh;
   --margin: max(4vw, env(safe-area-inset-left), env(safe-area-inset-right));
 }
@@ -13,8 +10,6 @@ body.map main {
   margin: auto;
   width: min(86vw, 120dvh);
   height: min(85dvh, 90vw);
-  max-height: none;
-  transform: none;
 }
 life-tree {
   position: fixed;
@@ -79,11 +74,6 @@ life-tree canvas {
   height: var(--ground);
   display: flex;
   align-items: center;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: #ffe9b8;
   pointer-events: none;
 }
 .map-head {
@@ -92,10 +82,7 @@ life-tree canvas {
 }
 .map-head h2,
 .map-head b {
-  margin: 0;
   font: inherit;
-  color: inherit;
-  text-shadow: none;
 }
 .map-head b {
   color: #ffb347;
@@ -122,17 +109,11 @@ life-tree canvas {
   width: 8%;
   aspect-ratio: 1;
 }
-.stone:enabled:hover {
-  transform: none;
-}
-.stone svg,
-.stone.open svg {
+.stone svg {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: none;
-  animation: none;
   rotate: var(--tilt, 0deg);
   transform-origin: 50% 0;
   transition: transform 0.25s;
