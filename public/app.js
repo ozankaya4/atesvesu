@@ -1,7 +1,7 @@
 import * as view from './views.js'
 import { levels, course } from './levels.js'
 import { designs } from './designs.js'
-import { cleanScores, combine, renew } from './tree.js'
+import { cleanScores, combine, nodes, renew } from './tree.js'
 import {
   formatTime,
   elapsed,
@@ -228,6 +228,7 @@ function showTree() {
 }
 function waitScreen() {
   display('wait', view.waiting(role, location.origin + '/#' + room.invite, room.level))
+  prepare(course(room.level))
 }
 function send(data) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(data))
@@ -413,6 +414,8 @@ function showRoom(message) {
     saveScores()
     if (!musical) tone([392, 494, 587, 784], 0.14)
     display('won', view.result(room))
+    const next = nodes.filter(({ parent }) => parent === room.level)
+    if (next.length === 1) prepare(course(next[0].id))
     return
   }
   if (room.mode !== 'game') return
