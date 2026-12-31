@@ -31,12 +31,9 @@ function currentScores({ scores, drawn }) {
 const pageKnows = ({ drawn }) => (Number.isInteger(drawn) ? drawn : 10)
 function assets() {
   const files = new Map()
-  for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
-    if (!item.isFile() || !mime[extname(item.name)]) continue
-    const path = join(item.parentPath, item.name)
-    const body = readFileSync(path)
-    const type = mime[extname(item.name)]
-    files.set('/' + relative(root, path), {
+  const add = (path, body) => {
+    const type = mime[extname(path)]
+    files.set(path, {
       type,
       body,
       // Weak, because the compressed and plain bodies share it.
@@ -44,6 +41,21 @@ function assets() {
       packed: /^text|svg/.test(type) ? gzipSync(body, { level: 9 }) : null,
     })
   }
+  for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!item.isFile() || !mime[extname(item.name)]) continue
+    const path = join(item.parentPath, item.name)
+    add('/' + relative(root, path), readFileSync(path))
+  }
+  // The page names every module in advance. Without that the browser finds them step by step, one import at a time.
+  const modules = new Set(['/app.js'])
+  for (const path of modules) {
+    const code = files.get(path).body.toString()
+    for (const [, name] of code.matchAll(/\b(?:from|import) '(\.[^']+)'/g))
+      modules.add(new URL(name, 'http://page' + path).pathname)
+  }
+  const links = [...modules].map((path) => `<link rel="modulepreload" href="${path}" />\n    `)
+  const page = files.get('/index.html').body.toString()
+  add('/index.html', Buffer.from(page.replace('<script type="module"', links.join('') + '$&')))
   return files
 }
 const send = (socket, data) => {
