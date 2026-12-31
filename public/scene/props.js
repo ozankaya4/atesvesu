@@ -568,19 +568,21 @@ export function taken(brush, { left, top, role, born }, time) {
   put(brush, age < 0.2 ? cutGem(role, kind) : soft)
   brush.restore()
 }
-// Gems are dyed hide between black leads, and the lamp stands right behind them: the heart is the lightest, and around it
-// the dye gets deeper towards the leads, on all sides alike.
+// Gems are dyed hide between black leads, and the lamp stands right behind them: the heart is the lightest,
+// and around it the dye gets deeper towards the leads, on all sides alike.
 const jewel = [
   { heart: '#ffdc8c', near: '#ff8f30', hue: '#e8300f', deep: '#6e080e' },
   { heart: '#eafff6', near: '#6fdcec', hue: '#128fdc', deep: '#052f78' },
   { heart: '#ffffff', near: '#fffdf4', hue: '#f7f1e6', deep: '#a5968c' },
 ]
-// The heart is a tongue for Fire and an almond for Water, and in the gem of both it has straight sides, so one knows a
-// gem by its cut, too. From its top, its right side, its foot and its left side a lead runs to a corner of the gem.
+// The heart is a tongue for Fire and an almond for Water, and in the gem of both it has straight sides, so
+// one knows a gem by its cut, too. From its top, its right side, its foot and its left side a lead runs to a
+// corner of the gem.
 const hearts = [
   {
     outline:
-      'M1.6 -10.2C1 -6 5.8 -4 5.4 1C5 5 2 6.6 .4 10.8C-1.2 6.6 -5.2 4.8 -5.4 .8C-5.6 -3.4 -.8 -4.6 1.6 -10.2Z',
+      'M1.6 -10.2C1 -6 5.8 -4 5.4 1C5 5 2 6.6 .4 10.8' +
+      'C-1.2 6.6 -5.2 4.8 -5.4 .8C-5.6 -3.4 -.8 -4.6 1.6 -10.2Z',
     corners: [
       [1.6, -10.2],
       [5, -1.4],
@@ -590,7 +592,8 @@ const hearts = [
   },
   {
     outline:
-      'M.2 -10C4.6 -7.2 6.2 -4.8 6.2 -1.4C6.2 2.8 2.8 6.6 .4 10.4C-2.2 6.6 -6 2.8 -6 -1.4C-6 -4.8 -4.2 -7.2 .2 -10Z',
+      'M.2 -10C4.6 -7.2 6.2 -4.8 6.2 -1.4C6.2 2.8 2.8 6.6 .4 10.4' +
+      'C-2.2 6.6 -6 2.8 -6 -1.4C-6 -4.8 -4.2 -7.2 .2 -10Z',
     corners: [
       [0.2, -10],
       [6, -2.8],

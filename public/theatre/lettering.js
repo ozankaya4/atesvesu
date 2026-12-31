@@ -283,8 +283,9 @@ const pieces = [
     ],
   },
 ]
-// Where two pieces are tied together: a disc of dyed hide and a knot of gut string, the same as on the puppets.
-// Where the names meet, Fire wears the colour of the friend, as it does on its jaw. [left, top, radius, kind, turn]
+// Where two pieces are tied together: a disc of dyed hide and a knot of gut string, the same as on the
+// puppets. Where the names meet, Fire wears the colour of the friend, as it does on its jaw.
+// [left, top, radius, kind, turn]
 const pins = [
   [182, -6, 7, 'fire', 0.5],
   [252, -25, 6.4, 'fire', -0.9],
