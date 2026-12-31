@@ -67,7 +67,7 @@ export const tales = {
       plate(cut, [0.62, -0.17, 1, 0, 0.62, 0.17], long)
     },
     arm: (cut, room) => plate(cut, [0.44, -0.3, 0.96, 0, 0.44, 0.3], room),
-    stitch: (cut) => plate(cut, [-3.5, 0, -1, -0.96, 1, -0.96, 3.5, 0, 1, 0.96, -1, 0.96], 1),
+    stitch: (cut) => plate(cut, [-3.5, 0, -1, -1.03, 1, -1.03, 3.5, 0, 1, 1.03, -1, 1.03], 1),
   },
   // The slats of the mill: they rise to a sail, and the next sail hangs from the other edge.
   slats: {
@@ -89,6 +89,14 @@ export const tales = {
         [pitch / 2 + thick + lean, tip - side * thick * 0.9],
         [pitch / 2 - thick + lean, tip],
       ])
+    },
+    // On other shelves lies the wheat for the mill, a stalk that becomes a long ear.
+    other(cut, { pitch, half, ripe, bold }) {
+      if (ripe < 0.2) return cut.slit(0, 0, pitch * 0.94, 0, 0, 0.5 * bold)
+      const [near, far] = [half * 0.12, half * (0.3 + 0.5 * ripe)]
+      both((side) =>
+        cut.slit(0, side * near, pitch * 1.5, side * far, side * 0.2, half * (0.1 + 0.1 * ripe) * bold),
+      )
     },
     bloom(cut, size) {
       for (const [along, long] of [
@@ -129,7 +137,7 @@ export const tales = {
         ])
       }
     },
-    stitch: (cut) => plate(cut, [-3.5, 0.72, 2.5, 0.72, 3.5, -0.72, -2.5, -0.72], 1),
+    stitch: (cut) => plate(cut, [-3.5, 0.75, 2.5, 0.75, 3.5, -0.75, -2.5, -0.75], 1),
   },
   // The rope of Hezarfen: every strand goes over one other and under the next, with a pearl in every loop.
   rope: {
@@ -207,6 +215,6 @@ export const tales = {
     petal: (cut, long) => cut.blade(times([0.3, 0, 0.5, 0, 0.98, 0, 1, 0], long), long * 0.03, long * 0.19),
     arm: (cut, room) =>
       cut.blade(times([0.34, 0, 0.6, 0.12, 1, 0.1, 1.02, 0], room), room * 0.04, room * 0.24),
-    stitch: (cut) => cut.blade([-3.5, 0, -1, 0, 3.2, 0, 3.5, 0], 0.75, 1.5),
+    stitch: (cut) => cut.blade([-3.5, 0, -1, 0, 3.2, 0, 3.5, 0], 0.8, 1.65),
   },
 }

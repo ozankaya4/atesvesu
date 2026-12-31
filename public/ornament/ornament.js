@@ -1,6 +1,6 @@
 import { depths, insideOf } from '../scene/outline.js'
 import { blank } from '../scene/leather.js'
-import { skeleton } from './skeleton.js'
+import { skeleton, between } from './skeleton.js'
 import { knife } from './knife.js'
 import { families, joint as jointPiece } from './families.js'
 import { centres } from './centres.js'
@@ -119,7 +119,6 @@ function sew(cut, seams, stitch) {
 }
 
 const pace = 3
-const between = (value, low, high) => Math.max(low, Math.min(high, value))
 // The same place always gives the same number between 0 and 1.
 const chance = (left, top, salt = 0) => {
   const value = Math.sin(left * 12.9898 + top * 78.233 + salt * 37.719) * 43758.5453
@@ -250,6 +249,8 @@ function run(cut, family, length, half, seed) {
   const bold = small ? 1.3 : 1
   const wide = half * family.pitch * (small ? 1.12 : 1)
   const count = Math.max(1, Math.round(length / (half * 38)))
+  // Some bands carry the second runner of the family, if it has one.
+  const paint = family.other && chance(seed * 50, 9) < 0.4 ? family.other : family.beat
   const parts = Array.from({ length: count }, (_, branch) => 0.7 + 0.6 * chance(seed * 90, branch))
   const whole = parts.reduce((sum, part) => sum + part)
   let place = 0
@@ -265,7 +266,7 @@ function run(cut, family, length, half, seed) {
       const ripe = beats * family.pitch < 10 ? 0.7 + (0.3 * (index + 1)) / beats : swell(Math.min(1, way))
       const flip = family.steady || (index + branch) % 2 ? 1 : -1
       const beat = cut.at(start + index * pitch, 0, 0, 1, flip)
-      family.beat(beat, { pitch, half, ripe, index, bold, last: index === beats - 1 })
+      paint(beat, { pitch, half, ripe, index, bold, last: index === beats - 1 })
     }
     family.bloom(cut.still(stop - bloom * 0.45, bloom * 0.63).at(-bloom * 0.55, 0), bloom, branch)
   })

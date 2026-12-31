@@ -4,7 +4,7 @@ const pace = 3
 const thinnest = 5
 const narrow = 5.6
 const thick = 23
-const between = (value, low, high) => Math.max(low, Math.min(high, value))
+export const between = (value, low, high) => Math.max(low, Math.min(high, value))
 const distance = (one, other) => Math.hypot(one[0] - other[0], one[1] - other[1])
 const median = (values) => values.slice().sort((one, other) => one - other)[Math.floor(values.length / 2)]
 const widthOf = (points) => median(points.map((point) => point[2]))
