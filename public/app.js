@@ -204,11 +204,17 @@ function motionCues(game, level, time, found) {
   }
 }
 for (const name of ['pointerdown', 'pointerup', 'touchend']) document.addEventListener(name, enableAudio)
+// Whoever uses the keyboard stays on the button they have pressed, if it is still there.
+function fill(place, content) {
+  const last = document.activeElement?.dataset?.action
+  place.innerHTML = content
+  if (last) place.querySelector(`[data-action="${last}"]`)?.focus()
+}
 function modalView(type, content) {
   modal = type
   release()
   dialog.className = ''
-  dialog.innerHTML = content
+  fill(dialog, content)
   if (!dialog.open) dialog.showModal()
 }
 // The game goes on at once, and meanwhile the sheet goes back to the lamp.
@@ -226,7 +232,7 @@ function display(name, content = '') {
   setPage(name, room ? room.level : name === 'invite' && selected)
   main.inert = dialog.inert = false
   main.hidden = name === 'play'
-  main.innerHTML = content
+  fill(main, content)
   hud.hidden = field.hidden = name !== 'play'
   notice.innerHTML = ''
   notice.style.alignItems = ''
@@ -573,7 +579,7 @@ function setSound(effects, melodies) {
   if (louder) tone([587, 784])
   followMusic()
   if (modal === 'options') configure()
-  if (screen === 'menu') main.innerHTML = view.menu(sound || musical, editorEnabled)
+  if (screen === 'menu') fill(main, view.menu(sound || musical, editorEnabled))
 }
 const actions = {
   home,
@@ -656,7 +662,7 @@ const actions = {
   },
 }
 document.addEventListener('fullscreenchange', () => {
-  if (screen === 'menu') main.innerHTML = view.menu(sound || musical, editorEnabled)
+  if (screen === 'menu') fill(main, view.menu(sound || musical, editorEnabled))
 })
 dialog.addEventListener('cancel', (event) => {
   event.preventDefault()
