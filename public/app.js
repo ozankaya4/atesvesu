@@ -840,8 +840,9 @@ if (followInvite()) {
 // The menu does not need all the letters, but the first window has to have them at once. So they come next.
 requestAnimationFrame(async () => {
   await document.fonts.ready
-  document.fonts.load('1em Rakkas', 'İğ')
-  document.fonts.load('500 1em Alegreya Sans', 'ğ')
+  const rest = [document.fonts.load('1em Rakkas', 'İğ'), document.fonts.load('500 1em Alegreya Sans', 'ğ')]
+  // Whoever leaves the page in the meantime does not need them any more.
+  await Promise.allSettled(rest)
 })
 
 // Keep an active run intact. Let players decide when to pick up a new release.

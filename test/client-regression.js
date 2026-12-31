@@ -256,7 +256,16 @@ const scenarios = {
     await page.clock.pauseAt(1000)
     await page.goto(origin + '/#' + 'a'.repeat(32))
     await page.clock.runFor(60)
-    assert.ok(await page.locator('#main .spin').isVisible())
+    await visible(page, '#main .spin')
+  },
+  'letters that do not arrive are no fault of the page': async () => {
+    const faults = []
+    const page = await open({ faults })
+    await page.route('**/*.woff2', (route) => route.abort())
+    await page.reload()
+    await visible(page, '.menu')
+    await wait(600)
+    assert.deepEqual(faults, [])
   },
   'a sheet has its signs without a line, too': async () => {
     const page = await open()
