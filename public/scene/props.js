@@ -846,9 +846,9 @@ const crateBody = (heavy) =>
   })
 export const crateLight = (brush, { left, top, rise, channel }, shown) =>
   glow(brush, left, top - rise - 23, 80, lit(metal[channel]), metal[channel], 1 - shown)
-export function crate(brush, { left, angle, weight = 1 }, top, shown) {
+export function crate(brush, { left, angle, weight = 1 }, top, tilt, shown) {
   brush.globalAlpha = shown
-  put(brush, crateBody(weight > 1), left, top, angle)
+  put(brush, crateBody(weight > 1), left, top, angle + tilt)
   brush.globalAlpha = 1
 }
 

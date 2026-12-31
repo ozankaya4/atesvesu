@@ -445,7 +445,8 @@ const scraps = [
 ]
 export const scrap = (role, layer) =>
   piece('scrap ' + role + layer, -9, -11, 18, 21, (pen) => silk(pen, scraps[role], role, layer))
-export function splash(brush, { left, top, role, born, out }, time) {
+// `sides` are the left and the right side of something wide that goes in.
+export function splash(brush, { left, top, role, born, out, sides }, time) {
   const age = (time - born) / 0.5
   if (age < 0 || age >= 1) return
   const force = out ? 0.7 : 1
@@ -458,7 +459,7 @@ export function splash(brush, { left, top, role, born, out }, time) {
     if (lift > 5) continue
     const size = (0.45 + ((place * 5) % 7) * 0.1) * (1 - age * 0.55)
     brush.save()
-    brush.translate(left + Math.sign(across) * 4 + age * across, top - 3 + lift)
+    brush.translate((sides ? sides[place % 2] : left + Math.sign(across) * 4) + age * across, top - 3 + lift)
     // They fly with their heavy end ahead.
     brush.rotate(Math.atan2(-across, age * 208 - rise))
     brush.scale(size, size)
@@ -474,11 +475,18 @@ const folds = [
    9.6,-3.4 7,-3.8 5.8,-1.7 9,0 15,0 |0.9 15,1 | -10,1 | -10,0 |`,
   '-10,0 -5,-0.6 -1.6,-3.4 3,-5.8 8,-4.8 11,-1.6 16,0 |1.9 16,1 | -10,1 | -10,0 |',
 ]
-export function wake(brush, { left, top, width, role }, { left: center, depth, horizontal }, time) {
+// `reach` is where its sides are.
+export function wake(
+  brush,
+  { left, top, width, role },
+  { left: center, depth, horizontal },
+  time,
+  reach = 10,
+) {
   const fold = piece('wake ' + role, -11, -12, 28, 14, (pen) => silk(pen, folds[role], role, 'front'))
   const pace = Math.min(1, Math.abs(horizontal) / 2.25)
   for (const side of [-1, 1]) {
-    const spot = center + side * (10 + pace * 3 + Math.sin(time * 13 + side))
+    const spot = center + side * (reach + pace * 3 + Math.sin(time * 13 + side))
     const room = Math.max(0, Math.min(1, Math.min(spot - left, left + width - spot) / gather(width)))
     const ahead = side * horizontal > 0 ? 0.3 : -0.1
     const size = room * Math.min(1, depth / 6) * (0.6 + pace * (ahead + 0.06 * Math.sin(time * 11 + side)))

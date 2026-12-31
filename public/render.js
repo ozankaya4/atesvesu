@@ -43,6 +43,7 @@ import {
 } from './scene/props.js'
 import { platformDepth, boardHalf, deckAt, deckRuns, poolsAt } from './machines.js'
 import { liftTop, plateEdge, plateHeight } from './physics.js'
+import { crateHalf, crateIn, waders } from './wading.js'
 
 export { metal }
 const canvas = document.querySelector('#game')
@@ -262,7 +263,8 @@ function contactPose(level, state, actor, role) {
   }
   return null
 }
-function character(level, state, role, me, time) {
+const sinkers = waders()
+function character(level, state, role, me, time, tilt) {
   const actor = state.players[role]
   const entering = entry(state)
   const contact = contactPose(level, state, actor, role)
@@ -274,7 +276,7 @@ function character(level, state, role, me, time) {
   )
   const size = 1 - entering * 0.46
   brush.scale(size, size)
-  brush.rotate(lean(actor, role, time))
+  brush.rotate(lean(actor, role, time) + tilt * 0.75)
   if (role === me && !state.finishedAt && !actor.bump) marker(brush, role, actor.top + actor.depth)
   if (actor.bump) bumped(brush, actor.bump / 11)
   whole(1 - entering * entering, (pen) => puppet(pen, actor, role, time, { contact, size: grid.density }))
@@ -368,7 +370,7 @@ function pans(level, state, wet) {
   })
 }
 const shownOf = (box, ticks) => (box.returned ? Math.min(1, (ticks - box.returned) / 24) : 1)
-function machines(level, state) {
+function machines(level, state, sunk) {
   state.seesaws.forEach(({ angle }, index) => seesaw(brush, level.seesaws[index], angle))
   level.swings?.forEach((hanger, index) => {
     const { angle, tilt = 0 } = state.swings[index]
@@ -383,9 +385,9 @@ function machines(level, state) {
   level.pads.forEach((pad, index) => {
     if (!pad.lever) button(brush, level, pad, state.switches[index], !!(state.active & (1 << pad.channel)))
   })
-  for (const box of state.crates) {
-    crate(brush, box, box.top - box.rise, shownOf(box, state.ticks))
-  }
+  state.crates.forEach((box, index) => {
+    crate(brush, box, box.top - box.rise, sunk[index].tilt, shownOf(box, state.ticks))
+  })
   level.platforms?.forEach((shaft, index) => {
     if (shaft.pool === undefined)
       platform(brush, shaft, state.platforms[index].offset, deckRuns(shaft, state))
@@ -394,7 +396,21 @@ function machines(level, state) {
 }
 
 const blowing = (state, index) => state.fans?.[index] || { power: 1, turn: 0 }
-function play(level, state, me, time, effects) {
+// Everyone who is in a pool, or on a crate in it, where the picture shows them.
+const lowered = (bodies, sunk) =>
+  bodies?.map((body, index) => {
+    const { fall, shift } = sunk[index]
+    return fall || shift ? { ...body, left: body.left + shift, top: body.top + fall } : body
+  })
+function play(level, game, me, time, effects) {
+  const waters = poolsAt(level, game)
+  const sunk = sinkers(level, game, time)
+  const state = {
+    ...game,
+    crates: lowered(game.crates, sunk.crates),
+    players: lowered(game.players, sunk.players),
+    balls: lowered(game.balls, sunk.balls),
+  }
   brush.drawImage(cloth, 0, 0, sceneWidth, sceneHeight)
   for (const role of [0, 1]) halo(state, role, time, effects)
   // All light lies on the cloth, behind the black hide.
@@ -407,7 +423,6 @@ function play(level, state, me, time, effects) {
     if (shown < 1) crateLight(brush, box, shown)
   }
   if (state.dead >= 0) lastLight(brush, state.players[state.dead], state.dead, time - effects.deathAt)
-  const waters = poolsAt(level, state)
   const troughs = (level.platforms || []).flatMap((shaft, index) =>
     shaft.pool === undefined ? [] : [{ shaft, offset: state.platforms[index].offset }],
   )
@@ -436,7 +451,7 @@ function play(level, state, me, time, effects) {
       fan(brush, spot, spot.channel === undefined ? time * 21 : blowing(state, index).turn),
     ),
   )
-  machines(level, state)
+  machines(level, state, sunk.crates)
   level.pads.forEach((pad, index) => {
     if (pad.lever)
       lever(
@@ -451,7 +466,7 @@ function play(level, state, me, time, effects) {
     if (!(state.found & (1 << index))) gem(brush, spot, time)
   })
   for (const role of me === null ? [0, 1] : [1 - me, me])
-    if (state.dead !== role) character(level, state, role, me, time)
+    if (state.dead !== role) character(level, state, role, me, time, sunk.players[role].tilt)
   // In front of the characters, or a pushing snout would cover the ball.
   for (const stone of state.balls || []) ball(brush, stone)
   if (state.dead >= 0)
@@ -468,6 +483,10 @@ function play(level, state, me, time, effects) {
   })
   for (const actor of state.players)
     if (actor.pool >= 0 && actor.depth > 0) wake(brush, waters[actor.pool], actor, time)
+  state.crates.forEach((box, index) => {
+    const pool = waters[crateIn(waters, game.crates[index])]
+    if (pool) wake(brush, pool, { ...box, depth: sunk.crates[index].fall }, time, crateHalf)
+  })
   for (const spray of effects.splashes) splash(brush, spray, time)
   for (const puff of effects.dust || []) dust(brush, puff, time)
 }
