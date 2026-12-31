@@ -5,7 +5,7 @@ import { threads } from './cloth.js'
 import { paintArch, paintProscenium } from './frame.js'
 import { paintOnReturn } from '../scene/renew.js'
 import { animateTitle, audience, figures, pair, paintTitle, solids } from './title.js'
-import { between, newCanvas, onSize, softer, spread } from './layers.js'
+import { between, newCanvas, onSize, sharpness, softer, spread } from './layers.js'
 
 // The theatre behind every page. From the lamp to the eye: the cloth with its light, the figures on it, the
 // shadows of a page that comes or goes, the black hide around the cloth, the audience, and in front of them
@@ -34,7 +34,6 @@ function measure() {
   const foot = height - Math.max(under + 6, between(title ? 18 : 36, height * 0.06, 80))
   return { width, height, side, tip, foot, spring: tip + (foot - tip) * (title ? 0.54 : 0.3) }
 }
-const sharpness = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(9e6 / (innerWidth * innerHeight)))
 // The hide stays whole behind the round buttons.
 const corners = () =>
   [...main.querySelectorAll('.corner button')].map((button) => button.getBoundingClientRect())
@@ -53,25 +52,21 @@ function tones() {
   const [heart, near, far] = hour().light.map(([, color]) => color)
   return { rim: [far, near, far], shine: [far, near, heart, near, far] }
 }
-// Behind a sheet that has something to say the lamp is turned down, and each of the two holds a light. Whoever is
-// alone has only the own one: the other light comes with the friend.
-const lights = [
-  ['#ffcc66', '#ff8822cc', '#ff662255', '#ff662200'],
-  ['#ddffff', '#55ccffcc', '#1199cc55', '#1199cc00'],
-]
-function dim(brush, { width, height }) {
-  brush.fillStyle = '#0c050455'
+// Behind a sheet that has something to say the lamp is turned down. When a level is won it goes up.
+function setLamp(brush, { width, height, foot }) {
+  if (!main.querySelector('.result')) {
+    brush.fillStyle = '#0c050455'
+    return brush.fillRect(0, 0, width, height)
+  }
+  const [, [, near]] = hour().light
+  const light = brush.createRadialGradient(width / 2, foot, 0, width / 2, foot, width * 0.62)
+  light.addColorStop(0, near)
+  light.addColorStop(1, near + '00')
+  brush.save()
+  brush.globalCompositeOperation = 'soft-light'
+  brush.fillStyle = light
   brush.fillRect(0, 0, width, height)
-  const sheet = main.querySelector('.panel').getBoundingClientRect()
-  const alone = main.querySelector('[data-alone]')?.dataset.alone
-  lights.forEach((colors, role) => {
-    if (alone && alone !== String(role)) return
-    const spot = [sheet.left + sheet.width * (role ? 0.84 : 0.16), sheet.top + sheet.height * 0.7]
-    const light = brush.createRadialGradient(...spot, 0, ...spot, sheet.width * 0.68)
-    colors.forEach((color, index) => light.addColorStop([0, 0.3, 0.62, 1][index], color))
-    brush.fillStyle = light
-    brush.fillRect(0, 0, width, height)
-  })
+  brush.restore()
 }
 const sizes = () => String([...Object.values(measure()), sharpness()])
 let painted = ''
@@ -86,20 +81,12 @@ function paint() {
   if (page === 'menu') paintTitle(cloth, stage, density, comeLate)
   else paintScreen(cloth, 0.5, hour(), width, height)
   if (tale !== null) layScenery(cloth, talesOf(tale, hour()), width, height)
-  if (page === 'room') dim(cloth, stage)
+  if (page === 'room') setLamp(cloth, stage)
   const frame = spread(frames[current], density)
   if (page === 'play') paintProscenium(frame, stage, game.getBoundingClientRect())
   else {
     threads(frame, density, width, height)
     paintArch(frame, stage, tones(), corners())
-  }
-  if (page === 'room') {
-    // The two lights shine through all the cuts of the sheet, also where it hangs in front of the board.
-    const { left, top, width, height } = main.querySelector('.panel').getBoundingClientRect()
-    frame.globalCompositeOperation = 'destination-out'
-    frame.beginPath()
-    frame.roundRect(left + 5, top + 5, width - 10, height - 10, 30)
-    frame.fill()
   }
   figures.hidden = audience.hidden = page !== 'menu'
   for (const pair of [cloths, frames])

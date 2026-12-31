@@ -79,3 +79,42 @@ body {
   box-shadow: none;
   outline: 0;
 }
+/* The light of a friend who is not there is out. The film leaves the curl of the frame alone. */
+.panel {
+  position: relative;
+  isolation: isolate;
+}
+.panel[data-alone]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: calc(0.55rem * var(--cut));
+  bottom: calc(0.45rem * var(--cut));
+  width: calc(8.3rem * var(--cut));
+  height: calc(11.2rem * var(--cut));
+  background: #140a08a8;
+  clip-path: polygon(0 0, 100% 0, 100% 86%, 79% 100%, 0 100%);
+}
+.panel[data-alone="1"]::after {
+  left: calc(0.55rem * var(--cut));
+  scale: -1 1;
+}
+/* portrait.js paints the figure over the drawing of its window. */
+puppet-portrait {
+  position: relative;
+  width: 100%;
+}
+puppet-portrait > * {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+puppet-portrait canvas {
+  position: absolute;
+  inset: 0;
+}
+.tulip {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: arrive 0.3s;
+}
