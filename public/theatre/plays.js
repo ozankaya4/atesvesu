@@ -239,6 +239,9 @@ export const plays = {
     ],
   ],
 }
+// Without motion there is one picture of a bow: the moment in which both are down.
+const together = { bow: plays.B[1], moment: 3.2 }
+export const stills = { A: together, B: together, C: { bow: plays.C[0], moment: 1.75 } }
 // Small things that somebody does who stands and waits.
 export const habits = [
   [

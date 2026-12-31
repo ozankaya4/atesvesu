@@ -41,11 +41,10 @@ export class Player {
     // The two do nothing small at the same moment.
     this.next = 3 + role * 4
   }
-  // From here on he plays a bow, or he only stands there. Without motion the picture shows one moment of it.
-  enter(now, delay, bow, still) {
-    this.perform(bow ? bow[this.role] : nothing, still ? 0 : now + delay)
-    if (still) for (let moment = 0; moment < still; moment += 0.1) this.advance(moment)
-    else this.advance(now)
+  // From here on he plays a bow, or he only stands there.
+  enter(now, start, bow) {
+    this.perform(bow ? bow[this.role] : nothing, start)
+    this.advance(now)
   }
   perform(play, time) {
     this.play = play
