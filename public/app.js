@@ -15,6 +15,7 @@ import {
 import { poolsAt } from './machines.js'
 import { render, arrive, prepare, sharpen } from './render.js'
 import { setPage } from './theatre/theatre.js'
+import { onSize } from './theatre/layers.js'
 import { Music, pieceFor } from './music.js'
 import { Netplay } from './netplay.js'
 import { Pad } from './pad.js'
@@ -795,13 +796,12 @@ function measure() {
   document.documentElement.classList.toggle('part', !whole)
 }
 let resting
-window.addEventListener('resize', () => {
+onSize(() => {
   measure()
   // A new sharpness paints everything anew. That waits until the window rests.
   clearTimeout(resting)
   resting = setTimeout(sharpen, 250)
 })
-measure()
 sharpen(0)
 window.addEventListener('storage', (event) => {
   if (event.key === 'av-scores') scores = cleanScores(load('scores', {}))
