@@ -6,7 +6,8 @@ import { giant, giantPlaces, lampPlace } from './giants.js'
 import { catNeck, drawCat, drawFriends, drawMoth } from './crowd.js'
 import { lightCloth } from './cloth.js'
 import { Pieces, standing } from './pieces.js'
-import { between, lay, newCanvas, newGroup, softer, spread } from './layers.js'
+import { between } from '../scene/basics.js'
+import { lay, newCanvas, newGroup, softer, spread } from './layers.js'
 
 // The title is a poster with three pairs at three depths. On the cloth stand the two small dragons, with the
 // name between them. Far behind, close to the lamp, each throws the shadow of a giant. And very near, black
@@ -39,7 +40,7 @@ function arrange({ width, height, side, tip, foot }) {
   )
   const base = tip + tall * (low ? 0.07 : 0.12) - nameBox.top * scale
   const left = middle - (nameBox.left + nameBox.width / 2 - 8) * scale
-  const desk = narrow ? Math.min(wide * 0.62, 340) : between(180, Math.min(wide * 0.25, tall * 0.42), 500)
+  const desk = narrow ? Math.min(wide * 0.62, 340) : between(Math.min(wide * 0.25, tall * 0.42), 180, 500)
   // A dragon is wider than it is high, and most of it is behind its feet.
   const room = narrow ? wide / 2 : (wide - desk) / 2
   const size = Math.min(tall * (narrow ? 0.4 : 0.44), (room / 74) * 62)
@@ -57,7 +58,7 @@ function arrange({ width, height, side, tip, foot }) {
     spots: [spot, width - spot],
     crowd,
     // The two buttons fill it.
-    desk: { top, width: desk, height: free, size: between(12, Math.min(free / 7.8, desk / 10), 34) },
+    desk: { top, width: desk, height: free, size: between(Math.min(free / 7.8, desk / 10), 12, 34) },
   }
 }
 
@@ -80,7 +81,7 @@ function paintLight(cloth) {
 function paintGiants() {
   const { foot, left, base, scale, size, spots } = place
   // The smaller they are, the finer the canvas, so that they are always equally soft.
-  const density = between(0.4, 0.62 / scale, 1.6)
+  const density = between(0.62 / scale, 0.4, 1.6)
   const pen = spread(giants, density)
   pen.globalAlpha = 0.44
   giantPlaces.forEach((spot, role) => {
@@ -109,7 +110,7 @@ function paintName() {
     [-9, '#a03208'],
   ]) {
     const sheet = newCanvas()
-    const brush = spread(sheet, between(0.3, 0.66 / scale, 2), ...room)
+    const brush = spread(sheet, between(0.66 / scale, 0.3, 2), ...room)
     brush.drawImage(letters, ...box)
     brush.globalCompositeOperation = 'source-in'
     brush.fillStyle = color
@@ -149,7 +150,7 @@ function placeDragons(come) {
 // copies, each a little nearer to its lamp.
 function paintAudience(brush, draw) {
   const { foot, middle, crowd } = place
-  const hair = between(0.7, crowd * 1.7, 1.8)
+  const hair = between(crowd * 1.7, 0.7, 1.8)
   for (const [shift, color] of [
     [-hair, '#e08a3c'],
     [hair, '#4fa3c4'],
@@ -233,7 +234,7 @@ function flyMoth(time) {
   return (Math.atan2(down, Math.abs(across) + 90 * scale) + 0.25) * Math.min(1, (1 - far) * 2)
 }
 export function animateTitle(time) {
-  passed = between(0, time - before, 0.1)
+  passed = between(time - before, 0, 0.1)
   before = time
   for (const role of [0, 1]) paintDragon(role, time)
   lean.forEach((value, axis) => (lean[axis] += (aim[axis] - value) * near(3.1)))

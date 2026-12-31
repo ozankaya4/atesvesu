@@ -1,7 +1,8 @@
 import { ink } from '../scene/leather.js'
 import { letGoOnReturn } from '../scene/renew.js'
 import { plait } from './sweep.js'
-import { dice, newCanvas } from './layers.js'
+import { dice } from '../scene/basics.js'
+import { newCanvas } from './layers.js'
 
 // The front of the theatre: black hide around the lit cloth.
 

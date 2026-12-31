@@ -2,7 +2,8 @@ import { puppet } from '../puppet/puppet.js'
 import { Player } from './acting.js'
 import { plays, stills } from './plays.js'
 import { Pieces, standing } from './pieces.js'
-import { between, lay, newCanvas, newGroup, spread } from './layers.js'
+import { between } from '../scene/basics.js'
+import { lay, newCanvas, newGroup, spread } from './layers.js'
 
 // The two dragons on the pages around a level. When it is won they stand on the lower edge of the cloth, one on each
 // side of the sheet, and bow. While one waits for the other, that other one is far behind, close to the lamp: his
@@ -91,7 +92,7 @@ function softenFar() {
 let turns = 0
 function showFar(time) {
   const { from, to, start, span } = journey
-  const share = between(0, (time - start) / span, 1)
+  const share = between((time - start) / span, 0, 1)
   distance = from + (to - from) * (1 - (1 - share) ** 3)
   // So soft and slow a figure needs only every second picture.
   if (share < 1 || turns++ % 2 === 0) softenFar()
@@ -104,9 +105,9 @@ function showFar(time) {
   const transform = `translate(${across}px, ${down}px) rotate(${turn}rad) scale(${zoom})`
   far.style.transform = transform
   far.style.opacity =
-    between(0, (1.4 - distance) / 0.4, 1) * (0.84 - (away ? 0.38 : 0.26) * Math.min(1, distance))
+    between((1.4 - distance) / 0.4, 0, 1) * (0.84 - (away ? 0.38 : 0.26) * Math.min(1, distance))
   // Near the cloth he has colours.
-  const clear = between(0, 1 - distance * 2.2, 1)
+  const clear = between(1 - distance * 2.2, 0, 1)
   const canvas = dragons[away]
   canvas.hidden = !clear
   if (!clear) return

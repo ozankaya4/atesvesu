@@ -50,6 +50,3 @@ export function onSize(change) {
 // Pixels for one point of the window. On a very large window the hide is a little less sharp, so that it stays quick.
 export const sharpness = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(9e6 / (innerWidth * innerHeight)))
 export const softer = (canvas) => soften(soften(canvas, 2), 1)
-export const between = (least, value, most) => Math.min(most, Math.max(least, value))
-// Random numbers that are the same every time.
-export const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647

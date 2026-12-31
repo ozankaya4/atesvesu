@@ -1,7 +1,8 @@
 import { plait, sweep } from './sweep.js'
 import * as puppet from '../puppet/hide.js'
 import { soften } from '../scene/stage.js'
-import { dice, newCanvas, spread } from './layers.js'
+import { dice } from '../scene/basics.js'
+import { newCanvas, spread } from './layers.js'
 
 // The name of the game as a shadow puppet: every letter is a piece of dyed hide, laid over its neighbour and
 // pinned to it. The letters are Rakkas by Zeynep Akay at a size of 300, with the base line at zero.

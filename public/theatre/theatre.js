@@ -15,7 +15,8 @@ import {
   players,
   standingPlayers,
 } from './players.js'
-import { between, newCanvas, onSize, sharpness, softer, spread } from './layers.js'
+import { between } from '../scene/basics.js'
+import { newCanvas, onSize, sharpness, softer, spread } from './layers.js'
 import { heldUpright } from './upright.js'
 
 // The theatre behind every page. From the lamp to the eye: the cloth with its light, the figures on it, the
@@ -41,10 +42,10 @@ function measure() {
   const { paddingTop, paddingRight, paddingBottom, paddingLeft } = getComputedStyle(scenery)
   const [over, right, under, left] = [paddingTop, paddingRight, paddingBottom, paddingLeft].map(parseFloat)
   const title = page === 'menu'
-  const side = Math.max(left, right) + between(22, width * 0.04, 64)
-  const tip = over + between(9, height * 0.027, 40)
+  const side = Math.max(left, right) + between(width * 0.04, 22, 64)
+  const tip = over + between(height * 0.027, 9, 40)
   // On the map the board carries the explanations.
-  const foot = height - Math.max(under + 6, between(title ? 18 : 36, height * 0.06, 80))
+  const foot = height - Math.max(under + 6, between(height * 0.06, title ? 18 : 36, 80))
   return { width, height, side, tip, foot, spring: tip + (foot - tip) * (title ? 0.54 : 0.3) }
 }
 // The hide stays whole behind the round buttons and those for the thumbs.
