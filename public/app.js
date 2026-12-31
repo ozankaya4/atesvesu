@@ -400,7 +400,7 @@ function showRoom(message) {
   if (room.missing) {
     display(
       'missing',
-      '<section class="panel">' +
+      `<section class="panel" data-alone="${role}">` +
         (room.game?.ticks === 0
           ? '<h2>Arkadaşın bekleniyor</h2><p>Bağlantısı şu an kapalı. Arkadaşın geri dönünce oyun başlayacak.</p>'
           : '<h2>Bağlantı koptu</h2><p>Oyununuz duraklatıldı. Arkadaşının geri dönmesi için 90 saniye bekliyoruz.</p>') +
@@ -427,9 +427,9 @@ function showRoom(message) {
   if (screen !== 'play' || shown !== room.level) arrive()
   shown = room.level
   display('play')
-  hud.innerHTML = `<div class="meter">${room.local ? icon('keyboard') : roleName(role) + ' ·'} ${room.level}. ${course(room.level).name}</div>
+  hud.innerHTML = `<div class="meter">${room.local ? '' : roleName(role) + ' ·'} ${room.level}. ${course(room.level).name}</div>
   <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
-  <div class="corner">${round('restart', 'Tekrar başlat', 'rotate-ccw')}${round('pause', 'Duraklat', 'pause')}</div>`
+  <div class="corner right">${round('restart', 'Tekrar başlat', 'rotate-ccw')}${round('pause', 'Duraklat', 'pause')}</div>`
   lastHud = ''
   effects = null
   readyAt = performance.now() + (room.game.ticks === 0 ? 650 : wasPlaying ? 720 : 1000)
@@ -786,6 +786,7 @@ async function checkVersion() {
       toast('Yeni sürüm hazır. Uygun olduğunda sayfayı yenile.')
       const update = document.createElement('button')
       update.id = 'update'
+      update.className = 'big'
       update.textContent = 'Yeni sürüm · Yenile'
       update.onclick = () => location.reload()
       document.body.append(update)

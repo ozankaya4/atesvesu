@@ -13,7 +13,6 @@ export const button = (action, label, symbol = '', style = 'big') =>
 export const round = (action, label, symbol) =>
   `<button class="round" type="button" data-action="${action}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`
 export const roleName = (role) => (role ? '<b class="water">Su</b>' : '<b class="fire">Ateş</b>')
-export const closeButton = button('close', 'Kapat', 'x', 'minor')
 export const kindNames = { duo: 'İşbirliği', gem: 'Beyaz elmas', race: 'Zamana karşı' }
 export function menu(audible, editorEnabled) {
   return `<div class="corner left menu-tools">
@@ -37,47 +36,68 @@ export function keys(wasd) {
   )
 }
 export function keyboardPair(fireWasd) {
-  return `<div class="keyboard-pair">
-    <div>${roleName(0)}${keys(fireWasd)}</div>
-    <div>${roleName(1)}${keys(!fireWasd)}</div>
-    </div>`
+  return `<div class="keyboard-pair">${roleName(0)}${roleName(1)}${keys(fireWasd)}${keys(!fireWasd)}</div>`
 }
 export function options(wasd, sound, musical, fireWasd, mode) {
   const shared = `<section class="key-options"><h3>Aynı klavyede</h3>
     ${keyboardPair(fireWasd)}
     ${button('swap', 'Tuşları değiştir', 'shuffle', 'tool')}</section>`
   const online = `<section class="key-options"><h3>Çevrimiçi</h3>
-    <div class="controls">
     ${button('wasd', keys(true) + 'WASD', '', 'pick' + (wasd ? ' on' : ''))}
     ${button('arrows', keys(false) + 'Yön tuşları', '', 'pick' + (wasd ? '' : ' on'))}
-    </div>
     <p class="small">Boşluk tuşuyla da zıplayabilirsin.</p></section>`
+  const toggle = (action, label, symbol, on) =>
+    button(
+      action,
+      `${label}<b>${on ? 'Açık' : 'Kapalı'}</b>`,
+      on ? symbol : 'volume-x',
+      'wide' + (on ? ' on' : ''),
+    )
   return `<h2>Ayarlar</h2>
-    ${mode === 'online' ? '' : shared}
-    ${mode === 'local' ? '' : online}
-    ${button('sound', 'Ses efektleri <b>' + (sound ? 'Açık' : 'Kapalı') + '</b>', sound ? 'volume-2' : 'volume-x', 'tool wide')}
-    ${button('music', 'Müzik <b>' + (musical ? 'Açık' : 'Kapalı') + '</b>', musical ? 'music' : 'volume-x', 'tool wide')}
-    ${button('close', 'Tamam', 'check')}`
+    <div class="halves">${mode === 'online' ? '' : shared}${mode === 'local' ? '' : online}</div>
+    <div class="halves">${toggle('sound', 'Ses efektleri', 'volume-2', sound)}${toggle('music', 'Müzik', 'music', musical)}</div>
+    ${button('close', 'Tamam')}`
 }
 export function help() {
   return `<h2>Nasıl oynanır?</h2>
-  <p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>
-  <p>Kendi rengindeki taşları topla. Kolu sonuna kadar itmek için yön tuşunu basılı tut. Ters yönden iterek geri çevir. Düğmenin ortasında ağırlığını ver veya üzerine sandık it.</p>
-  <p>İkiniz kendi kapınızda buluşunca bölüm biter ve bağlı yollar açılır. Elmas biçimli bölümlerde beyaz elmasları da almalısınız.</p>
-  <p class="small">Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. Çevrimiçi oyunda başının üstünde lale duran sensin. İlerleme bu tarayıcıda saklanır.</p>
-  ${button('close', 'Anladım', 'check')}`
+  <div class="halves">
+  <div><p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>
+  <p>Kendi rengindeki taşları topla. Kolu sonuna kadar itmek için yön tuşunu basılı tut. Ters yönden iterek geri çevir. Düğmenin ortasında ağırlığını ver veya üzerine sandık it.</p></div>
+  <div><p>İkiniz kendi kapınızda buluşunca bölüm biter ve bağlı yollar açılır. Elmas biçimli bölümlerde beyaz elmasları da almalısınız.</p>
+  <p class="small">Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. Çevrimiçi oyunda başının üstünde lale duran sensin. İlerleme bu tarayıcıda saklanır.</p></div>
+  </div>
+  ${button('close', 'Anladım')}`
+}
+// An arched window with a lamp behind it and a few cuts under its sill. The figure stands on the sill, and the
+// arch cuts off what is larger. The two look at each other.
+const pane =
+  'M16 222V108C16 88 26 78 40 75C40 58 53 48 71 48C76 32 94 26 110 10C126 26 144 32 149 48C167 48 180 58 180 75C194 78 204 88 204 108V222Z'
+function portrait(role) {
+  const [night, heart, edge] = [
+    ['#4a1208', '#fff0b8', '#f08526'],
+    ['#0a2f58', '#e9fff6', '#3aa3cb'],
+  ][role]
+  return `<svg viewBox="-4 -8 228 262" aria-hidden="true" stroke-width="2.8" stroke-dasharray="8 6.5">
+    <clipPath id="arch${role}"><path d="${pane}"/></clipPath>
+    <radialGradient id="lamp${role}" cy=".62" r=".66"><stop stop-color="${heart}"/><stop offset="1" stop-color="${edge}"/></radialGradient>
+    <path fill="${night}" d="${pane}"/>
+    <path class="lamp" fill="url(#lamp${role})" d="${pane}"/>
+    <g clip-path="url(#arch${role})"><image href="/art/${role ? 'water' : 'fire'}.svg" y="59.6" width="188" transform="${role ? 'translate(204) scale(-1 1)' : 'translate(16)'}"/></g>
+    <path fill="none" stroke="currentColor" stroke-linecap="round" d="M4 222V108C4 85 14 72 31 67C33 50 46 38 63 37C71 21 91 15 110 -4C129 15 149 21 157 37C174 38 187 50 189 67C206 72 216 85 216 108V222"/>
+    <path fill="currentColor" d="M6 236C16 231 34 231 44 236C34 241 16 241 6 236ZM58 236C74 230 146 230 162 236C146 242 74 242 58 236ZM176 236C186 231 204 231 214 236C204 241 186 241 176 236Z"/>
+    </svg>${roleName(role)}`
 }
 export function invitePanel(role, id) {
   return `<section class="panel"><h2>Karakterini seç</h2>
-    <div class="row">${id}. ${course(id).name}</div>
-    <div class="controls">${[0, 1].map((value) => button('role' + value, '<img alt="" src="/art/' + (value ? 'water' : 'fire') + '.svg">' + roleName(value), '', 'pick' + (role === value ? ' on' : ''))).join('')}</div>
+    <div class="facts">${id}. ${course(id).name}</div>
+    <div class="row">${[0, 1].map((value) => button('role' + value, portrait(value), '', 'pick window' + (role === value ? ' on' : ''))).join('')}</div>
     ${button('create', 'Davet Linki Oluştur', 'link')}
     ${button('map', 'Geri', 'arrow-left', 'minor')}
     </section>`
 }
 export function waiting(role, link, level) {
-  return `<section class="panel"><h2>Arkadaşını bekliyorsun</h2>
-    <div class="row">${roleName(role)} <span>·</span> ${course(level).name}</div>
+  return `<section class="panel" data-alone="${role}"><h2>Arkadaşını bekliyorsun</h2>
+    <div class="facts">${roleName(role)} · ${course(level).name}</div>
     <input aria-label="Davet linki" readonly value="${link}" id="link">
     ${button('copy', 'Linki Kopyala', 'copy')}
     ${navigator.share ? button('share', 'Paylaş', 'share-2', 'minor') : ''}
@@ -119,8 +139,8 @@ export function tree(scores, inRoom, local) {
 export function levelDetails(id, record, shared) {
   const level = course(id)
   return `<h2>${id}. ${level.name}</h2>
-    <div class="row facts"><span>${kindNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</span>
-    ${finished(record) ? '<span class="meter">En iyi süre &nbsp; ' + formatTime(record.ticks) + ' · ' + record.rank + '</span>' : ''}</div>
+    <div class="facts"><span>${kindNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</span>
+    ${finished(record) ? '<span class="meter">En iyi süre <b>' + formatTime(record.ticks) + '</b> · <b>' + record.rank + '</b></span>' : ''}</div>
     ${button('invite' + id, 'Arkadaşını Davet Et', 'users-round')}
     ${shared ? button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt') : ''}
     ${button('match' + id, 'Rastgele Eşleş', 'shuffle', 'big alt')}
@@ -131,9 +151,11 @@ export function result(room) {
   const count = course(level).gems.length
   const next = nodes.filter((node) => node.parent === level)
   const complete = nodes.every(({ id }) => finished(scores[id]))
-  return `<section class="panel"><h2>${complete ? 'Perde kapandı!' : 'Bölüm tamamlandı!'}</h2>
+  return `<section class="panel result"><h2>${complete ? 'Perde kapandı!' : 'Bölüm tamamlandı!'}</h2>
     <h3>${level}. ${course(level).name}</h3>
-    <div class="row">${icon('clock')}${formatTime(elapsed(game))} ${icon('gem')}${game.found.toString(2).replaceAll('0', '').length}/${count} ${icon('trophy')}${game.rank}</div>
+    <div class="score"><span>${icon('clock')}${formatTime(elapsed(game))}</span>
+    <b class="seal" style="background-image:url(/art/seal-${game.rank}.svg)">${game.rank}</b>
+    <span>${icon('gem')}${game.found.toString(2).replaceAll('0', '').length}/${count}</span></div>
     ${complete ? '<p>32 bölümü birlikte geçtiniz!</p>' : next.length > 1 ? '<p>Haritada bir sonraki yolunuzu seçin.</p>' : ''}
     ${next.length === 1 ? button('select' + next[0].id, 'Sonraki Bölüm', 'chevron-right') : ''}
     ${button('map', 'Bölümler', 'map', next.length === 1 ? 'big alt' : 'big')}

@@ -1,0 +1,63 @@
+/* The notice for a phone or tablet held upright. Only such a screen waits for this file. */
+html:not(.part) #turn {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  overflow: hidden;
+  touch-action: none;
+  color: var(--ink);
+  background:
+    url(art/arch.svg) 0 / 100% 100%,
+    radial-gradient(circle at 50% 56%, #ffeebf, #f6c47a 34vmin, #d28746 62vmin, #5c261a 105vmin);
+}
+/* A dialog lies above everything else, so it makes way. */
+html:not(.part) dialog[open] {
+  display: none;
+}
+#turn svg {
+  width: min(72vw, 46vh);
+  margin-top: 3vh;
+  fill: var(--ink);
+  overflow: visible;
+}
+#turn .seam {
+  fill: none;
+  stroke: var(--lamp);
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+  vector-effect: non-scaling-stroke;
+}
+.phone {
+  transform-origin: 100px 100px;
+  animation: turn 5s ease-in-out infinite;
+}
+.pane {
+  animation: light 5s infinite;
+}
+@keyframes turn {
+  0%,
+  18%,
+  100% {
+    rotate: 90deg;
+  }
+  40%,
+  84% {
+    rotate: 0deg;
+  }
+}
+@keyframes light {
+  0%,
+  34%,
+  92%,
+  100% {
+    opacity: 0;
+  }
+  44%,
+  82% {
+    opacity: 1;
+  }
+}
