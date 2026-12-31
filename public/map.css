@@ -1,0 +1,265 @@
+body.map main {
+  display: block;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  --ground: 12dvh;
+  --margin: max(4vw, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+.tree {
+  position: absolute;
+  z-index: 0;
+  inset: 7dvh 0 auto;
+  margin: auto;
+  width: min(86vw, 120dvh);
+  height: min(85dvh, 90vw);
+  max-height: none;
+  transform: none;
+}
+life-tree {
+  position: fixed;
+  inset: 0;
+}
+life-tree canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+/* A level that is open waits: the lamp behind it breathes. */
+.breath {
+  animation: breathe 2.2s ease-in-out infinite alternate backwards;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.1;
+  }
+}
+/* A level was finished: the new light comes up on the cloth, and then the next lamps begin to burn. */
+.running canvas:first-child {
+  animation: fade 1s 0.2s linear reverse both;
+}
+.running canvas:nth-child(2) {
+  mix-blend-mode: plus-lighter;
+  animation: fade 1s 0.2s linear backwards;
+}
+.waking path:not(.skin),
+.waking .halo {
+  animation: kindle 0.5s 0.75s backwards;
+}
+.waking .number {
+  animation: wake 0.5s 0.75s backwards;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes kindle {
+  from {
+    opacity: 0.15;
+  }
+}
+@keyframes wake {
+  from {
+    fill: #a18ba9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .breath {
+    animation: none;
+  }
+}
+
+/* The black ground under the tree carries the heading and the legend. */
+.map-head,
+.legend {
+  position: absolute;
+  z-index: 1;
+  inset: auto var(--margin) 0;
+  height: var(--ground);
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #ffe9b8;
+  pointer-events: none;
+}
+.map-head {
+  gap: 0.5em;
+  font: 400 calc(var(--ground) * 0.42) / 1 Rakkas;
+}
+.map-head h2,
+.map-head b {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-shadow: none;
+}
+.map-head b {
+  color: #ffb347;
+}
+.legend {
+  justify-content: flex-end;
+  gap: 1.1em;
+  font: 800 max(calc(var(--ground) * 0.17), 11px) / 1 "Alegreya Sans";
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.legend svg {
+  width: 1.9em;
+  height: 1.9em;
+  overflow: visible;
+}
+
+.stone {
+  position: absolute;
+  translate: -50% -50%;
+  width: 8%;
+  aspect-ratio: 1;
+}
+.stone:enabled:hover {
+  transform: none;
+}
+.stone svg,
+.stone.open svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: none;
+  animation: none;
+  rotate: var(--tilt, 0deg);
+  transform-origin: 50% 0;
+  transition: transform 0.25s;
+}
+.stone:enabled:is(:hover, :focus-visible) svg {
+  transform: scale(1.1);
+}
+.stone:focus-visible {
+  outline-color: #ffe9b8;
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+.stone text {
+  font-family: Rakkas;
+  text-anchor: middle;
+}
+.dyes {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.skin,
+.seal path {
+  fill: #140a08;
+}
+/* Light creeps around the edge of the hide, as on the tree. */
+.skin,
+.pane,
+.fire,
+.water {
+  stroke: #6d2f10;
+  stroke-width: 2.4;
+  paint-order: stroke;
+}
+.fire {
+  fill: #ff7a2a;
+}
+.water {
+  fill: #35b9d8;
+}
+.locked .fire {
+  fill: #3a1f2a;
+}
+.locked .water {
+  fill: #2a2440;
+}
+.glint {
+  fill: #fff;
+  opacity: 0.2;
+}
+.locked .glint {
+  opacity: 0.05;
+}
+.lines {
+  fill: none;
+  stroke: #140a08;
+  stroke-width: 2.4;
+}
+.stone text {
+  fill: #1c0806;
+}
+.stone .halo {
+  fill: none;
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.done .halo {
+  stroke: #fda238;
+}
+.open .halo {
+  stroke: #fff6d8;
+}
+.locked .halo {
+  stroke: #34202f;
+}
+.locked .number {
+  fill: #a18ba9;
+}
+.seal path {
+  stroke: #ffe9b8;
+  stroke-width: 1.2;
+}
+.stone .seal text {
+  fill: #ffe9b8;
+}
+.seal.A path {
+  fill: #ffd98a;
+  stroke: #140a08;
+  stroke-width: 3;
+}
+.stone .seal.A text {
+  fill: #140a08;
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  body.map main {
+    --ground: 9.4dvh;
+  }
+  .tree {
+    inset-block-start: 0.8dvh;
+    width: min(94vw, 129.9dvh);
+    height: min(92dvh, 90vw);
+  }
+  .stone {
+    width: 8.4%;
+  }
+  .map-head {
+    font-size: calc(var(--ground) * 0.62);
+  }
+  .legend {
+    gap: 0.8em;
+  }
+  .legend svg {
+    width: 1.7em;
+    height: 1.7em;
+  }
+}
+/* In a narrow window the legend stands under the heading. */
+@media (max-aspect-ratio: 17/20) {
+  body.map main {
+    --ground: 11dvh;
+  }
+  .map-head,
+  .legend {
+    justify-content: center;
+  }
+  .map-head {
+    bottom: 8dvh;
+  }
+}
