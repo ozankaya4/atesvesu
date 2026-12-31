@@ -87,7 +87,9 @@ function setLamp(brush, { width, height, foot }, friend) {
   over(shine)
   brush.restore()
 }
-const sizes = () => String([...Object.values(measure()), sharpness()])
+// An iPhone lays a new page out for other widths before it settles, while its window already has the last one.
+const sizes = () =>
+  String([...Object.values(measure()), scenery.clientWidth, scenery.clientHeight, sharpness()])
 let painted = ''
 function paint() {
   // The window can change its size before there is a first page. A phone held upright has a page of its own.

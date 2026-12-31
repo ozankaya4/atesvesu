@@ -620,6 +620,30 @@ const scenarios = {
       await host.close()
     }
   },
+  'the walls stand beside the scene again when a phone has settled the size of the page': async () => {
+    // An iPhone lays a new page out for other widths first, and its window does not tell when that is over.
+    const [host] = await pair({
+      ...phone,
+      script: () =>
+        document.addEventListener('DOMContentLoaded', () => {
+          const wide = '.unsettled :is(#scenery, #playfield) { width: calc(100% + 124px) }'
+          document.head.append(Object.assign(document.createElement('style'), { textContent: wide }))
+          document.documentElement.className = 'unsettled'
+        }),
+    })
+    await wait(600)
+    await host.evaluate(() => document.documentElement.classList.remove('unsettled'))
+    await host.waitForFunction(() => {
+      const walls = document.querySelector('.frame.on')
+      const { left, right, top, bottom } = document.querySelector('#game').getBoundingClientRect()
+      const zoom = walls.width / innerWidth
+      const solid = (across) => {
+        const spot = [across * zoom, ((top + bottom) / 2) * zoom].map(Math.round)
+        return walls.getContext('2d').getImageData(...spot, 1, 1).data[3]
+      }
+      return solid(left - 5) > 250 && solid(right + 5) > 250 && !solid((left + right) / 2)
+    })
+  },
   'the clock and buttons stay above the scene in every desktop window': async () => {
     const page = await open()
     await playHere(page)
