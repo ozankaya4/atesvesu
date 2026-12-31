@@ -171,6 +171,10 @@ async function pair(options) {
   return [host, guest]
 }
 
+// Everybody who looks for a player waits in the same queue, so only one scenario at a time may look for one.
+let queue = Promise.resolve()
+const oneByOne = (run) => () => (queue = queue.catch(() => {}).then(run))
+
 const scenarios = {
   'an invite opens in a tab that already shows the game': async () => {
     const [host, guest] = await Promise.all([open(), open()])
@@ -477,7 +481,7 @@ const scenarios = {
     assert.ok((await lines()).includes('Devam Et'))
     assert.equal(await dialog.locator('p').count(), 0)
   },
-  'the menu leads to the levels, and each level offers the three ways to play': async () => {
+  'the menu leads to the levels, and each level offers the three ways to play': oneByOne(async () => {
     const page = await open()
     assert.deepEqual(await page.locator('.actions button').allInnerTexts(), ['Bölümler', 'Ayarlar'])
     await choose(page)
@@ -497,8 +501,8 @@ const scenarios = {
     await visible(page, '.tree')
     await click(page, 'home')
     await visible(page, '.menu')
-  },
-  'the level that is chosen opens in all three ways': async () => {
+  }),
+  'the level that is chosen opens in all three ways': oneByOne(async () => {
     const record = { ticks: 600, rank: 'A' }
     const past = await browser.newContext()
     const first = await past.newPage()
@@ -524,7 +528,7 @@ const scenarios = {
     await click(host, 'create')
     await guest.goto(await host.locator('#link').inputValue())
     for (const page of [here, one, other, host, guest]) await at(page)
-  },
+  }),
   'the ways to play a level fit on small phones': async () => {
     const page = await open()
     await click(page, 'map')
