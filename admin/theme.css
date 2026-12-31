@@ -33,7 +33,13 @@
   font-family: Rakkas;
   src: url(/art/rakkas-latin-ext-400-normal.woff2);
   font-display: swap;
-  unicode-range: U+0100-0130, U+0132-0151, U+0154-024F;
+  unicode-range: U+0100-012F, U+0132-0151, U+0154-024F;
+}
+@font-face {
+  font-family: Rakkas;
+  src: url(/art/rakkas-signs-400-normal.woff2);
+  font-display: swap;
+  unicode-range: U+0130, U+2190-2192;
 }
 /* The bench of the puppet maker: dark hide, parchment and the light of one lamp. */
 :root {
