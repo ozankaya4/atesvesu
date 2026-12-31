@@ -248,13 +248,15 @@ function pose(actor, role, time, dying, contact, part) {
     at.flame = hang(at.tail, pins.flame, lift * 0.4 + late(1.4) * 1.5 + part.tail[1])
   }
 
-  // Ateş never closes his mouth, except to grit his teeth. Su opens his only when it hurts, or in a leap.
+  // Ateş never closes his mouth, except to grit his teeth. Su opens his only in a leap, for a heavy push or when it
+  // hurts. Whoever pushes with all his strength squeezes his eyes shut.
   const clench = min(1, effort * 1.6)
-  const calm = role ? max(0, -air) * 0.1 : 0.04 * abs(air) + 0.02 * breath - 0.2 * clench
+  const calm = role ? max(0, -air) * 0.1 + 0.11 * clench : 0.04 * abs(air) + 0.02 * breath - 0.2 * clench
   at.jaw = hang(at.head, jaw.pin, (hurt ? (role ? 0.24 : 0.12) : calm) + part.jaw)
   at.brow = hang(at.head, brow.pin, hurt ? -0.16 : clench * 0.12, 0, (hurt ? -2.2 : clench * 1.6) - part.brow)
   const blink = (time + 0.61 * role) % 3.75 < 0.1
-  const look = part.look || (hurt ? 'wince' : blink ? 'lid' : effort > 0.5 ? 'squint' : 'eye')
+  const look =
+    part.look || (hurt || effort > 0.5 ? 'wince' : blink ? 'lid' : effort > 0.25 ? 'squint' : 'eye')
   at[look] = at.gaze = at.head
   return { at, look, compress }
 }
