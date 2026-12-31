@@ -75,6 +75,8 @@ node test/studio-regression.js
 npm start
 ```
 
+Derleme adımı yoktur. Sunucu açılırken sayfanın modüllerini `bundle.js` ile tek dosyada birleştirir, böylece ilk açılış kısalır.
+
 Yerel adres http://127.0.0.1:3100. Başka bir alan adı kullanıyorsan ORIGIN değerini tam adres olarak tanımla. Sunucu her saniye 60 fizik adımı işler ve 20 durum güncellemesi yollar. Testlerde her bölüm baştan sona yalnızca hareket komutlarıyla oynanır. Tarayıcı testi iki ayrı bağlamda daveti, tuşları, bağlantı yenilemeyi, duraklatmayı, düşmeyi ve eşleşmeyi dener.
 
 ## Yayın
