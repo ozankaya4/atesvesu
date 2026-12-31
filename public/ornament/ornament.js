@@ -395,9 +395,6 @@ function cutBands({ at, bands, joints, axis }, knifeFor, family) {
     })
     const cut = knifeFor(points, strip.place, at)
     const length = strip.length - before - after
-    // Beside a centrepiece there is no place for a single small figure, nor between two others.
-    if (length < half * 8 && ends.some((joint) => joint?.block)) continue
-    if (length < half * 4.4 && ends.every((joint) => joint?.reach)) continue
     const seed = chance(...points[0])
     // Everything has the same side up, wherever its band begins.
     const [across, down] = [0, 1].map((axis) => points.at(-1)[axis] - points[0][axis])
@@ -405,6 +402,9 @@ function cutBands({ at, bands, joints, axis }, knifeFor, family) {
     // The ridge of a thick place is no band: it can only carry the wings of the centrepiece.
     const side = ends.findIndex((joint) => joint?.block && radius > joint.radius * 0.8)
     if (side < 0) {
+      // Beside a centrepiece there is no place for a single small figure, nor between two others.
+      if (length < half * 8 && ends.some((joint) => joint?.block)) continue
+      if (length < half * 4.4 && ends.every((joint) => joint?.reach)) continue
       const thin = thick < thinnest
       const room = thin ? Math.min(half, strip.depthAt(before + length / 2) - spare) : half
       const free = ends.map((joint) => !joint)
@@ -415,14 +415,18 @@ function cutBands({ at, bands, joints, axis }, knifeFor, family) {
       band(cut.at(before, 0, 0, 1, flip), dress, { length, half: room, free, thin, even, seed })
     } else if ((side ? after : before) < ends[side].reach + 8) {
       const start = side ? cut.at(before + length, 0, Math.PI, 1, -flip) : cut.at(before, 0, 0, 1, flip)
-      wings.get(ends[side]).push({ start, length, half, seed })
+      wings.get(ends[side]).push({ start, length, half, seed, root: side ? points.at(-1) : points[0] })
     }
   }
-  // Two wings of one size, finer than the centrepiece, or none. The rest of a thick place stays black.
-  for (const [{ reach }, pair] of wings) {
+  // Two wings of one size, finer than the centrepiece and in one line with it, or none. The rest of a thick
+  // place stays black.
+  for (const [{ left, top, reach }, pair] of wings) {
     const length = Math.min(reach * 2.2, ...pair.map((wing) => wing.length))
     const half = Math.min(reach * 0.28, ...pair.map((wing) => wing.half))
-    if (pair.length === 2 && length > half * 4.5)
+    const bend = [left, top].map((middle, axis) =>
+      pair.reduce((sum, { root }) => sum + (root[axis] - middle) / distance(root, [left, top]), 0),
+    )
+    if (pair.length === 2 && length > half * 4.5 && Math.hypot(...bend) < 0.3)
       for (const { start, seed } of pair) run(start, family, length, half, seed)
   }
 }
