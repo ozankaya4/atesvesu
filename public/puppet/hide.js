@@ -199,11 +199,13 @@ export function bake({ steps, box }, scale, dye, fine, shade = 0) {
   const [tone, line, hole] = [0, 1, 2].map(() => layer(blank(sheet.width, sheet.height)))
   line.fillStyle = inks[dye]
   hole.fillStyle = lamp
-  // The dye gathers along every edge.
+  // The dye gathers along every edge. In a small figure nobody sees the steps in which it grows darker, so there half
+  // of them are enough.
+  const [slimmer, darker] = fine ? [0.74, 0.03] : [0.55, 0.065]
   const gather = (path, strength) => {
     tone.strokeStyle = '#000'
-    for (let width = 3.6; width > 0.3; width *= 0.74) {
-      tone.globalAlpha = strength * (0.03 + 0.03 / width)
+    for (let width = 3.6; width > 0.3; width *= slimmer) {
+      tone.globalAlpha = strength * darker * (1 + 1 / width)
       tone.lineWidth = width
       tone.stroke(path)
     }
