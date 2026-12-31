@@ -121,8 +121,8 @@ export const moods = [
     shine: '#ffdf9c',
   },
 ].map((mood) => ({ lamp: lampAt, carried: 0.8, penumbra: 0.5, ...mood }))
-// Every branch of the tree has its own hour, and every level belongs to a branch. Each of the ten is cut in its
-// own way: the first five as it suits their hour, the others like their vein on the map.
+// Every branch of the tree has its own hour, and every level belongs to a branch. Each of the ten is cut in
+// its own way: the first five as it suits their hour, the others like their vein on the map.
 export const branches = [
   { from: 1, hour: 0 },
   { from: 5, hour: 1 },

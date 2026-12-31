@@ -1,7 +1,7 @@
 import { both, ring, polar, times, plate, drop, stairs, spark } from './motifs.js'
 
-// The large pieces of the second five branches: what happens on that branch, seen by the knife. They keep to the
-// same room as the pieces of the hours.
+// The large pieces of the second five branches: what happens on that branch, seen by the knife. They keep to
+// the same room as the pieces of the hours.
 const turn = Math.PI * 2
 const up = -Math.PI / 2
 const fine = (value, least = 0.55) => Math.max(least, value)
@@ -9,8 +9,8 @@ const fine = (value, least = 0.55) => Math.max(least, value)
 const mirror = (cut, side) => cut.at(0, 0, side > 0 ? 0 : Math.PI, 1, side)
 const diamond = [-1, 0, 0, -1, 1, 0, 0, 1]
 
-// A fish that is bent like a bow and swims clockwise. `way` runs from its gill to the root of its tail, `aside`
-// inwards, where its belly is.
+// A fish that is bent like a bow and swims clockwise. `way` runs from its gill to the root of its tail,
+// `aside` inwards, where its belly is.
 function fish(cut, room, { bow, from, sweep, girth, rows, fins }) {
   const place = (way, aside) => polar(bow * room - aside, from - sweep * way)
   const spine = (way) => cut.at(...place(way, 0), from - sweep * way - up)

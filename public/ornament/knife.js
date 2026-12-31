@@ -103,8 +103,8 @@ export function knife(open, stay, place, depth) {
         depth,
       )
     },
-    // The same knife on a ring around the origin. It begins at the top and goes on clockwise, and the inner side
-    // of the ring is the right-hand side.
+    // The same knife on a ring around the origin. It begins at the top and goes on clockwise, and the inner
+    // side of the ring is the right-hand side.
     bow(radius) {
       const bend = (along, aside) => {
         const [across, down] = [Math.sin(along / radius), -Math.cos(along / radius)]

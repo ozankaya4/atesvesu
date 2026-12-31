@@ -191,7 +191,7 @@ function thickness(left, top, { cover, width, height }) {
   }
   return least
 }
-// Whether the right half of a shape is the mirror image of the left one. What is `nearly` at the axis lies on it.
+// Whether the right half of a shape mirrors the left one. What is `nearly` on the axis counts as on it.
 const nearly = 4
 function mirrored(cover, width, height) {
   for (let row = 0; row < height; row += 3)
@@ -252,8 +252,8 @@ export function arrange({ cover, width, height }, seams, covered) {
   }
 }
 
-// A running ornament: branches that grow from their root to their bloom, with black hide between them. Small cuts
-// need more of it. No two branches are of one length.
+// A running ornament: branches that grow from their root to their bloom, with black hide between them. Small
+// cuts need more of it. No two branches are of one length.
 const swell = (value) => value * value * (3 - 2 * value)
 function run(cut, family, length, half, seed) {
   const bloom = half * family.tip
@@ -281,9 +281,9 @@ function run(cut, family, length, half, seed) {
     family.bloom(cut.still(stop - bloom * 0.45, bloom * 0.63).at(-bloom * 0.55, 0), bloom, branch)
   })
 }
-// A thin band has one figure and nothing else, and so has a very short one. A short one has half a scroll. On all
-// others two runs part from a knot that lies nearer to one end, and they stop where it suits them: every place
-// has its own measures. Only what lies across the axis of a level is the same on both sides.
+// A thin band has one figure and nothing else, and so has a very short one. A short one has half a scroll. On
+// all others two runs part from a knot that lies nearer to one end, and they stop where it suits them: every
+// place has its own measures. Only what lies across the axis of a level is the same on both sides.
 function band(cut, family, { length, half, free, thin, even, seed }) {
   if (half < 3.6 || length < half * 2) return
   const measure = (salt, low, high) => low + (high - low) * chance(seed * 70, salt)
