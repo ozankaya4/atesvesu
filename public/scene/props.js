@@ -499,7 +499,7 @@ const leaf = (role, side) =>
     // Its outer edge disappears in the frame, whose arch it follows.
     pen.clip(shape('M-27 1 L-27 -43 C-27 -58 -14 -64 0 -75.4 C14 -64 27 -58 27 -43 L27 1Z'))
     hide(pen, plate(side < 0 ? -27 : 0, -80, 27, 82), 0)
-    const { sheet, ...room } = sign(role, side)
+    const { sheet, ...room } = sign(role)
     pen.drawImage(sheet, room.left, room.top, room.width, room.height)
     pen.fillStyle = ink
     pen.fillRect(side < 0 ? -0.9 : 0, -76, 0.9, 77)

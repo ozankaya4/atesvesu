@@ -41,55 +41,43 @@ const wave = (art, spine, width, slits) =>
 const small = (art, spine, width, look) =>
   art.hide(leaf(spine, width, { weight: 0.6, ...look }), { depth: 0.1, to: 0, pool: 0.3 })
 const signs = [
-  [
-    (art) => {
-      lick(art, '-7.4,-9.4 -4.6,-19 -7.2,-29 -4.2,-39.6', 5.8, [])
-      tongue(art, '-8.4,-7.6 -17.2,-18 -14.8,-33 -9.8,-42 -13.8,-56.4', 13.8, [[0.1, 0.22, 0.64]])
-      small(art, '-6.8,-52 -4.6,-56 -5.2,-61', 3, { root: 0.1, peak: 0.4, sharp: 1 })
-      art.pin(-8.2, -9.2, 3)
-    },
-    (art) => {
-      lick(art, '9,-9.4 18.6,-16 20.6,-28 16.6,-37.6 20.4,-50', 8.4, [[0.14, 0.38, 0.72]])
-      tongue(art, '7,-8.6 11.8,-21 8.4,-39 3.8,-53 6.8,-68.4', 14.2, [
-        [0.22, 0.18, 0.6],
-        [-0.38, 0.28, 0.5],
-      ])
-      art.pin(8, -10.4, 3.2)
-    },
-  ],
-  [
-    (art) => {
-      wave(art, '-8,-14.6 -12.4,-19 -11.8,-25 -7.8,-25.4 -6.8,-22', 4.4, [])
-      wave(art, '-4,-5.4 -14,-8.6 -19.4,-19 -17,-32 -9.4,-35.6 -5.4,-28.6', 11, [
-        [0.24, 0.2, 0.68],
-        [-0.26, 0.28, 0.52],
-      ])
-      small(art, '-9.4,-54 -8.6,-50 -6.6,-46', 4.2, { root: 0, peak: 0.68, sharp: 0.5 })
-      art.pin(-6.8, -7, 2.7)
-    },
-    (art) => {
-      wave(art, '6.4,-20 12,-27 11.6,-37 6.6,-38.6 4.4,-33', 6.4, [[0, 0.24, 0.66]])
-      wave(art, '4.6,-5.4 15.4,-12 19,-32 15.4,-51 7,-55.6 3.4,-45', 14, [
-        [0.36, 0.18, 0.7],
-        [0, 0.22, 0.62],
-        [-0.36, 0.28, 0.48],
-      ])
-      art.pin(7.6, -7.6, 3)
-    },
-  ],
-].map((leaves) => leaves.map((draw) => piece([0, 0], draw)))
+  (art) => {
+    lick(art, '-7.4,-9.4 -4.6,-19 -7.2,-29 -4.2,-39.6', 5.8, [])
+    tongue(art, '-8.4,-7.6 -17.2,-18 -14.8,-33 -9.8,-42 -13.8,-56.4', 13.8, [[0.1, 0.22, 0.64]])
+    small(art, '-6.8,-52 -4.6,-56 -5.2,-61', 3, { root: 0.1, peak: 0.4, sharp: 1 })
+    art.pin(-8.2, -9.2, 3)
+    lick(art, '9,-9.4 18.6,-16 20.6,-28 16.6,-37.6 20.4,-50', 8.4, [[0.14, 0.38, 0.72]])
+    tongue(art, '7,-8.6 11.8,-21 8.4,-39 3.8,-53 6.8,-68.4', 14.2, [
+      [0.22, 0.18, 0.6],
+      [-0.38, 0.28, 0.5],
+    ])
+    art.pin(8, -10.4, 3.2)
+  },
+  (art) => {
+    wave(art, '-8,-14.6 -12.4,-19 -11.8,-25 -7.8,-25.4 -6.8,-22', 4.4, [])
+    wave(art, '-4,-5.4 -14,-8.6 -19.4,-19 -17,-32 -9.4,-35.6 -5.4,-28.6', 11, [
+      [0.24, 0.2, 0.68],
+      [-0.26, 0.28, 0.52],
+    ])
+    small(art, '-9.4,-54 -8.6,-50 -6.6,-46', 4.2, { root: 0, peak: 0.68, sharp: 0.5 })
+    art.pin(-6.8, -7, 2.7)
+    wave(art, '6.4,-20 12,-27 11.6,-37 6.6,-38.6 4.4,-33', 6.4, [[0, 0.24, 0.66]])
+    wave(art, '4.6,-5.4 15.4,-12 19,-32 15.4,-51 7,-55.6 3.4,-45', 14, [
+      [0.36, 0.18, 0.7],
+      [0, 0.22, 0.62],
+      [-0.36, 0.28, 0.48],
+    ])
+    art.pin(7.6, -7.6, 3)
+  },
+].map((draw) => piece([0, 0], draw))
 
 let baked = {}
 letGoOnReturn(() => (baked = {}))
-// The sign on the left leaf (side -1) or on the right one, as a sheet that is ready to be placed.
-export function sign(role, side) {
+// The sign of a door as a sheet that is ready to be placed, with the plain marks that the puppets have in a level.
+// No form crosses the seam, so each leaf takes its half.
+export function sign(role) {
   const { density } = grid
-  return (baked[[role, side, density]] ||= bake(
-    signs[role][side < 0 ? 0 : 1],
-    density * 2,
-    ['fire', 'water'][role],
-    density > 1.5,
-  ))
+  return (baked[[role, density]] ||= bake(signs[role], density * 2, ['fire', 'water'][role], false))
 }
 
 // The openings of the frame climb both posts and meet at its point: tongues that grow on the way up, or the same
