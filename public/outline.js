@@ -1,0 +1,306 @@
+// Turns the stone of a level into one sheet of leather: its true outline, however many blocks and ramps it is
+// made of, and how deep every point lies inside it. The ornament follows from these two.
+export const sceneWidth = 1200
+export const sceneHeight = 680
+
+// The coverage of every pixel by whatever is painted, from 0 to 255.
+export function coverage(width, height, paint) {
+  const board = document.createElement('canvas')
+  board.width = width
+  board.height = height
+  const pen = board.getContext('2d', { willReadFrequently: true })
+  pen.fillStyle = pen.strokeStyle = '#000'
+  paint(pen)
+  const { data } = pen.getImageData(0, 0, width, height)
+  const cover = new Uint8Array(width * height)
+  for (let cell = 0; cell < cover.length; cell++) cover[cell] = data[cell * 4 + 3]
+  board.width = board.height = 0
+  return cover
+}
+
+// How far the hollow of a pool reaches into the stone.
+export const basinDepth = 17
+export function tracePool(brush, { left, top, width, depth = basinDepth }) {
+  const right = left + width
+  const foot = top + depth
+  const round = Math.min(9, width / 2)
+  brush.moveTo(left, top - 40)
+  brush.lineTo(right, top - 40)
+  brush.lineTo(right, foot - round)
+  brush.quadraticCurveTo(right, foot, right - round, foot)
+  brush.lineTo(left + round, foot)
+  brush.quadraticCurveTo(left, foot, left, foot - round)
+  brush.closePath()
+}
+
+export function paintStone(pen, level, hollows) {
+  pen.beginPath()
+  for (const { left, top, width, depth } of level.floors) pen.rect(left, top, width, depth)
+  pen.fill()
+  for (const { left, top, width, end, ceiling } of level.ramps || []) {
+    const base = ceiling ? Math.min(top, end) : Math.max(top, end)
+    pen.beginPath()
+    pen.moveTo(left, top)
+    pen.lineTo(left + width, end)
+    pen.lineTo(left + width, base)
+    pen.lineTo(left, base)
+    pen.closePath()
+    pen.fill()
+    // Neighbours that meet in a slanting line leave a hair of light between them.
+    pen.lineWidth = 0.6
+    pen.stroke()
+  }
+  pen.globalCompositeOperation = 'destination-out'
+  for (const hollow of hollows) {
+    pen.beginPath()
+    pen.rect(hollow.left, hollow.top - 6, hollow.width, 6)
+    tracePool(pen, hollow)
+    pen.save()
+    pen.beginPath()
+    pen.rect(hollow.left, hollow.top - 1, hollow.width, (hollow.depth || basinDepth) + 1)
+    pen.clip()
+    pen.beginPath()
+    tracePool(pen, hollow)
+    pen.fill()
+    pen.restore()
+  }
+  pen.globalCompositeOperation = 'source-over'
+}
+
+// Marching squares over the coverage of the pixels, so straight edges come out where they really are. Every loop
+// runs with the stone on its left-hand side. Beyond the scene the stone goes on as it is at the border.
+export function traceLoops(cover, width, height) {
+  const at = (column, row) =>
+    cover[Math.max(0, Math.min(height - 1, row)) * width + Math.max(0, Math.min(width - 1, column))]
+  const level = 127.5
+  // The outer frame lies a little outside the scene and closes the shapes there.
+  const from = -3
+  const sample = (column, row) =>
+    column <= from || row <= from || column >= width + 2 || row >= height + 2 ? 0 : at(column, row)
+  // Every crossing lies on one edge between two pixels and is named after that edge.
+  const next = new Map()
+  const link = (start, goal) => next.set(start[2], { start, goal: goal[2] })
+  const across = (column, row) => (row + 9) * 4096 + (column + 9) * 2
+  const down = (column, row) => across(column, row) + 1
+  const share = (one, other) => (level - one) / (other - one)
+  for (let row = from; row < height + 2; row++) {
+    const inner = row >= 0 && row < height - 1
+    const base = row * width
+    for (let column = from; column < width + 2; column++) {
+      let upperLeft, upperRight, lowerLeft, lowerRight
+      if (inner && column >= 0 && column < width - 1) {
+        const cell = base + column
+        upperLeft = cover[cell]
+        upperRight = cover[cell + 1]
+        lowerLeft = cover[cell + width]
+        lowerRight = cover[cell + width + 1]
+      } else {
+        upperLeft = sample(column, row)
+        upperRight = sample(column + 1, row)
+        lowerLeft = sample(column, row + 1)
+        lowerRight = sample(column + 1, row + 1)
+      }
+      const kind =
+        (upperLeft > level ? 8 : 0) |
+        (upperRight > level ? 4 : 0) |
+        (lowerRight > level ? 2 : 0) |
+        (lowerLeft > level ? 1 : 0)
+      if (!kind || kind === 15) continue
+      // The middles of the pixels are the corners of the squares.
+      const left = column + 0.5
+      const top = row + 0.5
+      const above = [left + share(upperLeft, upperRight), top, across(column, row)]
+      const right = [left + 1, top + share(upperRight, lowerRight), down(column + 1, row)]
+      const below = [left + share(lowerLeft, lowerRight), top + 1, across(column, row + 1)]
+      const before = [left, top + share(upperLeft, lowerLeft), down(column, row)]
+      if (kind === 1) link(below, before)
+      else if (kind === 2) link(right, below)
+      else if (kind === 3) link(right, before)
+      else if (kind === 4) link(above, right)
+      else if (kind === 5) (link(above, before), link(below, right))
+      else if (kind === 6) link(above, below)
+      else if (kind === 7) link(above, before)
+      else if (kind === 8) link(before, above)
+      else if (kind === 9) link(below, above)
+      else if (kind === 10) (link(before, below), link(right, above))
+      else if (kind === 11) link(right, above)
+      else if (kind === 12) link(before, right)
+      else if (kind === 13) link(below, right)
+      else if (kind === 14) link(before, below)
+    }
+  }
+  const loops = []
+  for (const first of next.keys()) {
+    const loop = []
+    let place = first
+    while (next.has(place)) {
+      const { start, goal } = next.get(place)
+      next.delete(place)
+      loop.push([start[0], start[1]])
+      place = goal
+    }
+    if (loop.length > 8) loops.push(loop)
+  }
+  return loops
+}
+
+// Keeps only the points where the outline really turns.
+export function simplify(loop, slack) {
+  const distance = (point, one, other) => {
+    const across = other[0] - one[0]
+    const down = other[1] - one[1]
+    const length = Math.hypot(across, down)
+    if (!length) return Math.hypot(point[0] - one[0], point[1] - one[1])
+    return Math.abs((point[0] - one[0]) * down - (point[1] - one[1]) * across) / length
+  }
+  const keep = new Uint8Array(loop.length)
+  // Start at a corner: the point farthest from the first one, and the one farthest from that.
+  const farthest = (from) =>
+    loop.reduce(
+      (best, point, index) => {
+        const reach = Math.hypot(point[0] - loop[from][0], point[1] - loop[from][1])
+        return reach > best[0] ? [reach, index] : best
+      },
+      [-1, 0],
+    )[1]
+  const one = farthest(0)
+  const other = farthest(one)
+  const [low, high] = one < other ? [one, other] : [other, one]
+  keep[low] = keep[high] = 1
+  const spans = [
+    [low, high],
+    [high, low + loop.length],
+  ]
+  while (spans.length) {
+    const [start, stop] = spans.pop()
+    let worst = slack
+    let place = -1
+    for (let index = start + 1; index < stop; index++) {
+      const gap = distance(loop[index % loop.length], loop[start % loop.length], loop[stop % loop.length])
+      if (gap > worst) {
+        worst = gap
+        place = index
+      }
+    }
+    if (place < 0) continue
+    keep[place % loop.length] = 1
+    spans.push([start, place], [place, stop])
+  }
+  return loop.filter((point, index) => keep[index])
+}
+
+// The squared distance to the nearest open point, along one line at a time.
+const infinity = 1e12
+function spread(values, count, result, parabolas, borders) {
+  let last = -1
+  for (let place = 0; place < count; place++) {
+    if (values[place] >= infinity) continue
+    let border = -infinity
+    while (last >= 0) {
+      const rival = parabolas[last]
+      border = (values[place] + place * place - values[rival] - rival * rival) / (2 * place - 2 * rival)
+      if (border > borders[last]) break
+      last--
+      border = -infinity
+    }
+    last++
+    parabolas[last] = place
+    borders[last] = border
+  }
+  if (last < 0) {
+    result.fill(infinity, 0, count)
+    return
+  }
+  let current = 0
+  for (let place = 0; place < count; place++) {
+    while (current < last && borders[current + 1] < place) current++
+    result[place] = (place - parabolas[current]) ** 2 + values[parabolas[current]]
+  }
+}
+export function depths(cover, width, height) {
+  const cells = width * height
+  const field = new Float64Array(cells)
+  for (let cell = 0; cell < cells; cell++) field[cell] = cover[cell] > 127 ? infinity : 0
+  const longest = Math.max(width, height)
+  const line = new Float64Array(longest)
+  const result = new Float64Array(longest)
+  const parabolas = new Int32Array(longest)
+  const borders = new Float64Array(longest + 1)
+  for (let column = 0; column < width; column++) {
+    for (let row = 0; row < height; row++) line[row] = field[row * width + column]
+    spread(line, height, result, parabolas, borders)
+    for (let row = 0; row < height; row++) field[row * width + column] = result[row]
+  }
+  const depth = new Float32Array(cells)
+  for (let row = 0; row < height; row++) {
+    const base = row * width
+    for (let column = 0; column < width; column++) line[column] = field[base + column]
+    spread(line, width, result, parabolas, borders)
+    for (let column = 0; column < width; column++)
+      depth[base + column] = Math.min(99, Math.sqrt(result[column]))
+  }
+  return depth
+}
+
+// Pieces that miss each other by a hair leave a slit no knife would cut. It is closed, and so is every hole too
+// small for anything to fit in.
+const slit = 3
+const smallest = 170
+function closeSlits(cover, width, height) {
+  for (const [lines, length, between, along] of [
+    [height, width, width, 1],
+    [width, height, 1, width],
+  ])
+    for (let line = 0; line < lines; line++) {
+      let last = -slit - 2
+      for (let place = 0; place < length; place++) {
+        if (cover[line * between + place * along] < 128) continue
+        if (place - last > 1 && place - last <= slit + 1)
+          for (let gap = last + 1; gap < place; gap++) cover[line * between + gap * along] = 255
+        last = place
+      }
+    }
+}
+// Twice the area inside a loop, negative for a hole.
+const sweep = (loop) =>
+  loop.reduce((sum, [left, top], index) => {
+    const [nextLeft, nextTop] = loop[(index + 1) % loop.length]
+    return sum + nextLeft * top - left * nextTop
+  }, 0)
+function closeHoles(cover, width, height, loops) {
+  return loops.filter((loop) => {
+    const area = sweep(loop) / 2
+    if (area > 0 || area < -smallest) return true
+    const lefts = loop.map(([left]) => left)
+    const tops = loop.map(([, top]) => top)
+    const board = [Math.min(...lefts), Math.max(...lefts), Math.min(...tops), Math.max(...tops)].map(
+      Math.round,
+    )
+    for (let row = Math.max(0, board[2] - 1); row <= Math.min(height - 1, board[3]); row++)
+      for (let column = Math.max(0, board[0] - 1); column <= Math.min(width - 1, board[1]); column++) {
+        const inside = loop.reduce((odd, [left, top], index) => {
+          const [nextLeft, nextTop] = loop[(index + 1) % loop.length]
+          const crosses =
+            top > row + 0.5 !== nextTop > row + 0.5 &&
+            column + 0.5 < left + ((row + 0.5 - top) / (nextTop - top)) * (nextLeft - left)
+          return crosses ? !odd : odd
+        }, false)
+        if (inside) cover[row * width + column] = 255
+      }
+    return false
+  })
+}
+export function survey(width, height, paint, slack = 0.42) {
+  const cover = coverage(width, height, paint)
+  closeSlits(cover, width, height)
+  const loops = closeHoles(cover, width, height, traceLoops(cover, width, height))
+  return { cover, loops: loops.map((loop) => simplify(loop, slack)), width, height }
+}
+
+export const insideOf =
+  ({ cover, width, height }) =>
+  (left, top) => {
+    const column = Math.max(0, Math.min(width - 1, Math.floor(left)))
+    const row = Math.max(0, Math.min(height - 1, Math.floor(top)))
+    return cover[row * width + column] > 127
+  }
