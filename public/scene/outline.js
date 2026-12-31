@@ -4,7 +4,7 @@ export const sceneWidth = 1200
 export const sceneHeight = 680
 
 // The coverage of every pixel by whatever is painted, from 0 to 255.
-export function coverage(width, height, paint) {
+function coverage(width, height, paint) {
   const board = document.createElement('canvas')
   board.width = width
   board.height = height
@@ -20,7 +20,7 @@ export function coverage(width, height, paint) {
 
 // How far the hollow of a pool reaches into the stone.
 export const basinDepth = 17
-export function tracePool(brush, { left, top, width, depth = basinDepth }) {
+function tracePool(brush, { left, top, width, depth = basinDepth }) {
   const right = left + width
   const foot = top + depth
   const round = Math.min(9, width / 2)
@@ -33,17 +33,58 @@ export function tracePool(brush, { left, top, width, depth = basinDepth }) {
   brush.closePath()
 }
 
+// The ramps as triangles for the picture. Where an end misses a corner of the stone by a little, or the square
+// corner of a ramp looks out behind the ramp on the other side of its beam, a barb would stay in the outline.
+const barb = 5
+function wedges({ floors, ramps = [] }) {
+  const square = ({ one, other, ceiling }) =>
+    ceiling
+      ? [one[1] > other[1] ? one[0] : other[0], Math.min(one[1], other[1])]
+      : [one[1] < other[1] ? one[0] : other[0], Math.max(one[1], other[1])]
+  const drawn = ramps.map(({ left, top, width, end, ceiling }) => ({
+    one: [left, top],
+    other: [left + width, end],
+    ceiling: Boolean(ceiling),
+  }))
+  // The corners that a ramp can meet: those of the floors, and those of the ramps on the other side.
+  const corners = [
+    ...floors.flatMap(({ left, top, width, depth }) =>
+      [left, left + width].flatMap((side) => [
+        { place: [side, top], ceiling: false },
+        { place: [side, top + depth], ceiling: true },
+      ]),
+    ),
+    ...drawn.map((ramp) => ({ place: square(ramp), ceiling: !ramp.ceiling })),
+  ]
+  const rests = (ceiling, [across, down]) =>
+    floors.some(
+      ({ left, top, width, depth }) =>
+        down === (ceiling ? top + depth : top) && across >= left && across <= left + width,
+    )
+  const meet = (ceiling, end) => {
+    if (rests(ceiling, end)) return end
+    const gap = ({ place }) => Math.hypot(place[0] - end[0], place[1] - end[1])
+    const near = corners.filter((corner) => corner.ceiling === ceiling && gap(corner) < barb)
+    return near.length ? near.reduce((best, corner) => (gap(corner) < gap(best) ? corner : best)).place : end
+  }
+  for (const ramp of drawn) for (const end of ['one', 'other']) ramp[end] = meet(ramp.ceiling, ramp[end])
+  return drawn.map((ramp) => {
+    const [across, down] = square(ramp)
+    const heights = drawn
+      .filter(({ one, other, ceiling }) => ceiling !== ramp.ceiling && one[0] <= across && other[0] >= across)
+      .map(({ one, other }) => one[1] + ((across - one[0]) / (other[0] - one[0])) * (other[1] - one[1]))
+    const out = (height) => (ramp.ceiling ? height - down : down - height)
+    const cover = heights.find((height) => out(height) > 0 && out(height) < barb)
+    return [ramp.one, ramp.other, [across, cover ?? down]]
+  })
+}
 export function paintStone(pen, level, hollows) {
   pen.beginPath()
   for (const { left, top, width, depth } of level.floors) pen.rect(left, top, width, depth)
   pen.fill()
-  for (const { left, top, width, end, ceiling } of level.ramps || []) {
-    const base = ceiling ? Math.min(top, end) : Math.max(top, end)
+  for (const wedge of wedges(level)) {
     pen.beginPath()
-    pen.moveTo(left, top)
-    pen.lineTo(left + width, end)
-    pen.lineTo(left + width, base)
-    pen.lineTo(left, base)
+    for (const corner of wedge) pen.lineTo(...corner)
     pen.closePath()
     pen.fill()
     // Neighbours that meet in a slanting line leave a hair of light between them.
@@ -69,7 +110,7 @@ export function paintStone(pen, level, hollows) {
 
 // Marching squares over the coverage of the pixels, so straight edges come out where they really are. Every loop
 // runs with the stone on its left-hand side. Beyond the scene the stone goes on as it is at the border.
-export function traceLoops(cover, width, height) {
+function traceLoops(cover, width, height) {
   const at = (column, row) =>
     cover[Math.max(0, Math.min(height - 1, row)) * width + Math.max(0, Math.min(width - 1, column))]
   const level = 127.5
@@ -145,7 +186,8 @@ export function traceLoops(cover, width, height) {
 }
 
 // Keeps only the points where the outline really turns.
-export function simplify(loop, slack) {
+const slack = 0.42
+function simplify(loop) {
   const distance = (point, one, other) => {
     const across = other[0] - one[0]
     const down = other[1] - one[1]
@@ -284,11 +326,11 @@ function closeHoles(cover, width, height, loops) {
     return false
   })
 }
-export function survey(width, height, paint, slack = 0.42) {
+export function survey(width, height, paint) {
   const cover = coverage(width, height, paint)
   closeSlits(cover, width, height)
   const loops = closeHoles(cover, width, height, traceLoops(cover, width, height))
-  return { cover, loops: loops.map((loop) => simplify(loop, slack)), width, height }
+  return { cover, loops: loops.map(simplify), width, height }
 }
 
 export const insideOf =
