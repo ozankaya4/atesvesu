@@ -103,6 +103,15 @@ export function knife(open, stay, place, depth) {
         depth,
       )
     },
+    // The same knife on a ring around the origin. It begins at the top and goes on clockwise, and the inner side
+    // of the ring is the right-hand side.
+    bow(radius) {
+      const bend = (along, aside) => {
+        const [across, down] = [Math.sin(along / radius), -Math.cos(along / radius)]
+        return place(across * (radius - aside), down * (radius - aside))
+      }
+      return knife(open, stay, bend, depth)
+    },
     // The same knife at one place of a bent drawing, for a figure that must not be bent itself. It becomes
     // smaller where the hide has no room for `reach` to every side.
     still(along, reach) {

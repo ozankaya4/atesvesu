@@ -4,6 +4,7 @@ import { skeleton } from './skeleton.js'
 import { knife } from './knife.js'
 import { families, joint as jointPiece } from './families.js'
 import { centres } from './centres.js'
+import { both } from './motifs.js'
 
 // What the knife takes out of the leather: a line of stitches under every edge that carries feet, a running
 // ornament along the bands, a piece for every joint and one large figure for every block. The rest is black.
@@ -104,15 +105,15 @@ export function stitches(sheet, housings) {
 }
 
 // Slanting stitches along the seams, evenly spread from end to end.
-function sew(cut, seams) {
+function sew(cut, seams, stitch) {
   for (const seam of seams) {
     const count = Math.max(1, Math.round(seam.length / 9.4))
     for (let index = 0; index < count; index++) {
       const middle = ((index + 0.5) * seam.length) / count
       const [left, top] = seam[Math.max(0, Math.round(middle - 3.2))]
       const [right, foot] = seam[Math.min(seam.length - 1, Math.round(middle + 3.2))]
-      const stitch = cut.at((left + right) / 2, (top + foot) / 2, Math.atan2(foot - top, right - left) - 0.24)
-      stitch.blade([-3.5, 0, -1.4, 0, 1.4, 0, 3.5, 0], 1.25)
+      const slant = Math.atan2(foot - top, right - left) - 0.24
+      stitch(cut.at((left + right) / 2, (top + foot) / 2, slant))
     }
   }
 }
@@ -262,7 +263,8 @@ function run(cut, family, length, half, seed) {
     for (let index = 0; index < beats; index++) {
       const way = (index + 0.35) / Math.max(1, beats * 0.75)
       const ripe = beats * family.pitch < 10 ? 0.7 + (0.3 * (index + 1)) / beats : swell(Math.min(1, way))
-      const beat = cut.at(start + index * pitch, 0, 0, 1, (index + branch) % 2 ? 1 : -1)
+      const flip = family.steady || (index + branch) % 2 ? 1 : -1
+      const beat = cut.at(start + index * pitch, 0, 0, 1, flip)
       family.beat(beat, { pitch, half, ripe, index, bold, last: index === beats - 1 })
     }
     family.bloom(cut.still(stop - bloom * 0.45, bloom * 0.63).at(-bloom * 0.55, 0), bloom, branch)
@@ -310,6 +312,27 @@ function band(cut, family, { length, half, free, thin, even, seed }) {
   )
 }
 
+// Where a block is much larger than its piece, the running ornament of the family goes around it: up on both
+// sides, from a knot at the foot.
+function wreath(cut, family, { left, top, radius, reach }) {
+  const [inner, outer] = [reach * 1.12 + 7, radius - 7]
+  const half = Math.min((outer - inner) / 2, 9)
+  if (half < 5) return
+  const bow = inner + half + (outer - inner - 2 * half) * 0.4
+  const ring = cut.at(0, 0, Math.PI).bow(bow)
+  const seed = chance(left, top)
+  family.knot(ring.still(0, half), half)
+  both((side) =>
+    run(
+      ring.at(side * half * 1.5, 0, 0, 1, 1).at(0, 0, side > 0 ? 0 : Math.PI, 1, side),
+      family,
+      Math.PI * bow * 0.82,
+      half,
+      seed,
+    ),
+  )
+}
+
 // The figures at the joints. The blocks come first and the largest leads. A joint close to a centrepiece
 // stays black, and so does one that nearly touches a more important joint.
 function cutJoints({ at, joints, middle }, knifeFor, family, pieces) {
@@ -321,14 +344,23 @@ function cutJoints({ at, joints, middle }, knifeFor, family, pieces) {
       const { left, top, radius, block, arms } = joint
       const crowds = (other) =>
         Math.hypot(other.left - left, other.top - top) < other.reach + (other.block ? 48 : 18)
-      const room = block ? Math.min(54, radius * 0.82, radius - 5.5) : Math.min(13, radius - spare)
+      const room = block
+        ? Math.min(family.largest || 54, radius * 0.82, radius - 5.5)
+        : Math.min(13, radius - spare)
       joint.reach = room < 4 || (!block && taken.some(crowds)) ? 0 : room
       if (!joint.reach) return
       taken.push(joint)
       const cut = knifeFor([[left, top]]).at(left, top)
       // Neighbours in size get different pieces, and all of them turn to the middle of the stage.
       const facing = left > middle + nearly ? cut.at(0, 0, Math.PI, 1, -1) : cut
-      if (block) return pieces[index % pieces.length](facing, room, joint)
+      if (block) {
+        pieces[index % pieces.length](facing, room, joint)
+        return wreath(
+          knifeFor([[left, top]], (across, down) => [left + across, top + down], at),
+          family,
+          joint,
+        )
+      }
       // How far a petal can reach in a direction, `most` at the longest.
       const clear = (angle, most) => {
         const [across, down] = [Math.cos(angle), Math.sin(angle)]
@@ -408,7 +440,7 @@ export function carve(open, stay, figures, seams, name) {
     const paths = central ? [open, stay] : points[0][0] < axis ? half : nowhere
     return knife(...paths, (along, aside) => hand(...place(along, aside)), depth)
   }
-  sew(knife(open, stay, hand), seams)
+  sew(knife(open, stay, hand), seams, family.stitch)
   cutJoints(figures, knifeFor, family, centres[name])
   cutBands(figures, knifeFor, family)
   for (const { left, top, radius, heading } of scraps) {

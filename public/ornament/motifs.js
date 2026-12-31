@@ -8,6 +8,13 @@ export function ring(cut, count, paint, shift = 0) {
 export const times = (points, long, high = long) =>
   points.map((value, index) => value * (index % 2 ? high : long))
 export const polar = (radius, angle) => [radius * Math.cos(angle), radius * Math.sin(angle)]
+// A polygon from corners in a row, across and down by turns, drawn one unit large.
+export function plate(cut, corners, size, side = 1) {
+  const points = []
+  for (let index = 0; index < corners.length; index += 2)
+    points.push([corners[index] * size, corners[index + 1] * size * side])
+  cut.facet(points)
+}
 // Openings thinner than this look like scratches.
 const thin = (value, least = 0.5) => Math.max(least, value)
 
@@ -85,4 +92,17 @@ export function saz(cut, size, side = 1) {
   if (size < 14) return
   const rib = times([-0.1, 0.1, 0.24, -0.22, 0.5, -0.33, 0.74, -0.24], size)
   leaf.leave().blade(rib, size * 0.07, size * 0.03, size * 0.035, size * 0.012)
+}
+// Pointed at its root and round at its end. The eye of hide inside hangs on the point.
+export function drop(cut, size, wide, { bend = 0, eye = 0 } = {}) {
+  cut.blade(times([0, 0, 0.36, bend, 1.02, 0, 1, 0], size), wide * 0.2, wide)
+  if (eye) cut.leave().blade(times([-0.04, 0, 0.3, bend * 0.9, 0.84, 0, 0.82, 0], size), 0.35, wide * eye)
+}
+// A stair of three steps on both sides, `wide` at its foot: no loom weaves a slanting line.
+export function stairs(cut, left, foot, wide, high) {
+  const side = (sign) =>
+    [1, 0.67, 0.34].flatMap((share, step) =>
+      [step, step + 1].map((level) => [left + sign * wide * share, foot - (high * level) / 3]),
+    )
+  cut.facet([...side(-1), ...side(1).reverse()])
 }

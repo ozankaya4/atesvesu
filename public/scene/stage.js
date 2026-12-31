@@ -141,7 +141,7 @@ export const branchOf = (id) =>
     branches.findLastIndex(({ from }) => from <= id),
   )
 export const hourOf = (id) => moods[branches[branchOf(id)].hour]
-const cutOf = (id) => hourOf(id).name
+const cutOf = (id) => branches[branchOf(id)].cut || hourOf(id).name
 // A shadow takes away a share of the light, however much there is. So the scenery is multiplied into the cloth.
 export function layScenery(pen, picture, width = sceneWidth, height = sceneHeight) {
   // It fills the place, whatever the shape of that is.

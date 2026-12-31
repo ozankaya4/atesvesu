@@ -1,5 +1,6 @@
-import { both, times, tulip, carnation, rosette, whirl } from './motifs.js'
+import { both, times, plate, tulip, carnation, rosette, whirl } from './motifs.js'
 import { moon, star, octagram, spark, balls, flame } from './motifs.js'
+import { tales } from './tales.js'
 
 const turn = Math.PI * 2
 // Pointed at both ends, from `near` to `long`, and widest at `belly`.
@@ -15,12 +16,12 @@ const kite = (cut, long, near, belly, wide) =>
 
 // Five hours, five families of figures, one hand. Every family has a `beat`, the step that repeats along a
 // band, a `bloom` in which a stretch ends, a `knot` from which two stretches part, a `petal` and an `arm` for
-// the joints. `lap` is the angle that an arm needs on either side. What is `even` is geometry and always
-// comes with its mirror image. `ripe` grows from 0 to 1 along a stretch: it springs up bare and becomes rich.
+// the joints. `lap` is the angle that an arm needs on either side. `ripe` grows from 0 to 1 along a stretch: it springs up bare and becomes rich.
 // `bold` makes small cuts wider.
 export const families = {
   // A vine: in every bay of the swinging stem a leaf curls the way the stem bends.
   lamp: {
+    stitch: (cut) => cut.blade([-3.5, 0, -1.4, 0, 1.4, 0, 3.5, 0], 1.25),
     pitch: 3,
     tip: 1.8,
     lap: 0.85,
@@ -47,6 +48,7 @@ export const families = {
   },
   // Clouds that drift by, with stars in the gaps between them.
   moon: {
+    stitch: (cut) => cut.blade([-3.5, 0.3, -1.3, -0.7, 1.3, 0.7, 3.5, -0.3], 1.25),
     pitch: 4.4,
     tip: 1.9,
     lap: 0.4,
@@ -72,6 +74,7 @@ export const families = {
   },
   // A stem with leaves on both sides that ends in a carnation or a tulip.
   dawn: {
+    stitch: (cut) => cut.blade([-3.5, 0, -1.2, 0, 1.8, 0, 3.5, 0], 1, 1.5),
     pitch: 2.1,
     tip: 1.75,
     lap: 0.35,
@@ -93,7 +96,7 @@ export const families = {
   },
   // Strapwork: two straight straps that cross over and under each other, with a star in every opening.
   dusk: {
-    even: true,
+    stitch: (cut) => plate(cut, [-3.6, 0, 0, -1.2, 3.6, 0, 0, 1.2], 1),
     pitch: 2.1,
     tip: 2,
     lap: 0.62,
@@ -125,6 +128,7 @@ export const families = {
   },
   // Tiger stripes and three balls.
   ember: {
+    stitch: (cut) => cut.blade([-3.5, 0.5, -1.4, -0.35, 1.4, -0.35, 3.5, 0.2], 1.5, 1),
     pitch: 4.3,
     tip: 2,
     lap: 0.45,
@@ -140,6 +144,7 @@ export const families = {
       cut.blade(times([0.3, 0, 0.52, -0.26, 0.74, 0.2, 1, 0], long), long * 0.12, long * 0.1),
     arm: (cut, room) => flame(cut.at(room * 0.36, 0), room * 0.7),
   },
+  ...tales,
 }
 
 // The openings between the arms of a joint.
