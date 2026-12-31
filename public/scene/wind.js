@@ -3,7 +3,7 @@ import { piece, petal } from './leather.js'
 
 // The wind of a fan: a pale jet that ends where something shelters the place behind it, and slits of light that
 // are blown along with it. Everything here is seen as if the fan blew upwards from (0, 0).
-const slices = 14
+const slices = 60
 const streaksOf = (width) => Math.round(width / 7)
 // Two fans side by side blow their slits in different places.
 const streakColumn = ({ left, width }, streak) => 10 + ((streak * 37 + left * 0.3) % (width - 20))
@@ -84,26 +84,21 @@ export function wind(brush, level, state, fan, index, time, power) {
   if (power < 0.02) return
   const { width } = fan
   const heights = jetHeights(level, state, fan, index)
-  const { sheet } = haze(width)
-  const wide = sheet.width / slices
-  brush.globalAlpha = power
-  // Slices that reach equally far are drawn as one, so that no seam shows between them.
-  for (let slice = 0, next = 0; slice < slices; slice = next) {
-    const height = heights[slice]
-    while (next < slices && Math.abs(heights[next] - height) < 1) next++
-    if (height > 1)
-      brush.drawImage(
-        sheet,
-        slice * wide,
-        0,
-        (next - slice) * wide,
-        sheet.height,
-        (slice * width) / slices,
-        -height,
-        ((next - slice) * width) / slices,
-        height,
-      )
+  // One picture of the whole jet, cut off where something shelters the place behind it. So it is equally bright on
+  // both sides of an edge that only a part of it meets.
+  const tallest = Math.max(1, ...heights.slice(0, slices))
+  brush.save()
+  brush.beginPath()
+  brush.moveTo(0, 0)
+  for (let slice = 0; slice < slices; slice++) {
+    brush.lineTo((slice * width) / slices, -heights[slice])
+    brush.lineTo(((slice + 1) * width) / slices, -heights[slice])
   }
+  brush.lineTo(width, 0)
+  brush.clip()
+  brush.globalAlpha = power
+  brush.drawImage(haze(width).sheet, 0, -tallest, width, tallest)
+  brush.restore()
   brush.fillStyle = '#fffbe8'
   for (let streak = 0; streak < streaksOf(width); streak++) {
     const phase = (time * (0.42 + ((streak * 7) % 5) * 0.05) + streak * 0.383 + index * 0.57) % 1
