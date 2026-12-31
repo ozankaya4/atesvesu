@@ -87,18 +87,20 @@ export function wind(brush, level, state, fan, index, time, power) {
   const { sheet } = haze(width)
   const wide = sheet.width / slices
   brush.globalAlpha = power
-  for (let slice = 0; slice < slices; slice++) {
+  // Slices that reach equally far are drawn as one, so that no seam shows between them.
+  for (let slice = 0, next = 0; slice < slices; slice = next) {
     const height = heights[slice]
+    while (next < slices && Math.abs(heights[next] - height) < 1) next++
     if (height > 1)
       brush.drawImage(
         sheet,
         slice * wide,
         0,
-        wide,
+        (next - slice) * wide,
         sheet.height,
         (slice * width) / slices,
         -height,
-        width / slices,
+        ((next - slice) * width) / slices,
         height,
       )
   }
