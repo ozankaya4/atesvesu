@@ -1,6 +1,6 @@
-import { speed, jumpSpeed, plateRise } from './physics.js'
+import { speed, jumpSpeed, plateRise } from '../physics.js'
 import { footPose } from './stride.js'
-import { shape, mix } from './leather.js'
+import { shape, mix } from '../scene/leather.js'
 
 // Two puppets of dyed hide on a grid of 102 by 88, with the origin directly below the hips.
 const scale = 0.62

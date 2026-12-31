@@ -1,4 +1,4 @@
-import { barriers, deckAt, platformDepth } from './machines.js'
+import { barriers, deckAt, platformDepth } from '../machines.js'
 import { piece, petal } from './leather.js'
 
 // The wind of a fan: a pale jet that ends where something shelters the place behind it, and slits of light that

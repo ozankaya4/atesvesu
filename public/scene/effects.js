@@ -1,4 +1,4 @@
-import { actorHeight } from './physics.js'
+import { actorHeight } from '../physics.js'
 import { ink, piece, put, glow, petal, full, outlined, shape } from './leather.js'
 import { dyes, scrap } from './silk.js'
 

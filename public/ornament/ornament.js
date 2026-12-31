@@ -1,4 +1,4 @@
-import { depths, insideOf } from './outline.js'
+import { depths, insideOf } from '../scene/outline.js'
 
 // What the knife takes out of the leather: a line of stitches under every edge that carries feet, and figures
 // that fill the rest, each as large as its place allows.

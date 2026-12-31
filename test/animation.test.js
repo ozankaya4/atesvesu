@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { footPose } from '../public/stride.js'
+import { footPose } from '../public/puppet/stride.js'
 import { begin, advance, speed } from '../public/physics.js'
 import { levels } from './first-levels.js'
 

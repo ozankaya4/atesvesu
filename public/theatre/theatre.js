@@ -1,6 +1,6 @@
-import { cutSheet, paintScreen, soften, moods } from './stage.js'
-import { puppet } from './puppet.js'
-import { mix } from './leather.js'
+import { cutSheet, paintScreen, soften, moods } from '../scene/stage.js'
+import { puppet } from '../puppet/puppet.js'
+import { mix } from '../scene/leather.js'
 
 // The stage behind every page: a lit cloth in a frame of black hide, and on the menu the two dragons.
 const canvas = document.querySelector('#scenery')

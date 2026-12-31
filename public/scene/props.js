@@ -1,5 +1,5 @@
-import { gateSpan, leverDuration, leverStrike, plateEdge, plateFace, plateRise } from './physics.js'
-import { platformDepth, ballRadius, basketTop, deckAt, swingPin, gateLeft, plankHalf } from './machines.js'
+import { gateSpan, leverDuration, leverStrike, plateEdge, plateFace, plateRise } from '../physics.js'
+import { platformDepth, ballRadius, basketTop, deckAt, swingPin, gateLeft, plankHalf } from '../machines.js'
 import { dyes } from './silk.js'
 import {
   ink,

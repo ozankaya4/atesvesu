@@ -1,5 +1,5 @@
 import { sceneWidth, sceneHeight, survey, paintStone, insideOf } from './outline.js'
-import { stitches, arrange, carve } from './ornament.js'
+import { stitches, arrange, carve } from '../ornament/ornament.js'
 
 // The stage of the shadow play: a lamp, the cloth in front of it, and the leather between the two.
 export const ink = '#170b06'

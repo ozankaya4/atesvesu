@@ -1,4 +1,4 @@
-import { speed, jumpSpeed } from './physics.js'
+import { speed, jumpSpeed } from '../physics.js'
 
 // How the paws of the two characters move, apart from how the puppets look.
 export const stride = 64

@@ -14,7 +14,7 @@ import {
 } from './physics.js'
 import { poolsAt } from './machines.js'
 import { render, arrive, prepare } from './render.js'
-import { setPage } from './theatre.js'
+import { setPage } from './theatre/theatre.js'
 import { Music, pieceFor } from './music.js'
 import { Netplay } from './netplay.js'
 import { Pad } from './pad.js'

@@ -19,7 +19,7 @@ jobs:
           node-version: 24
       - run: npm ci --omit=dev --ignore-scripts
       - run: |
-          for file in public/*.js server.js; do node --check "$file"; done
+          for file in *.js $(find public admin -name '*.js'); do node --check "$file"; done
           node --test --test-shard=${{ matrix.part }}/6 test/*.test.js
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

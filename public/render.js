@@ -1,10 +1,10 @@
-import { puppet, forget as forgetPuppets } from './puppet.js'
-import { density, blank, clearBench, glow } from './leather.js'
-import { sceneWidth, sceneHeight, basinDepth } from './outline.js'
-import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, backScene } from './stage.js'
-import { silkBehind, silkBefore, silkLight, splash, wake } from './silk.js'
-import { wind, calm } from './wind.js'
-import { exertion, bumped, marker, dust, defeat } from './effects.js'
+import { puppet, forget as forgetPuppets } from './puppet/puppet.js'
+import { density, blank, clearBench, glow } from './scene/leather.js'
+import { sceneWidth, sceneHeight, basinDepth } from './scene/outline.js'
+import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, backScene } from './scene/stage.js'
+import { silkBehind, silkBefore, silkLight, splash, wake } from './scene/silk.js'
+import { wind, calm } from './scene/wind.js'
+import { exertion, bumped, marker, dust, defeat } from './scene/effects.js'
 import {
   metal,
   gate,
@@ -29,7 +29,7 @@ import {
   ice,
   lift,
   liftCords,
-} from './props.js'
+} from './scene/props.js'
 import { platformDepth, boardHalf, deckAt, deckRuns, poolsAt } from './machines.js'
 import { liftTop, plateEdge, plateHeight } from './physics.js'
 
