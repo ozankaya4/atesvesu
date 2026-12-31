@@ -47,16 +47,14 @@ export function options(wasd, sound, musical, fireWasd, mode) {
     ${button('wasd', keys(true) + 'WASD', '', 'pick' + (wasd ? ' on' : ''))}
     ${button('arrows', keys(false) + 'Yön tuşları', '', 'pick' + (wasd ? '' : ' on'))}
     <p class="small">Boşluk tuşuyla da zıplayabilirsin.</p></section>`
-  const toggle = (action, label, symbol, on) =>
-    button(
-      action,
-      `${label}<b>${on ? 'Açık' : 'Kapalı'}</b>`,
-      on ? symbol : 'volume-x',
-      'wide' + (on ? ' on' : ''),
-    )
+  const toggle = (action, label, symbol, on) => {
+    const state = on ? 'Açık' : 'Kapalı'
+    return button(action, `${label}<b>${state}</b>`, on ? symbol : 'volume-x', on ? 'wide on' : 'wide')
+  }
   return `<h2>Ayarlar</h2>
     <div class="halves">${mode === 'online' ? '' : shared}${mode === 'local' ? '' : online}</div>
-    <div class="halves">${toggle('sound', 'Ses efektleri', 'volume-2', sound)}${toggle('music', 'Müzik', 'music', musical)}</div>
+    <div class="halves">${toggle('sound', 'Ses efektleri', 'volume-2', sound)}
+    ${toggle('music', 'Müzik', 'music', musical)}</div>
     ${button('close', 'Tamam')}`
 }
 export function help() {
@@ -72,22 +70,26 @@ export function help() {
 // An arched window with a lamp behind it and a few cuts under its sill. The figure stands on the sill, and the
 // arch cuts off what is larger. The two look at each other.
 function portrait(role) {
-  const [night, heart, edge] = [
-    ['#4a1208', '#fff0b8', '#f08526'],
-    ['#0a2f58', '#e9fff6', '#3aa3cb'],
-  ][role]
+  const [night, heart, edge] = role ? ['#0a2f58', '#e9fff6', '#3aa3cb'] : ['#4a1208', '#fff0b8', '#f08526']
   return `<puppet-portrait role-of="${role}"><svg viewBox="-4 -8 228 262" aria-hidden="true" stroke-width="2.8" stroke-dasharray="8 6.5">
-    <radialGradient id="lamp${role}" cy=".62" r=".66"><stop stop-color="${heart}"/><stop offset="1" stop-color="${edge}"/></radialGradient>
+    <radialGradient id="lamp${role}" cy=".62" r=".66">
+      <stop stop-color="${heart}"/><stop offset="1" stop-color="${edge}"/></radialGradient>
     <path fill="${night}" d="${pane}"/>
     <path class="lamp" fill="url(#lamp${role})" d="${pane}"/>
-    <path fill="none" stroke="currentColor" stroke-linecap="round" d="M4 222V108C4 85 14 72 31 67C33 50 46 38 63 37C71 21 91 15 110 -4C129 15 149 21 157 37C174 38 187 50 189 67C206 72 216 85 216 108V222"/>
-    <path fill="currentColor" d="M6 236C16 231 34 231 44 236C34 241 16 241 6 236ZM58 236C74 230 146 230 162 236C146 242 74 242 58 236ZM176 236C186 231 204 231 214 236C204 241 186 241 176 236Z"/>
+    <path fill="none" stroke="currentColor" stroke-linecap="round" d="M4 222V108C4 85 14 72 31 67
+      C33 50 46 38 63 37C71 21 91 15 110 -4C129 15 149 21 157 37C174 38 187 50 189 67
+      C206 72 216 85 216 108V222"/>
+    <path fill="currentColor" d="M6 236C16 231 34 231 44 236C34 241 16 241 6 236Z
+      M58 236C74 230 146 230 162 236C146 242 74 242 58 236Z
+      M176 236C186 231 204 231 214 236C204 241 186 241 176 236Z"/>
     </svg></puppet-portrait>${roleName(role)}`
 }
 export function invitePanel(role, id) {
+  const choice = (value) =>
+    button('role' + value, portrait(value), '', role === value ? 'pick window on' : 'pick window')
   return `<section class="panel"><h2>Karakterini seç</h2>
     <div class="facts">${id}. ${course(id).name}</div>
-    <div class="row">${[0, 1].map((value) => button('role' + value, portrait(value), '', 'pick window' + (role === value ? ' on' : ''))).join('')}</div>
+    <div class="row">${choice(0)}${choice(1)}</div>
     ${button('create', 'Davet Linki Oluştur', 'link')}
     ${button('map', 'Geri', 'arrow-left', 'minor')}
     </section>`
@@ -135,9 +137,10 @@ export function tree(scores, inRoom, local) {
 // Two can share a keyboard only where there is one.
 export function levelDetails(id, record, shared) {
   const level = course(id)
+  const best = finished(record) && `En iyi süre <b>${formatTime(record.ticks)}</b> · <b>${record.rank}</b>`
   return `<h2>${id}. ${level.name}</h2>
     <div class="facts"><span>${kindNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</span>
-    ${finished(record) ? '<span class="meter">En iyi süre <b>' + formatTime(record.ticks) + '</b> · <b>' + record.rank + '</b></span>' : ''}</div>
+    ${best ? `<span class="meter">${best}</span>` : ''}</div>
     ${button('invite' + id, 'Arkadaşını Davet Et', 'users-round')}
     ${shared ? button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt') : ''}
     ${button('match' + id, 'Rastgele Eşleş', 'shuffle', 'big alt')}
