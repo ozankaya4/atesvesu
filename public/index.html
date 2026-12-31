@@ -6,7 +6,25 @@
     <meta name="theme-color" content="#140a08" />
     <meta name="robots" content="noindex,nofollow" />
     <title>Ateş ve Su</title>
-    <link rel="icon" href="/art/mark.svg" />
+    <link rel="icon" type="image/svg+xml" href="/art/mark.svg" />
+    <link rel="apple-touch-icon" href="/art/touch-icon.png" />
+    <!-- What a messenger shows of an invitation. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://atesvesu.ozankaya.net/" />
+    <meta property="og:title" content="Ateş ve Su" />
+    <meta
+      property="og:description"
+      content="İki kişilik oyun: biriniz Ateş, biriniz Su olur, aynı klavyede ya da iki ayrı cihazda birlikte oynarsınız."
+    />
+    <meta property="og:image" content="https://atesvesu.ozankaya.net/art/card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Ateş ile Su ışıklı perdede oyunun adını taşıyor, iki arkadaş ve bir kedi onları izliyor."
+    />
+    <meta property="og:locale" content="tr_TR" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/theatre.css" />
     <link rel="stylesheet" href="/map.css" />
@@ -29,23 +47,11 @@
     <dialog id="dialog"></dialog>
     <div id="toast" role="status"></div>
     <div id="turn">
-      <h2>Ekranı yan çevir</h2>
-      <p>Oyun yatay ekranda oynanıyor.</p>
-      <!-- A puppet of a phone on its rod. Upright it is dark, lying on its side it is a small stage. -->
-      <svg viewBox="0 0 200 200" aria-hidden="true">
-        <radialGradient id="glow" cy=".6" r=".62">
-          <stop stop-color="#fffbe6" />
-          <stop offset="1" stop-color="#ffc766" />
-        </radialGradient>
-        <g class="phone">
-          <use href="/art/phone.svg#case" />
-          <use class="stage" href="/art/phone.svg#stage" fill="url(#glow)" />
-          <use href="/art/phone.svg#figures" />
-        </g>
-        <path stroke="#140a08" stroke-width="4.5" d="M100 100L132 900" />
-        <circle cx="100" cy="100" r="6.5" />
-        <circle cx="100" cy="100" r="2.5" fill="#ffe9b8" />
-      </svg>
+      <div class="words">
+        <h2>Ekranı yan çevir</h2>
+        <p>Oyun yatay ekranda oynanıyor.</p>
+      </div>
+      <div class="phone"></div>
     </div>
   </body>
 </html>

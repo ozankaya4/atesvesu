@@ -16,6 +16,7 @@ import {
   standingPlayers,
 } from './players.js'
 import { between, newCanvas, onSize, sharpness, softer, spread } from './layers.js'
+import { heldUpright } from './upright.js'
 
 // The theatre behind every page. From the lamp to the eye: the cloth with its light, the figures on it, the
 // shadows of a page that comes or goes, the black hide around the cloth, the audience, and in front of them
@@ -88,8 +89,8 @@ function setLamp(brush, { width, height, foot }, friend) {
 const sizes = () => String([...Object.values(measure()), sharpness()])
 let painted = ''
 function paint() {
-  // The window can change its size before there is a first page.
-  if (!page) return
+  // The window can change its size before there is a first page. A phone held upright has a page of its own.
+  if (!page || heldUpright()) return
   painted = sizes()
   const stage = measure()
   const { width, height } = stage
@@ -139,7 +140,7 @@ function live(now) {
 }
 function wake() {
   cancelAnimationFrame(beat)
-  const alive = page === 'menu' || !players.hidden
+  const alive = (page === 'menu' || !players.hidden) && !heldUpright()
   if (alive && !document.hidden && !still.matches) beat = requestAnimationFrame(live)
 }
 still.addEventListener('change', wake)
@@ -223,6 +224,7 @@ onSize(() => {
   settle()
   paint()
   release()
+  wake()
 })
 // The first picture of a level is painted within the next frame, and the tree at the end of that frame.
 const frameOf = { play: 1, map: 2 }
@@ -235,7 +237,7 @@ export function setPage(name, level) {
   if (name === shown) return
   const now = performance.now() / 1000
   const met = name === 'play' && meet(now)
-  if (shown) {
+  if (shown && !heldUpright()) {
     castShadow(going)
     portray(parting, sharpness())
     if (page === 'play') frames[current].width = 0
@@ -257,7 +259,7 @@ export function setPage(name, level) {
       paint()
       wake()
     }
-    if (still.matches) return release()
+    if (still.matches || heldUpright()) return release()
     whenPainted(() => castShadow(coming))
     change(duration)
   })
