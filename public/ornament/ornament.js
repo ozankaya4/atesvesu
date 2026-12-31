@@ -284,7 +284,7 @@ function run(cut, family, length, half, seed) {
 // others two runs part from a knot that lies nearer to one end, and they stop where it suits them: every place
 // has its own measures. Only what lies across the axis of a level is the same on both sides.
 function band(cut, family, { length, half, free, thin, even, seed }) {
-  if (half < 3 || length < half * 2) return
+  if (half < 3.6 || length < half * 2) return
   const measure = (salt, low, high) => low + (high - low) * chance(seed * 70, salt)
   // A run stops where it suits it, but not before it has room for a step and its bloom.
   const reach = (way, salt) => Math.max(way * measure(salt, 0.55, 0.95), Math.min(way, half * 5.5))
@@ -319,11 +319,11 @@ function band(cut, family, { length, half, free, thin, even, seed }) {
 }
 
 // Where a block is much larger than its piece, the running ornament of the family goes around it: up on both
-// sides, from a knot at the foot.
+// sides, from a knot at the foot. Returns how far it reaches.
 function wreath(cut, family, { left, top, radius, reach }) {
   const [inner, outer] = [reach * 1.12 + 7, radius - 7]
   const half = Math.min((outer - inner) / 2, 9)
-  if (half < 5) return
+  if (half < 5) return 0
   const bow = inner + half + (outer - inner - 2 * half) * 0.4
   const ring = cut.at(0, 0, Math.PI).bow(bow)
   const seed = chance(left, top)
@@ -332,6 +332,7 @@ function wreath(cut, family, { left, top, radius, reach }) {
     const start = ring.at(side * half * 1.5, 0, side > 0 ? 0 : Math.PI, 1, side)
     run(start, family, Math.PI * bow * 0.82, half, seed)
   })
+  return bow + half
 }
 
 // The figures at the joints. The blocks come first and the largest leads. A joint close to a centrepiece
@@ -348,7 +349,7 @@ function cutJoints({ at, joints, middle }, knifeFor, family, pieces) {
       const room = block
         ? Math.min(family.largest || 54, radius * 0.82, radius - 5.5)
         : Math.min(13, radius - spare)
-      joint.reach = room < 4 || (!block && taken.some(crowds)) ? 0 : room
+      joint.reach = joint.edge = room < 4 || (!block && taken.some(crowds)) ? 0 : room
       if (!joint.reach) return
       taken.push(joint)
       const cut = knifeFor([[left, top]]).at(left, top)
@@ -356,11 +357,9 @@ function cutJoints({ at, joints, middle }, knifeFor, family, pieces) {
       const facing = left > middle + nearly ? cut.at(0, 0, Math.PI, 1, -1) : cut
       if (block) {
         pieces[index % pieces.length](facing, room, joint)
-        return wreath(
-          knifeFor([[left, top]], (across, down) => [left + across, top + down], at),
-          family,
-          joint,
-        )
+        const bent = knifeFor([[left, top]], (across, down) => [left + across, top + down], at)
+        joint.edge = wreath(bent, family, joint) || room * 1.2
+        return
       }
       // How far a petal can reach in a direction, `most` at the longest.
       const clear = (angle, most) => {
@@ -389,15 +388,16 @@ function cutBands({ at, bands, joints, axis }, knifeFor, family) {
     const [before, after] = ends.map((joint, side) => {
       if (!joint) return 0
       const gap = distance(side ? points.at(-1) : points[0], [joint.left, joint.top])
-      let way = Math.max(1, joint.reach * (joint.block ? 1.2 : 1) + half * 1.4 - gap)
+      let way = Math.max(1, joint.edge + half * 1.4 - gap)
       const depth = () => strip.depthAt(side ? strip.length - way : way)
       while (way < strip.length / 2 && Math.abs(depth() - radius) > radius * 0.25) way += pace
       return way
     })
     const cut = knifeFor(points, strip.place, at)
     const length = strip.length - before - after
-    // Beside a centrepiece there is no place for a single small figure.
+    // Beside a centrepiece there is no place for a single small figure, nor between two others.
     if (length < half * 8 && ends.some((joint) => joint?.block)) continue
+    if (length < half * 4.4 && ends.every((joint) => joint?.reach)) continue
     const seed = chance(...points[0])
     // Everything has the same side up, wherever its band begins.
     const [across, down] = [0, 1].map((axis) => points.at(-1)[axis] - points[0][axis])
