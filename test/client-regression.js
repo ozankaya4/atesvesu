@@ -254,6 +254,21 @@ const scenarios = {
     const sign = page.locator('dialog [data-action=invite1] use')
     await page.waitForFunction((use) => use.getBBox().width > 0, await sign.elementHandle())
   },
+  'a canvas has no size before its first picture': async () => {
+    // An iPhone that finds one with a point for each of its pixels shows it that coarsely for good.
+    const page = await open({ ...phone, deviceScaleFactor: 3 })
+    await visible(page, '.menu')
+    const coarse = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('#scenery canvas, #turn canvas')]
+          .filter(({ width, offsetWidth }) => offsetWidth && width === offsetWidth)
+          .map(({ className }) => className),
+      )
+    assert.deepEqual(await coarse(), [])
+    await click(page, 'map')
+    await visible(page, 'life-tree')
+    assert.deepEqual(await coarse(), [])
+  },
   'a page that is loaded again during a pause shows the level behind the sheet': async () => {
     const [host, guest] = await pair()
     await click(host, 'pause')

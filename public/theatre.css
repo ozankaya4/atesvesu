@@ -7,6 +7,12 @@
 #scenery * {
   position: absolute;
 }
+/* Before its first picture a canvas has no size. An iPhone that finds one with a point for each of its pixels shows
+   it that coarsely for good, however fine its pictures become. */
+:where(#scenery, #turn) canvas {
+  width: 0;
+  height: 0;
+}
 .figures,
 .shadow {
   inset: 0;
