@@ -148,93 +148,13 @@ export const branchOf = (id) =>
     branches.findLastIndex(({ from }) => from <= id),
   )
 export const hourOf = (id) => moods[branches[branchOf(id)].hour]
-// Scenery that stands far from the cloth: large, soft and only a little darker than the light itself.
-export function backScene(pen, density, set, level) {
-  const far = blank(sceneWidth / 2, sceneHeight / 2)
-  const brush = far.getContext('2d')
-  brush.scale(0.5, 0.5)
-  brush.fillStyle = set.far
-  brush.beginPath()
-  const ground = 640
-  const dome = (left, width, base) => {
-    brush.moveTo(left - width / 2, base)
-    brush.bezierCurveTo(
-      left - width / 2,
-      base - width * 0.62,
-      left - width * 0.12,
-      base - width * 0.6,
-      left,
-      base - width * 0.8,
-    )
-    brush.bezierCurveTo(
-      left + width * 0.12,
-      base - width * 0.6,
-      left + width / 2,
-      base - width * 0.62,
-      left + width / 2,
-      base,
-    )
-    brush.closePath()
-  }
-  const minaret = (left, base, tall) => {
-    brush.rect(left - 6, base - tall, 12, tall)
-    brush.rect(left - 11, base - tall * 0.72, 22, 7)
-    brush.moveTo(left - 9, base - tall)
-    brush.lineTo(left, base - tall - 52)
-    brush.lineTo(left + 9, base - tall)
-    brush.closePath()
-  }
-  const cypress = (left, base, tall) => {
-    brush.moveTo(left, base - tall)
-    brush.bezierCurveTo(left + tall * 0.2, base - tall * 0.5, left + tall * 0.17, base - 6, left, base)
-    brush.bezierCurveTo(left - tall * 0.17, base - 6, left - tall * 0.2, base - tall * 0.5, left, base - tall)
-  }
-  brush.rect(0, ground, sceneWidth, 60)
-  brush.rect(330, 430, 540, 230)
-  dome(600, 330, 432)
-  for (const [left, width, base] of [
-    [385, 120, 470],
-    [815, 120, 470],
-    [470, 90, 432],
-    [730, 90, 432],
-  ])
-    dome(left, width, base)
-  for (const [left, tall] of [
-    [300, 430],
-    [900, 430],
-    [240, 330],
-    [960, 330],
-  ])
-    minaret(left, ground, tall)
-  for (const [left, tall] of [
-    [60, 250],
-    [120, 330],
-    [180, 210],
-    [1030, 220],
-    [1085, 330],
-    [1150, 260],
-  ])
-    cypress(left, ground + 10, tall)
-  brush.fill()
-  brush.globalCompositeOperation = 'destination-out'
-  brush.beginPath()
-  for (const left of [420, 480, 540, 600, 660, 720, 780]) {
-    brush.moveTo(left - 13, 640)
-    brush.lineTo(left - 13, 560)
-    brush.quadraticCurveTo(left - 13, 540, left, 530)
-    brush.quadraticCurveTo(left + 13, 540, left + 13, 560)
-    brush.lineTo(left + 13, 640)
-    brush.closePath()
-  }
-  for (const left of [510, 555, 600, 645, 690]) {
-    brush.moveTo(left + 9, 390)
-    brush.arc(left, 390, 9, 0, 7)
-  }
-  brush.globalAlpha = 0.7
-  brush.fill()
+// A shadow takes away a share of the light, however much there is. So the scenery is multiplied into the cloth.
+export function layScenery(pen, picture) {
   pen.save()
-  pen.globalAlpha = 0.34
-  pen.drawImage(soften(far, 2), 0, 0, sceneWidth, sceneHeight)
+  pen.globalAlpha = 0.42
+  pen.globalCompositeOperation = 'multiply'
+  pen.imageSmoothingQuality = 'high'
+  pen.drawImage(picture, 0, 0, sceneWidth, sceneHeight)
   pen.restore()
 }
 export function paintScreen(pen, density, set, width = sceneWidth, height = sceneHeight) {

@@ -1,7 +1,8 @@
 import { puppet, forget as forgetPuppets } from './puppet/puppet.js'
 import { density, blank, clearBench, glow } from './scene/leather.js'
 import { sceneWidth, sceneHeight, basinDepth } from './scene/outline.js'
-import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, backScene } from './scene/stage.js'
+import { paintScreen, cutStage, cutPlain, soften, hourOf, branchOf, layScenery } from './scene/stage.js'
+import { scenery } from './scenery/scenery.js'
 import { silkBehind, silkBefore, silkLight, splash, wake } from './scene/silk.js'
 import { wind, calm } from './scene/wind.js'
 import { exertion, bumped, marker, dust, defeat } from './scene/effects.js'
@@ -51,14 +52,14 @@ const deepened = (level, spot) =>
 
 // The lit cloth with what stands far behind it is the same for every level of a branch.
 let view = {}
-function viewOf(branch, hour, level) {
+function viewOf(branch, hour) {
   if (view.branch === branch) return view.picture
   if (view.picture) view.picture.width = 0
   const picture = blank(sceneWidth * density, sceneHeight * density)
   const pen = picture.getContext('2d')
   pen.scale(density, density)
   paintScreen(pen, density, hour)
-  backScene(pen, density, hour, level)
+  layScenery(pen, scenery(branch, hour))
   view = { branch, picture }
   return picture
 }
@@ -67,7 +68,7 @@ function viewOf(branch, hour, level) {
 function* cutting(level, content, rough) {
   const hour = hourOf(level.id)
   const pools = level.pools.map((spot) => deepened(level, spot))
-  const back = () => viewOf(branchOf(level.id), hour, level)
+  const back = () => viewOf(branchOf(level.id), hour)
   back()
   yield
   const { sheet, inside } = rough ? cutPlain(level, pools, density) : cutStage(level, pools, density, hour)
