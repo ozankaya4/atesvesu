@@ -122,7 +122,9 @@ function bride(cut, room) {
   both((side) => {
     const half = mirror(cut, side)
     const arm = [
-      0.42, -0.5, 0.84, -0.5, 0.84, 0.18, 0.36, 0.18, 0.36, 0.05, 0.7, 0.05, 0.7, -0.37, 0.42, -0.37,
+      0.42, -0.54, 0.62, -0.54, 0.62, -0.42, 0.75, -0.42, 0.75, -0.3, 0.88, -0.3, 0.88, -0.02, 0.75, -0.02,
+      0.75, 0.1, 0.62, 0.1, 0.62, 0.22, 0.34, 0.22, 0.34, 0.09, 0.49, 0.09, 0.49, -0.03, 0.62, -0.03, 0.62,
+      -0.09, 0.73, -0.09, 0.73, -0.23, 0.62, -0.23, 0.62, -0.29, 0.49, -0.29, 0.49, -0.41, 0.42, -0.41,
     ]
     plate(half, arm, room)
     plate(half, [0.25, -0.8, 0.41, -0.64, 0.25, -0.64], room)
@@ -186,7 +188,10 @@ function mill(cut, room) {
     const pace = 0.66 / slats
     for (let slat = 0; slat < slats; slat++) {
       const [near, far] = [0.3 + slat * pace, 0.3 + (slat + 0.56) * pace]
-      const [one, other] = [near, far].map((way) => 0.03 + way * Math.tan(step * 0.56))
+      // The outer slats are shorter: there the rope goes from arm to arm.
+      const [one, other] = [near, far].map((way) =>
+        Math.min(0.03 + way * Math.tan(step * 0.56), (1.05 - way) * (count > 6 ? 2.2 : 1.5) - 0.02),
+      )
       plate(arm, [near, 0.05, far, 0.05, far - 0.02, other, near - 0.02, one], room)
     }
     const [across, down] = polar(1.06, step)
@@ -195,34 +200,38 @@ function mill(cut, room) {
   })
 }
 // Nasreddin Hodja rides his donkey backwards.
-function hodja(cut, room) {
+function hodja(frame, whole) {
+  const [cut, room] = [frame.at(0, whole * 0.06), whole * 0.92]
   const blade = (way, ...reach) => cut.blade(times(way, room), ...reach.map((share) => share * room))
-  // The donkey looks to the right.
-  blade([-0.62, 0.3, -0.4, 0.2, 0.2, 0.16, 0.44, 0.24], 0.2, 0.22, 0.2, 0.2)
-  blade([0.36, 0.14, 0.42, 0.06, 0.5, -0.08, 0.6, -0.34], 0.1, 0.13, 0.13, 0.08)
+  // The donkey goes to the right.
+  blade([-0.6, 0.27, -0.36, 0.2, 0.2, 0.18, 0.46, 0.22], 0.25, 0.25, 0.13, 0.15)
+  blade([0.36, 0.16, 0.42, 0.06, 0.52, -0.1, 0.62, -0.32], 0.1, 0.12, 0.13, 0.08)
   blade([0.5, -0.4, 0.62, -0.4, 0.98, -0.12, 0.96, -0.02], 0.06, 0.08, 0.17, 0.12)
-  blade([0.5, -0.46, 0.4, -0.6, 0.36, -0.76, 0.38, -0.92], 0.055)
-  blade([0.6, -0.47, 0.6, -0.62, 0.66, -0.78, 0.76, -0.9], 0.055)
+  blade([0.5, -0.46, 0.4, -0.6, 0.36, -0.76, 0.38, -0.94], 0.055)
+  blade([0.6, -0.47, 0.6, -0.62, 0.66, -0.78, 0.76, -0.92], 0.055)
   for (const [hip, hoof] of [
-    [-0.46, -0.54],
-    [-0.3, -0.2],
-    [0.16, 0.08],
-    [0.32, 0.42],
+    [-0.48, -0.54],
+    [-0.34, -0.26],
+    [0.18, 0.12],
+    [0.33, 0.42],
   ])
-    blade([hip, 0.5, hip, 0.6, hoof, 0.8, hoof, 1.04], 0.08, 0.05)
-  blade([-0.64, 0.3, -0.8, 0.36, -0.74, 0.56, -0.84, 0.7], 0.03, 0.05)
-  // He looks back to where he comes from. His turban is larger than his worries.
-  blade([-0.06, -0.38, 0.14, -0.3, 0.16, -0.04, 0.06, 0.12], 0.14, 0.12, 0.2, 0.28)
-  blade([0.02, -0.46, -0.12, -0.46, -0.24, -0.34, -0.36, -0.06], 0.08, 0.07, 0.08, 0.05)
-  cut.slit(...times([-0.44, -0.6, 0.28, -0.58], room), 0.05, room * 0.085)
-  cut.slit(...times([-0.4, -0.76, 0.24, -0.74], room), -0.02, room * 0.08)
-  blade([-0.26, -0.87, -0.22, -1.04, 0.04, -1.04, 0.08, -0.86], 0.02, 0.02, 0.05, 0.05)
+    blade([hip, 0.46, hip, 0.6, hoof, 0.8, hoof, 1.04], 0.08, 0.05)
+  blade([-0.62, 0.28, -0.78, 0.32, -0.74, 0.54, -0.84, 0.7], 0.03, 0.05)
+  // Hodja looks back to where he comes from: robe, sleeve, a bearded face and a turban as large as his wit.
+  blade([0.06, -0.52, 0.06, -0.36, 0.04, 0.04, 0.04, 0.04], 0.21, 0.4, 0.23, 0.38)
+  blade([-0.2, -0.22, -0.3, -0.2, -0.4, -0.08, -0.54, 0.08], 0.06, 0.04)
+  blade([-0.28, -0.32, -0.22, -0.42, 0.02, -0.62, 0, -0.62], 0.05, 0.14)
+  blade([-0.32, -0.88, -0.32, -0.88, 0.28, -0.88, 0.28, -0.88], 0.27)
   const line = (bend, ...way) => cut.leave().slit(...times(way, room), bend, fine(room * 0.022, 0.45))
-  line(0.08, -0.2, 0.03, 0.36, 0.02)
-  // His leg hangs down on this side.
-  line(0.1, -0.12, 0.06, -0.14, 0.5)
-  line(0.1, 0.06, 0.06, 0.02, 0.5)
-  blade([-0.06, 0.52, -0.04, 0.6, -0.1, 0.66, -0.24, 0.66], 0.05)
+  line(0.12, -0.32, -0.8, 0.14, -1.1)
+  line(0.12, -0.16, -0.66, 0.3, -0.96)
+  if (room < 24) return
+  cut.hole(-room * 0.02, -room * 1.16, room * 0.06)
+  line(-0.1, 0.04, -0.4, -0.06, 0.08)
+  // The strap of the saddle, and his boot below the belly.
+  line(0.1, -0.12, 0.04, -0.14, 0.46)
+  line(0.1, 0.08, 0.04, 0.05, 0.46)
+  blade([0.03, 0.46, 0.02, 0.56, -0.04, 0.62, -0.18, 0.6], 0.05, 0.06)
 }
 // A sheaf of wheat for the mill.
 function sheaf(cut, room) {
@@ -395,7 +404,7 @@ function quill(cut, room) {
     const root = cut.at(from[0] * room, from[1] * room, Math.atan2(to[1] - from[1], to[0] - from[0]))
     // Inside the bend there is less room.
     both((side) => {
-      if (side > 0 && way > 0.7) return
+      if (side > 0 && way > 0.6) return
       const long = 0.62 * Math.sin(Math.PI * (0.16 + 0.7 * way)) * (side > 0 ? 1 - 0.7 * way : 1)
       const line = times([0.02, side * 0.05, long * 0.72, side * long * 0.64], room)
       root.slit(...line, side * -0.16, fine(((side > 0 ? 0.34 : 0.42) * room) / count))
