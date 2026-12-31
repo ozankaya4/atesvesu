@@ -7,7 +7,7 @@ import { paintArch } from './frame.js'
 import { giant } from './giants.js'
 import { newCanvas, softer, spread } from './layers.js'
 import { reach, rear } from './rear.js'
-import { standing } from './title.js'
+import { lend, standing } from './title.js'
 
 // The page for a phone that is held upright. The words and the phone belong to the page itself, and
 // turn.css turns that phone, so both are there before anything is painted. Then the theatre comes to them:
@@ -151,6 +151,7 @@ let endFitting = () => {}
 function dressFor([size, ...finer]) {
   const worn = () => {
     fitted = size
+    lend(size)
     paintPair(still.matches ? 1 : performance.now() / 1000)
     pair.classList.add('here')
     if (finer.length) dressFor(finer)

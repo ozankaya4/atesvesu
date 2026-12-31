@@ -136,6 +136,8 @@ export const standing = {
 }
 // The size for which the pieces of the dragons are painted, or 0 as long as they are not.
 let fitted = 0
+// The page of a phone held upright lends its own, so the two stand here as soon as the phone is turned.
+export const lend = (scale) => (fitted = scale)
 function paintDragon(role, time) {
   if (!fitted) return
   const { foot, size, spots } = place
