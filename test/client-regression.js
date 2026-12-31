@@ -956,6 +956,7 @@ const scenarios = {
         })
       })
       assert.ok(Math.min(...free) >= 0, `${width}x${height}: ${free}`)
+      await page.close()
     }
   },
   'a level against the clock has the fast music': async () => {
@@ -997,7 +998,8 @@ const scenarios = {
         const spot = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1)
         return [canvas.width, spot.data[3]]
       })
-    await wait(600)
+    // On a busy computer the first picture takes a while.
+    for (let turn = 0; turn < 60 && !(await scene())[1]; turn++) await wait(100)
     assert.deepEqual(await scene(), [1200, 255])
     await page.setViewportSize({ width: 1900, height: 1100 })
     await page.waitForFunction(() => document.querySelector('#game').width === 2100)
