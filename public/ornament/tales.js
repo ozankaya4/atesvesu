@@ -109,11 +109,12 @@ export const tales = {
       ])
     },
     // On other shelves lies the wheat for the mill, a stalk that becomes a long ear.
-    other(cut, { pitch, half, ripe, bold }) {
-      if (ripe < 0.2) return cut.slit(0, 0, pitch * 0.94, 0, 0, 0.5 * bold)
-      const [near, far] = [half * 0.12, half * (0.3 + 0.5 * ripe)]
+    other(cut, { pitch, half, ripe, index, bold }) {
+      if (index % 2) return
+      if (ripe < 0.2) return cut.slit(0, 0, pitch * 1.9, 0, 0, 0.5 * bold)
+      const [near, far] = [half * 0.1, half * (0.36 + 0.5 * ripe)]
       both((side) =>
-        cut.slit(0, side * near, pitch * 1.5, side * far, side * 0.2, half * (0.1 + 0.1 * ripe) * bold),
+        cut.slit(0, side * near, pitch * 2.2, side * far, side * 0.12, half * (0.1 + 0.08 * ripe) * bold),
       )
     },
     bloom(cut, size) {
