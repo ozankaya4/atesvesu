@@ -254,8 +254,10 @@ function take(next) {
 function showTree() {
   const known = room?.scores || scores
   display('map', view.tree(known, !!room, room?.local))
-  // Two who are together start at once when they pick a stone, most often the next new one.
-  const next = room && nodes.find(({ id }) => unlocked(id, known) && !finished(known[id]))
+  if (!room) return
+  // Two who are together start at once when they pick a stone, most often a new one that they have just reached.
+  const fresh = nodes.filter(({ id }) => unlocked(id, known) && !finished(known[id]))
+  const next = fresh.find(({ parent }) => parent === room.level) || fresh[0]
   if (next) prepare(course(next.id))
 }
 function waitScreen() {
@@ -668,6 +670,17 @@ dialog.addEventListener('cancel', (event) => {
   event.preventDefault()
   actions.close()
 })
+// Two who are together start with the press on a stone, so its level is cut as soon as somebody points at it.
+let pointing
+for (const [name, patience] of [
+  ['pointerover', 90],
+  ['pointerdown', 0],
+])
+  document.addEventListener(name, ({ target }) => {
+    clearTimeout(pointing)
+    const [, id] = target.closest?.('button')?.dataset.action?.match(/^stone(\d+)$/) || []
+    if (id && room) pointing = setTimeout(() => prepare(course(Number(id))), patience)
+  })
 document.addEventListener('click', (event) => {
   if (event.target.id === 'link') event.target.select()
   // The second click of a double click may meet a button that has only just come up under the pointer.

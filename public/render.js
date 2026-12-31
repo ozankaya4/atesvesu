@@ -156,7 +156,7 @@ function follow(level, rough) {
   }
   cached = level
 }
-const later = window.requestIdleCallback || ((work) => setTimeout(work, 40))
+const later = window.requestIdleCallback || ((work) => requestAnimationFrame(() => setTimeout(work)))
 // Cuts the sheet of a level while there is time for it, so that the level opens at once.
 export function prepare(level) {
   const content = JSON.stringify(level)
@@ -165,9 +165,13 @@ export function prepare(level) {
   const work = (coming = { content, steps: cutting(level, content) })
   const proceed = () => {
     if (coming !== work || work.scene) return
-    const { done, value } = work.steps.next()
-    if (done) work.scene = value
-    else later(proceed)
+    // Small steps share one pause.
+    const end = performance.now() + 5
+    do {
+      const { done, value } = work.steps.next()
+      if (done) return (work.scene = value)
+    } while (performance.now() < end)
+    later(proceed)
   }
   later(proceed)
 }
