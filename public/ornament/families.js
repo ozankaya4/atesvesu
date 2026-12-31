@@ -18,7 +18,8 @@ const kite = (cut, long, near, belly, wide) =>
 // band, a `bloom` in which a stretch ends, a `knot` from which two stretches part, a `petal` and an `arm` for
 // the joints. `lap` is the angle that an arm needs on either side. `ripe` grows from 0 to 1 along a stretch: it
 // springs up bare and becomes rich. `bold` makes small cuts wider. The beats turn over by turns, unless the
-// family is `steady`. `largest` is the room of its centrepieces.
+// family is `steady`. `other` is a second beat that only some of the shelves carry. `largest` is the room of
+// its centrepieces.
 // The `stitch` under the edges that carry feet is the sign for ground: each has its own shape, but all let the
 // same amount of light through.
 export const families = {

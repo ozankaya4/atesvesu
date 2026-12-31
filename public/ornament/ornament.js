@@ -223,18 +223,25 @@ export function arrange({ cover, width, height }, seams, covered) {
   // A strip that is only left between a covered place and an edge is no place for an ornament.
   const whole = (left, top, depth) => {
     const thick = thickness(left, top, { cover, width, height })
-    return depth > 15 || thick < 2 * depth + 14 ? thick : 0
+    return depth > 13 || thick < 2 * depth + 14 ? thick : 0
   }
+  // Beside a covered place the end of a beam is too little for a figure of its own.
+  const crumb = ([left, top, depth]) =>
+    covered.some(([edge, upper, across, down]) => {
+      const aside = Math.max(edge - left, left - edge - across, 0)
+      return Math.hypot(aside, Math.max(upper - top, top - upper - down, 0)) < depth * 1.5
+    })
   for (const band of bands) {
     const places = [0.5, 0.2, 0.8].map((share) => band.points[Math.floor(band.points.length * share)])
     band.thick = places.map((place) => whole(...place)).find(Boolean)
   }
-  const kept = bands.filter(({ thick }) => thick)
+  const lone = ({ points, ends }) => points.length < 8 && !ends.some(Boolean)
+  const kept = bands.filter((band) => band.thick && !(lone(band) && crumb(band.points[0])))
   return {
     at,
     bands: kept,
     joints: joints.filter((joint) => joint.block || kept.some(({ ends }) => ends.includes(joint))),
-    scraps: scraps.filter(({ left, top, radius }) => whole(left, top, radius)),
+    scraps: scraps.filter(({ left, top, radius }) => whole(left, top, radius) && !crumb([left, top, radius])),
     axis,
     middle: width / 2,
   }
@@ -275,6 +282,8 @@ function run(cut, family, length, half, seed) {
 function band(cut, family, { length, half, free, thin, even, seed }) {
   if (half < 3 || length < half * 2) return
   const measure = (salt, low, high) => low + (high - low) * chance(seed * 70, salt)
+  // A run stops where it suits it, but not before it has room for a step and its bloom.
+  const reach = (way, salt) => Math.max(way * measure(salt, 0.55, 0.95), Math.min(way, half * 5.5))
   const single = (way, share) => run(way, family, length * share, half, seed)
   if (thin || length < half * 8) {
     const middle = length / 2
@@ -300,15 +309,9 @@ function band(cut, family, { length, half, free, thin, even, seed }) {
   const start = half * 1.35
   const knot = length * (even ? 0.5 : measure(4, 0, 1) < 0.5 ? measure(5, 0.3, 0.44) : measure(5, 0.56, 0.7))
   family.knot(cut.still(knot, half), half)
-  const shares = [measure(6, 0.55, 0.95), measure(even ? 6 : 7, 0.55, 0.95)]
-  run(cut.at(knot + start, 0), family, (length - knot - start) * shares[0], half, seed)
-  run(
-    cut.at(knot - start, 0, Math.PI, 1, -1),
-    family,
-    (knot - start) * shares[1],
-    half,
-    even ? seed : seed / 2,
-  )
+  run(cut.at(knot + start, 0), family, reach(length - knot - start, 6), half, seed)
+  const other = cut.at(knot - start, 0, Math.PI, 1, -1)
+  run(other, family, reach(knot - start, even ? 6 : 7), half, even ? seed : seed / 2)
 }
 
 // Where a block is much larger than its piece, the running ornament of the family goes around it: up on both
