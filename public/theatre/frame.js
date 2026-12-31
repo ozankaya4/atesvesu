@@ -169,13 +169,22 @@ export function paintArch(brush, stage, { rim, shine }, taken) {
   const band = bandOf(arch, Math.min(36, height * 0.05))
   cut(brush, opening, width, [band, mirrored(band, width)], shine, 0.88, taken)
 }
-// While the game is played the hide closes in on the scene, and only a glimmer is left of the cuts beside it.
-export function paintProscenium(brush, stage, { left, top, right, bottom }) {
+// While the game is played the hide closes in on the scene, and only a glimmer is left of the cuts beside it. On a
+// phone they end above the buttons for the thumbs.
+export function paintProscenium(brush, stage, { left, top, right, bottom }, taken) {
   const opening = new Path2D()
   opening.rect(left, top, right - left, bottom - top)
   hide(brush, stage, opening, ['#6d2f10', '#6d2f10'])
-  if (left < 60) return
-  const [middle, end] = [(top + bottom) / 2, (bottom - top) * 0.46]
-  const line = [-1, 0, 1].map((way) => [left / 2, middle + way * end, way ? 0 : Math.min(left * 0.16, 22)])
-  cut(brush, opening, stage.width, [line, mirrored(line, stage.width)], ['#8a3a12', '#1f5f80'], 0.3)
+  if (Math.min(left, stage.width - right) < 60) return
+  const cord = (from, to) => {
+    const beside = taken.filter((spot) => spot.right > from && spot.left < to)
+    const low = Math.min(bottom, ...beside.map((spot) => spot.top - 8))
+    return [-1, 0, 1].map((way) => [
+      (from + to) / 2,
+      (top + low) / 2 + way * (low - top) * 0.46,
+      way ? 0 : Math.min((to - from) * 0.16, 22),
+    ])
+  }
+  const cords = [cord(0, left), cord(right, stage.width)]
+  cut(brush, opening, stage.width, cords, ['#8a3a12', '#1f5f80'], 0.3)
 }

@@ -46,9 +46,9 @@ function measure() {
   const foot = height - Math.max(under + 6, between(title ? 18 : 36, height * 0.06, 80))
   return { width, height, side, tip, foot, spring: tip + (foot - tip) * (title ? 0.54 : 0.3) }
 }
-// The hide stays whole behind the round buttons.
-const corners = () =>
-  [...main.querySelectorAll('.corner button')].map((button) => button.getBoundingClientRect())
+// The hide stays whole behind the round buttons and those for the thumbs.
+const places = (selector) =>
+  [...document.querySelectorAll(selector)].map((button) => button.getBoundingClientRect())
 
 const hours = { map: moods[3], room: moods[1], play: moods[0] }
 // The pages before and after a level show the tale of its branch, far behind the cloth.
@@ -103,10 +103,10 @@ function paint() {
     setLamp(cloth, stage, farPlayer())
   }
   const frame = spread(frames[current], density)
-  if (page === 'play') paintProscenium(frame, stage, game.getBoundingClientRect())
+  if (page === 'play') paintProscenium(frame, stage, game.getBoundingClientRect(), places('#pad button'))
   else {
     threads(frame, density, width, height)
-    paintArch(frame, stage, tones(), corners())
+    paintArch(frame, stage, tones(), places('#main .corner button'))
   }
   figures.hidden = audience.hidden = page !== 'menu'
   for (const pair of [cloths, frames])
