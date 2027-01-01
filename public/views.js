@@ -24,7 +24,7 @@ export function levelName(id) {
   return words.title === languages.en.title && name === designs[id - 1].name ? englishNames[id - 1] : name
 }
 // Both flags hang in front of the lamp, and the one of the language that is spoken is lit.
-const flags = () =>
+export const flags = () =>
   `<button class="flags" type="button" data-action="language" title="${words.language}" aria-label="${words.language}">
     ${Object.entries(languages)
       .map(
@@ -32,6 +32,8 @@ const flags = () =>
           `<svg class="flag${title === words.title ? ' on' : ''}" aria-hidden="true"><use href="${icons}#flag-${name}"/></svg>`,
       )
       .join('')}</button>`
+// On every other page they hang alone.
+export const tongue = () => `<div class="corner right">${flags()}</div>`
 export function menu(audible, editorEnabled) {
   return `<div class="corner left menu-tools">
       ${round('help', words.how, 'circle-help')}

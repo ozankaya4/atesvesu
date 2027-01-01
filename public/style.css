@@ -577,7 +577,7 @@ input:focus {
   font-size: clamp(13px, 2.1dvmin, 21px);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  gap: 9px 1em;
+  gap: 9px 0.7em;
   align-content: start;
   justify-items: start;
   padding: max(9px, 1.3dvmin) max(12px, env(safe-area-inset-left));
@@ -594,6 +594,14 @@ input:focus {
   line-height: 2em;
   white-space: nowrap;
 }
+/* A name that is too long gives way to the clock and the buttons. */
+#hud .meter:first-child {
+  max-width: calc(100vw - 24em - 2 * env(safe-area-inset-left));
+}
+.meter > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #hud span {
   font-family: Clock, var(--poster);
 }
@@ -603,6 +611,14 @@ input:focus {
 #hud .corner {
   position: static;
   font-size: 1em;
+}
+#hud .flags {
+  gap: 0.2em;
+  padding: 0 0.7em;
+}
+#hud .flag {
+  width: 1.8em;
+  height: 1.44em;
 }
 .banner {
   max-width: 88vw;
@@ -709,6 +725,9 @@ body:not(.map, .dim) #main:not([hidden]) ~ #update {
   #hud {
     display: flex;
     flex-wrap: wrap;
+  }
+  #hud .meter:first-child {
+    max-width: 100%;
   }
   #pad {
     bottom: 9dvh;

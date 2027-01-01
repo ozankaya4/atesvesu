@@ -258,9 +258,9 @@ export function setPage(name, level, anew = false) {
       page = next
       tale = behind
       current ^= 1
-      // They begin when the sheet hangs.
-      if (page === 'room') castPlayers(sheet(), now, duration / 1000 + 0.05, still.matches)
-      else if (!met) leavePlayers()
+      // They begin when the sheet hangs. In another language the play goes on.
+      if (page === 'room' && !anew) castPlayers(sheet(), now, duration / 1000 + 0.05, still.matches)
+      else if (page !== 'room' && !met) leavePlayers()
       paint()
       wake()
     }

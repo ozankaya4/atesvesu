@@ -79,6 +79,10 @@ html:not(.part) dialog[open] {
 :lang(en) .phone::before {
   background-image: url(art/stage-en.webp);
 }
+/* Until the language is known. */
+.words:has(h2:empty) + .phone::before {
+  background-image: none;
+}
 .phone::after {
   background: var(--ink);
   opacity: 0;

@@ -19,7 +19,7 @@ import { onSize } from './theatre/layers.js'
 import { Music, pieceFor } from './music.js'
 import { Netplay } from './netplay.js'
 import { Pad } from './pad.js'
-import { speak, words } from './words.js'
+import { languageOf, languages, speak, words } from './words.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
 const find = (selector) => document.querySelector(selector)
@@ -48,6 +48,10 @@ function saveScores() {
   save('scores', scores)
   save('drawn', designs.length)
 }
+// Before anything is waited for, so that nobody reads a word of the other language.
+let language = load('language', '')
+if (!Object.hasOwn(languages, language)) language = languageOf(navigator.language)
+translate()
 let version, editorEnabled
 const published = await fetch('/campaign.json', { cache: 'no-store' })
   .then((res) => {
@@ -66,8 +70,7 @@ let scores = cleanScores(load('scores', {})),
   sound = load('sound', true),
   musical = load('music', true),
   wasd = load('wasd', true),
-  fireWasd = load('fire-wasd', false),
-  language = load('language', 'tr')
+  fireWasd = load('fire-wasd', false)
 const drawn = load('drawn', 0)
 if (Object.keys(scores).length && drawn < designs.length) {
   scores = renew(scores, drawn, designs.length)
@@ -78,7 +81,9 @@ const music = new Music()
 let role = 0,
   selected = 1,
   // The level that is on the cloth.
-  shown = 0
+  shown = 0,
+  // Says what stands on this page, in the language that is spoken now.
+  tell = () => ''
 let screen,
   room,
   socket,
@@ -244,13 +249,16 @@ async function close() {
   dialog.close()
   dialog.replaceChildren()
 }
-function display(name, content = '') {
+const changePage = (anew) => setPage(screen, room ? room.level : screen === 'invite' && selected, anew)
+const write = () => fill(main, (screen === 'menu' || screen === 'play' ? '' : view.tongue()) + tell())
+function display(name, content = () => '') {
   screen = name
+  tell = content
   document.body.className = name === 'map' ? 'map' : name === 'menu' || name === 'play' ? '' : 'dim'
-  setPage(name, room ? room.level : name === 'invite' && selected)
+  changePage()
   main.inert = dialog.inert = false
   main.hidden = name === 'play'
-  fill(main, content)
+  write()
   hud.hidden = field.hidden = name !== 'play'
   notice.innerHTML = ''
   notice.style.alignItems = ''
@@ -259,10 +267,10 @@ function display(name, content = '') {
   followMusic()
 }
 function home() {
-  display('menu', view.menu(sound || musical, editorEnabled))
+  display('menu', () => view.menu(sound || musical, editorEnabled))
 }
 function invitation() {
-  display('invite', view.invitePanel(role, selected))
+  display('invite', () => view.invitePanel(role, selected))
 }
 // One lamp goes down while the other comes up.
 function take(next) {
@@ -271,7 +279,7 @@ function take(next) {
 }
 function showTree() {
   const known = room?.scores || scores
-  display('map', view.tree(known, !!room, room?.local))
+  display('map', () => view.tree(known, !!room, room?.local))
   if (!room) return
   // Two who are together start at once when they pick a stone, most often a new one that they have just reached.
   const fresh = nodes.filter(({ id }) => unlocked(id, known) && !finished(known[id]))
@@ -279,7 +287,7 @@ function showTree() {
   if (next) prepare(course(next.id))
 }
 function waitScreen() {
-  display('wait', view.waiting(role, location.origin + '/#' + room.invite, room.level))
+  display('wait', () => view.waiting(role, location.origin + '/#' + room.invite, room.level))
   prepare(course(room.level))
 }
 function send(data) {
@@ -314,13 +322,14 @@ function quit() {
   forget()
   home()
 }
-function pending(text) {
+function pending(reason) {
   display(
     'pending',
-    '<section class="panel"><div class="spin">' +
+    () =>
+      '<section class="panel"><div class="spin">' +
       icon('loader-circle') +
       '</div><h2>' +
-      text +
+      reason() +
       '</h2>' +
       button('cancel', words.cancel, 'x', 'minor') +
       '</section>',
@@ -346,7 +355,7 @@ function connect(packet) {
       return
     }
     attempt = 0
-    if (message.type === 'queued') pending(words.searching)
+    if (message.type === 'queued') pending(() => words.searching)
     if (message.type === 'seat') {
       role = message.role
       save('seat', message.key, 'sessionStorage')
@@ -373,7 +382,7 @@ function connect(packet) {
       toast(words.lineClosed)
       return
     }
-    pending(words.reconnecting)
+    pending(() => words.reconnecting)
     const key = load('seat', null, 'sessionStorage')
     rejoin = setTimeout(
       () => connect(key ? { type: 'resume', key, drawn: designs.length } : packet),
@@ -431,7 +440,7 @@ function openRoom(packet) {
   // Over most lines the answer is there before anybody could read this. Until then nothing can be pressed twice.
   // Whoever comes with an invitation has no page yet and sees it at once.
   main.inert = dialog.inert = true
-  slow = setTimeout(() => pending(words.connecting), screen ? 400 : 0)
+  slow = setTimeout(() => pending(() => words.connecting), screen ? 400 : 0)
   connect(packet)
 }
 function showRoom(message) {
@@ -448,7 +457,8 @@ function showRoom(message) {
   if (room.missing) {
     display(
       'missing',
-      `<section class="panel" data-alone="${role}">` +
+      () =>
+        `<section class="panel" data-alone="${role}">` +
         (room.game?.ticks === 0
           ? `<h2>${words.friendAway}</h2><p>${words.friendAwayLong}</p>`
           : `<h2>${words.lineLost}</h2><p>${words.lineLostLong}</p>`) +
@@ -465,7 +475,7 @@ function showRoom(message) {
     scores = combine(cleanScores(load('scores', scores)), room.scores)
     saveScores()
     if (!musical) tone([392, 494, 587, 784], 0.14)
-    display('won', view.result(room))
+    display('won', () => view.result(room))
     const next = nodes.filter(({ parent }) => parent === room.level)
     if (next.length === 1) prepare(course(next[0].id))
     return
@@ -477,10 +487,7 @@ function showRoom(message) {
   else if (screen !== 'play' || shown !== room.level) arrive()
   shown = room.level
   display('play')
-  hud.innerHTML = `<div class="meter">${room.local ? '' : roleName(role) + ' ·'} ${room.level}. ${levelName(room.level)}</div>
-  <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
-  <div class="corner right">${round('restart', words.restart, 'rotate-ccw')}${round('pause', words.pause, 'pause')}</div>`
-  lastHud = ''
+  writeHud()
   effects = null
   readyAt = performance.now() + (room.game.ticks === 0 ? 650 : wasPlaying ? 720 : 1000)
   if (room.local) {
@@ -497,6 +504,13 @@ function showRoom(message) {
   if (room.paused) pauseMenu()
   // The server clears both inputs with every start.
   else if (carry && !room.local && localKeys) transmit()
+}
+// Nothing here keeps the focus, or the space bar would press it with every jump.
+function writeHud() {
+  hud.innerHTML = `<div class="meter"><div>${room.local ? '' : roleName(role) + ' ·'} ${room.level}. ${levelName(room.level)}</div></div>
+  <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
+  <div class="corner right">${view.flags()}${round('restart', words.restart, 'rotate-ccw')}${round('pause', words.pause, 'pause')}</div>`
+  lastHud = ''
 }
 function pauseMenu() {
   modalView(
@@ -603,7 +617,7 @@ function setSound(effects, melodies) {
   if (louder) tone([587, 784])
   followMusic()
   if (modal === 'options') configure()
-  if (screen === 'menu') fill(main, view.menu(sound || musical, editorEnabled))
+  if (screen === 'menu') write()
 }
 // The page itself is written in Turkish and is only told to speak another language.
 function translate() {
@@ -621,10 +635,17 @@ const actions = {
   home,
   language: () => {
     language = language === 'en' ? 'tr' : 'en'
-    save('language', language)
-    setPage('menu', 0, true)
+    // The page that leaves is measured before its words change. The game goes on, only its boards are written anew.
+    if (screen !== 'play') changePage(true)
     translate()
-    fill(main, view.menu(sound || musical, editorEnabled))
+    save('language', language)
+    write()
+    // Without a room another page is about to come.
+    if (screen !== 'play' || !room) return
+    writeHud()
+    updateHud(room.local ? frame : room.game)
+    // So that the notice is written again, or goes.
+    lastCue = null
   },
   acceptInvite: () => join(invited),
   swap: () => {
@@ -705,7 +726,7 @@ const actions = {
   },
 }
 document.addEventListener('fullscreenchange', () => {
-  if (screen === 'menu') fill(main, view.menu(sound || musical, editorEnabled))
+  if (screen === 'menu') write()
 })
 dialog.addEventListener('cancel', (event) => {
   event.preventDefault()
@@ -843,7 +864,6 @@ onSize(() => {
   clearTimeout(resting)
   resting = setTimeout(sharpen, 250)
 })
-translate()
 // The first call of onSize only comes after the first picture.
 measure()
 sharpen(0)
@@ -856,7 +876,7 @@ window.addEventListener('hashchange', followInvite)
 if (followInvite()) {
   // The link takes precedence over an earlier seat in this tab.
 } else if (key) {
-  pending(words.returning)
+  pending(() => words.returning)
   connect({ type: 'resume', key, drawn: designs.length })
 } else {
   home()

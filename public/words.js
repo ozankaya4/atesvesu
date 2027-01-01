@@ -223,7 +223,7 @@ export const englishNames = [
   'Three Balls, Three Nests',
   'Crate Against Crate',
   'The Well with Two Lids',
-  'Crates Are Rafts, Balls Are Keys',
+  'Rafts and Keys',
   'I Hold Your Door',
   'Captive of the Wind',
   'Crossing Paths',
@@ -248,6 +248,8 @@ export const englishNames = [
   'The Last Door',
 ]
 export const languages = { tr: turkish, en: english }
+// Whoever has not chosen hears Turkish on a Turkish device and English on every other one.
+export const languageOf = (system) => (/^tr(?![a-z])/i.test(system) ? 'tr' : 'en')
 // The words of the language that is spoken now.
 export const words = { ...turkish }
 export const speak = (language) => Object.assign(words, languages[language] || turkish)

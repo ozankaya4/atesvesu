@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { designs } from '../public/designs.js'
-import { englishNames, languages, speak, words } from '../public/words.js'
+import { englishNames, languageOf, languages, speak, words } from '../public/words.js'
 
 const turkishLetter = /[çğıöşüâîûÇĞİÖŞÜ]/
 // Every text with its place, also what a function or a list says.
@@ -45,6 +45,11 @@ test('the words follow the language, and an unknown one is Turkish', () => {
   speak('en')
   speak('tr')
   assert.deepEqual(words, languages.tr)
+})
+test('a Turkish device hears Turkish, and every other one English', () => {
+  for (const system of ['tr', 'tr-TR', 'TR', 'tr_CY', 'tr-Latn-TR']) assert.equal(languageOf(system), 'tr')
+  for (const system of ['en', 'en-TR', 'de-DE', 'az', 'trv', '', undefined])
+    assert.equal(languageOf(system), 'en')
 })
 test('the game says nothing that is not among the words, and every word is used', () => {
   const root = new URL('../public/', import.meta.url)

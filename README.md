@@ -6,7 +6,7 @@
 
 - **Bölümler**’den bir bölüm seç, sonra nasıl oynayacağını belirle. İki oyuncu zaten birlikteyse seçilen bölüm hemen açılır.
 - **Aynı Klavyede Oyna** ile iki kişi tek klavyeyi paylaşır. Ateş için ← ↑ →, Su için A W D kullanın. Zıplama tuşları ↑ ve W. **Ayarlar → Aynı klavyede → Tuşları değiştir** ile iki oyuncunun tuşlarını yer değiştirin. Bu tercih çevrimiçi tuş ayarından bağımsız saklanır.
-- Ana menüde sağ üstteki iki bayraklı düğme oyunu Türkçe ve İngilizce arasında değiştirir. Seçim tarayıcıda saklanır, çevrimiçi oynayan iki kişi ayrı dillerde oynayabilir.
+- Oyun Türkçe bir cihazda Türkçe, diğerlerinde İngilizce açılır. Her sayfanın sağ üstündeki iki bayraklı düğme dili değiştirir, oyun sürerken de. Seçim tarayıcıda saklanır, çevrimiçi oynayan iki kişi ayrı dillerde oynayabilir.
 - **Arkadaşını Davet Et** ile Ateş veya Su’yu seç. **Davet Linki Oluştur** ile tek kullanımlık bağlantıyı al. Arkadaşın katıldığında oyun başlar. Bağlantıyı alan ilk kişi diğer karakteri alır.
 - **Rastgele Eşleş** yalnızca sırada bekleyen diğer oyuncularla eşleştirir. Sırada bekleyenin seçtiği bölüm açılır. O bölüm diğer oyuncuya henüz kapalıysa onun seçtiği açılır. İkisi de ortak açık değilse ilk bitmemiş ortak bölüm açılır.
 - **Ayarlar → Çevrimiçi** bölümünde WASD veya yön tuşlarını seç. Çevrimiçi oynarken boşluk tuşuyla da zıplayabilirsin. Başının üstünde lale duran karakter senindir. Telefonda ekrandaki tuşları kullan. Esc her iki modda da oyunu duraklatır.
