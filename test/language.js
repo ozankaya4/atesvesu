@@ -8,7 +8,7 @@ import { designs } from '../public/designs.js'
 import { languages } from '../public/words.js'
 
 // Walks through every page and sheet of the game in both languages and on three screens. Nothing may be said in the
-// other language, and every word has to fit on its board. SHOTS names a folder for a picture of each of them.
+// other language, every word has to fit on its board, and every page has the button that changes the language. SHOTS names a folder for a picture of each of them.
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
 const app = createGame()
@@ -21,6 +21,7 @@ const screens = {
   phone: { viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true },
   keys: { viewport: { width: 740, height: 360 } },
 }
+const locales = { tr: 'tr-TR', en: 'en-GB' }
 const record = { ticks: 4800, rank: 'A' }
 const everything = Object.fromEntries(designs.map(({ id }) => [id, record]))
 const some = { 1: record, 2: record, 3: record }
@@ -67,11 +68,54 @@ const readPage = () => {
   const sheet = document.querySelector('dialog[open]:not(.leaving), .panel')
   if (sheet && sheet.scrollHeight > sheet.clientHeight + 1)
     wide.push('has to be scrolled: ' + sheet.innerText)
+  // A page that no sheet covers has both flags in its upper right corner, and nothing lies on them.
+  const box = (element) => element.getBoundingClientRect()
+  const flags = shown.filter((one) => one.matches('.flags'))
+  const upright = document.querySelector('#turn').checkVisibility()
+  if (!upright && !document.querySelector('dialog[open]')) {
+    if (flags.length !== 1) wide.push(flags.length + ' buttons with flags')
+    for (const button of flags) {
+      const { left, right, top, bottom } = box(button)
+      if (top < 0 || bottom > 80 || left < innerWidth / 2 || right > innerWidth) wide.push('flags are away')
+      for (const other of shown.filter((one) =>
+        one.matches('button:not(.flags), .panel, .meter, .banner, h2'),
+      )) {
+        const { left: start, right: end, top: head, bottom: foot } = box(other)
+        if (start < right && end > left && head < bottom && foot > top)
+          wide.push('on the flags: ' + (other.innerText || other.title))
+      }
+    }
+  }
   return { told, wide }
 }
 
+// On these pages the language is changed there and back.
+const turned = [
+  ...[
+    'menu',
+    'map',
+    'invite',
+    'connecting',
+    'waiting',
+    'friend-away',
+    'line-lost',
+    'play',
+    'lost-0',
+    'lost-1',
+  ],
+  ...[
+    'won',
+    'won-junction',
+    'won-all',
+    'map-together',
+    'searching',
+    'reconnecting',
+    'returning',
+    'play-here',
+  ],
+]
 async function walk(language, size) {
-  const context = await browser.newContext({ ...screens[size], locale: 'en-GB' })
+  const context = await browser.newContext({ ...screens[size], locale: locales[language] })
   const faults = []
   let server
   async function open(scores) {
@@ -96,7 +140,27 @@ async function walk(language, size) {
     return page
   }
   let seen = 0
-  async function look(page, name, patience = 450) {
+  const other = language === 'en' ? 'tr' : 'en'
+  async function look(page, name, patience) {
+    await read(page, name, language, patience)
+    if (language !== 'en' || !turned.includes(name)) return
+    // There and back, and everything is as it was.
+    // A message that is still on the screen goes, and the clock runs on.
+    const said = () =>
+      page.evaluate(
+        () =>
+          document.querySelector('#main').innerText +
+          document.querySelector('#hud').innerText.replace(/\d\d:\d\d/, '') +
+          document.querySelector('#notice').innerText,
+      )
+    const before = await said()
+    await click(page, 'language')
+    await read(page, name + '-turned', other, 600)
+    await click(page, 'language')
+    await page.waitForTimeout(600)
+    assert.equal(await said(), before, name)
+  }
+  async function read(page, name, language, patience = 450) {
     // The sheet has to hang before its words can be measured.
     await page.waitForTimeout(patience)
     if (shots)
@@ -106,11 +170,11 @@ async function walk(language, size) {
     const { told, wide } = await page.evaluate(readPage)
     const where = `${language}, ${size}, ${name}: `
     // The button with the flags says the name of the other language in that language.
-    const other = languages[language].language
+    const offer = languages[language].language
     const lines = told.flatMap((text) => text.split(/\n| · |: /)).map((text) => text.trim())
     for (const line of lines) {
       assert.doesNotMatch(line, /undefined|null|\[object/, where + line)
-      if (other.includes(line)) continue
+      if (offer.includes(line)) continue
       if (language === 'en') assert.doesNotMatch(line, /[çğıöşüÇĞİÖŞÜ]/, where + line)
       assert.ok(!foreign[language].includes(line), where + line)
       for (const sentence of foreign[language])
@@ -125,11 +189,9 @@ async function walk(language, size) {
   }
 
   const page = await open(some)
-  // Whoever has never chosen hears Turkish, whatever the browser speaks.
-  assert.equal(await page.locator('html').getAttribute('lang'), 'tr')
-  assert.equal(await page.locator('h1').textContent(), languages.tr.title)
-  if (language === 'en') await click(page, 'language')
+  // Whoever has never chosen hears the language of the device.
   assert.equal(await page.locator('html').getAttribute('lang'), language)
+  assert.equal(await page.evaluate(() => localStorage.getItem('av-language')), null)
   await look(page, 'menu')
   await page.reload()
   await page.locator('.menu').waitFor()
@@ -177,6 +239,14 @@ async function walk(language, size) {
   await look(page, 'line-lost')
   await players({})
   await look(page, 'play')
+  // The longest name leaves room for the flags.
+  for (const design of designs) {
+    await players({ level: design.id, game: begin(design) })
+    await page.locator('#hud .meter', { hasText: new RegExp(`\\b${design.id}\\.`) }).waitFor()
+    await page.waitForTimeout(40)
+    assert.deepEqual((await page.evaluate(readPage)).wide, [], `${language}, ${size}, playing ${design.id}`)
+  }
+  await players({})
   await page.evaluate(() => (location.hash = 'b'.repeat(32)))
   await look(page, 'accept-invite')
   await click(page, 'close')
@@ -232,6 +302,21 @@ async function walk(language, size) {
     await click(here, 'stone7')
     await click(here, 'local7')
     await look(here, 'play-here')
+    // An invitation ends this game, and until there is an answer the flags can still be pressed.
+    const chosen = () => here.evaluate(() => localStorage.getItem('av-language'))
+    const first = await chosen()
+    await here.evaluate(() => {
+      location.hash = 'c'.repeat(32)
+      addEventListener('hashchange', () => document.querySelector('.flags').click(), { once: true })
+    })
+    await here.locator('.panel').waitFor()
+    await read(here, 'invited-away', other)
+    assert.notEqual(await chosen(), first)
+    await click(here, 'language')
+    await click(here, 'cancel')
+    await click(here, 'stone7')
+    await click(here, 'local7')
+    await here.waitForTimeout(450)
     await here.keyboard.press('Escape')
     await look(here, 'paused-here')
     await click(here, 'options')
@@ -248,7 +333,12 @@ async function walk(language, size) {
     await here.waitForTimeout(60)
     const { told, wide } = await here.evaluate(readPage)
     assert.deepEqual(wide, [], `${language}, ${size}, level ${id}`)
-    if (language === 'en') assert.doesNotMatch(told.join(' '), /[çğıöşüÇĞİÖŞÜ]/, 'level ' + id)
+    if (language === 'en')
+      assert.doesNotMatch(
+        told.filter((text) => text !== languages.en.language).join(' '),
+        /[çğıöşüÇĞİÖŞÜ]/,
+        'level ' + id,
+      )
     await click(here, 'close')
     await here.locator('dialog:not([open])').waitFor({ state: 'attached' })
   }
@@ -279,7 +369,7 @@ async function walk(language, size) {
 }
 // Switching there and back leaves everything as it was, and the keyboard stays on the button.
 async function switching() {
-  const page = await browser.newPage(screens.desktop)
+  const page = await browser.newPage({ ...screens.desktop, locale: 'tr-TR' })
   await page.goto(origin)
   const seen = () =>
     page.evaluate(() => [
@@ -310,9 +400,88 @@ async function switching() {
   assert.ok(painted)
   await page.close()
 }
+// The device decides until somebody chooses, and then the choice counts, also after the page is loaded again.
+async function devices() {
+  for (const [locale, heard] of [
+    ['tr-TR', 'tr'],
+    ['tr', 'tr'],
+    ['en-TR', 'en'],
+    ['de-DE', 'en'],
+  ]) {
+    const context = await browser.newContext({ ...screens.desktop, locale })
+    const page = await context.newPage()
+    const lang = () => page.locator('html').getAttribute('lang')
+    await page.goto(origin)
+    await page.locator('.menu').waitFor()
+    assert.equal(await lang(), heard, locale)
+    assert.equal(await page.locator('h1').textContent(), languages[heard].title)
+    await page.locator('[data-action=language]').click()
+    const chosen = heard === 'tr' ? 'en' : 'tr'
+    for (let visit = 0; visit < 2; visit++) {
+      assert.equal(await lang(), chosen, locale)
+      await page.reload()
+      await page.locator('.menu').waitFor()
+    }
+    // What an old or broken browser may have kept is no language.
+    await page.evaluate(() => localStorage.setItem('av-language', '"constructor"'))
+    await page.reload()
+    await page.locator('.menu').waitFor()
+    assert.equal(await lang(), heard, locale)
+    await context.close()
+  }
+}
+// A friend comes with the link right into the level and can change the language there, while both play on.
+async function guest() {
+  const [host, friend] = await Promise.all(
+    ['tr-TR', 'en-GB'].map((locale) => browser.newPage({ ...screens.desktop, locale })),
+  )
+  const faults = []
+  for (const page of [host, friend]) page.on('pageerror', (error) => faults.push(error.message))
+  const press = (page, action) => page.locator(`[data-action="${action}"]:visible:not(.leaving *)`).click()
+  await host.goto(origin)
+  for (const action of ['map', 'stone1', 'invite1', 'create']) await press(host, action)
+  const link = await host.locator('#link').inputValue()
+  const sent = []
+  friend.on('websocket', (line) => line.on('framesent', ({ payload }) => sent.push(JSON.parse(payload))))
+  await friend.goto(link)
+  const boards = [host, friend].map((page) => page.locator('#hud .meter').first())
+  await boards[1].waitFor()
+  await boards[0].waitFor()
+  const read = () => Promise.all(boards.map((board) => board.innerText()))
+  assert.deepEqual(await read(), ['Ateş · 1. İlk Adım', 'Water · 1. First Steps'])
+  await friend.waitForTimeout(900)
+  await friend.keyboard.down('KeyD')
+  await friend.waitForTimeout(200)
+  await press(friend, 'language')
+  assert.deepEqual(await read(), ['Ateş · 1. İlk Adım', 'Su · 1. İlk Adım'])
+  sent.length = 0
+  const time = () => friend.locator('#time').innerText()
+  const before = await time()
+  await friend.waitForTimeout(1300)
+  assert.notEqual(await time(), before)
+  // The key that was held is still held.
+  const inputs = sent.filter(({ type }) => type === 'input')
+  assert.ok(inputs.length > 3 && inputs.every(({ keys }) => keys === 2), JSON.stringify(inputs))
+  await friend.keyboard.up('KeyD')
+  // The space bar jumps and does not press the button once more, for the focus is not on it any more.
+  assert.equal(await friend.evaluate(() => document.activeElement.tagName), 'BODY')
+  await friend.keyboard.press('Space')
+  await friend.waitForTimeout(200)
+  assert.ok(sent.some(({ keys }) => keys & 4))
+  assert.deepEqual(await read(), ['Ateş · 1. İlk Adım', 'Su · 1. İlk Adım'])
+  assert.equal(await host.locator('dialog[open]').count(), 0)
+  // He stays in the room and in his language when he loads the page again.
+  await friend.reload()
+  await boards[1].waitFor()
+  assert.deepEqual(await read(), ['Ateş · 1. İlk Adım', 'Su · 1. İlk Adım'])
+  assert.deepEqual(faults, [])
+  await Promise.all([host, friend].map((page) => page.close()))
+}
 let failed = 0
 const pending = [
   ['switching', switching],
+  ['devices', devices],
+  ['guest', guest],
   ...Object.keys(screens).flatMap((size) =>
     Object.keys(languages).map((language) => [language + ' ' + size, () => walk(language, size)]),
   ),
