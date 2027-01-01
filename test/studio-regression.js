@@ -17,7 +17,7 @@ const root = 'http://127.0.0.1:' + app.http.address().port
 const browser = process.env.WEBKIT
   ? await webkit.launch({ executablePath: process.env.WEBKIT })
   : await chromium.launch()
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+const context = await browser.newContext({ locale: 'tr-TR', viewport: { width: 1440, height: 900 } })
 const api = context.request
 const post = (path, data) => api.post(root + '/admin/' + path, { data, headers: { Origin: root } })
 // The simple old layout keeps these checks apart from the drawings that change.

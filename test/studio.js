@@ -15,7 +15,7 @@ const browser = process.env.WEBKIT
   ? await webkit.launch({ executablePath: process.env.WEBKIT })
   : await chromium.launch()
 const faults = []
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+const page = await browser.newPage({ locale: 'tr-TR', viewport: { width: 1440, height: 900 } })
 page.setDefaultTimeout(4300)
 page.on('pageerror', (err) => faults.push(err.message))
 const action = (a, p = page) =>
@@ -94,7 +94,7 @@ try {
   await action('publish')
   await action('accept')
   await page.waitForFunction(async () => (await (await fetch('/campaign.json')).json()).length === 1)
-  const guest = await browser.newPage()
+  const guest = await browser.newPage({ locale: 'tr-TR' })
   guest.on('pageerror', (err) => faults.push(err.message))
   guest.setDefaultTimeout(3800)
   await guest.goto(root)

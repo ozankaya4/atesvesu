@@ -14,7 +14,8 @@ app.http.listen(0, '127.0.0.1')
 await once(app.http, 'listening')
 const origin = 'http://127.0.0.1:' + app.http.address().port
 const browser = await chromium.launch()
-const pages = [await browser.newPage(), await browser.newPage()]
+const turkish = { locale: 'tr-TR' }
+const pages = [await browser.newPage(turkish), await browser.newPage(turkish)]
 const frames = [new Map(), new Map()],
   faults = []
 // A sheet on its way back to the lamp no longer counts.

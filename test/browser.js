@@ -12,10 +12,11 @@ const origin = process.env.GAME_URL || 'http://127.0.0.1:' + app.http.address().
 const browser = await chromium.launch()
 const faults = []
 const host = await browser.newPage({
+  locale: 'tr-TR',
   viewport: { width: 1440, height: 900 },
   permissions: ['clipboard-write', 'clipboard-read'],
 })
-const guest = await browser.newPage({ viewport: { width: 1024, height: 768 } })
+const guest = await browser.newPage({ locale: 'tr-TR', viewport: { width: 1024, height: 768 } })
 // A sheet on its way back to the lamp no longer counts.
 const button = (page, action) => page.locator(`[data-action="${action}"]:visible:not(.leaving *)`)
 const click = (page, action) => button(page, action).click()

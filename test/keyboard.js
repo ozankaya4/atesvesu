@@ -4,7 +4,7 @@ import { levels } from './first-levels.js'
 // Complete a simple first course on a single keyboard using browser key events.
 // Advance the browser clock in short steps to avoid relying on machine speed.
 export async function playTogether(browser, origin) {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'tr-TR' })
   const faults = []
   page.on('pageerror', (error) => faults.push(error.message))
   page.on('websocket', () => faults.push('Unexpected online connection'))

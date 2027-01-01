@@ -17,7 +17,7 @@ const browser = await chromium.launch()
 const opened = new AsyncLocalStorage()
 const newContext = browser.newContext.bind(browser)
 browser.newContext = async (options) => {
-  const context = await newContext(options)
+  const context = await newContext({ locale: 'tr-TR', ...options })
   opened.getStore().push(context)
   return context
 }
