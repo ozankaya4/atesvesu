@@ -76,6 +76,9 @@ html:not(.part) dialog[open] {
   inset: 8% 10%;
   background: url(art/stage.webp) center / 100% 100%;
 }
+:lang(en) .phone::before {
+  background-image: url(art/stage-en.webp);
+}
 .phone::after {
   background: var(--ink);
   opacity: 0;

@@ -18,6 +18,7 @@ test('files are compressed once and revalidated without a second download', asyn
     ['/art/icons.svg', 'image/svg+xml'],
     ['/art/rakkas-latin-400-normal.woff2', 'font/woff2', true],
     ['/art/stage.webp', 'image/webp', true],
+    ['/art/stage-en.webp', 'image/webp', true],
     ['/art/touch-icon.png', 'image/png', true],
     ['/art/card.jpg', 'image/jpeg', true],
   ]) {
