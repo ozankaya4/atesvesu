@@ -237,8 +237,9 @@ function whenPainted(act, frame = frameOf[page] || 0) {
   else act()
 }
 let shown = ''
-export function setPage(name, level) {
-  if (name === shown) return
+// The same page comes anew when it speaks another language.
+export function setPage(name, level, anew = false) {
+  if (name === shown && !anew) return
   const now = performance.now() / 1000
   const met = name === 'play' && meet(now)
   if (shown && !heldUpright()) {
@@ -253,7 +254,7 @@ export function setPage(name, level) {
     settle()
     const next = name === 'menu' || name in hours ? name : 'room'
     const behind = next === 'room' && level ? branchOf(level) : null
-    if (next !== page || next === 'room') {
+    if (next !== page || next === 'room' || anew) {
       page = next
       tale = behind
       current ^= 1

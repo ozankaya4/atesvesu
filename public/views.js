@@ -1,10 +1,12 @@
 import { course } from './levels.js'
+import { designs } from './designs.js'
 import { nodes, unlocked, finished } from './tree.js'
 import { formatTime, elapsed } from './physics.js'
 import { stone, dyes } from './map/fruits.js'
 import { tilt } from './map/grove.js'
 import { pane } from './theatre/portrait.js'
 import { tulip } from './scene/effects.js'
+import { englishNames, languages, words } from './words.js'
 
 export { stone }
 
@@ -15,19 +17,32 @@ export const button = (action, label, symbol = '', style = 'big') =>
   `<button type="button" class="${style}" data-action="${action}">${symbol ? icon(symbol) : ''}${label}</button>`
 export const round = (action, label, symbol) =>
   `<button class="round" type="button" data-action="${action}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`
-export const roleName = (role) => (role ? '<b class="water">Su</b>' : '<b class="fire">Ateş</b>')
-export const kindNames = { duo: 'İşbirliği', gem: 'Beyaz elmas', race: 'Zamana karşı' }
+export const roleName = (role) => `<b class="${role ? 'water' : 'fire'}">${words.roles[role]}</b>`
+// A level that was given another name in the editor has no English one, so it keeps the new name.
+export function levelName(id) {
+  const { name } = course(id)
+  return words.title === languages.en.title && name === designs[id - 1].name ? englishNames[id - 1] : name
+}
+// Both flags hang in front of the lamp, and the one of the language that is spoken is lit.
+const flags = () =>
+  `<button class="flags" type="button" data-action="language" title="${words.language}" aria-label="${words.language}">
+    ${Object.entries(languages)
+      .map(
+        ([name, { title }]) =>
+          `<svg class="flag${title === words.title ? ' on' : ''}" aria-hidden="true"><use href="${icons}#flag-${name}"/></svg>`,
+      )
+      .join('')}</button>`
 export function menu(audible, editorEnabled) {
   return `<div class="corner left menu-tools">
-      ${round('help', 'Nasıl oynanır?', 'circle-help')}
-      ${editorEnabled ? button('editor', 'Bölüm Editörü', 'lock-keyhole', 'tool') : ''}
+      ${round('help', words.how, 'circle-help')}
+      ${editorEnabled ? button('editor', words.editor, 'lock-keyhole', 'tool') : ''}
     </div>
-    <div class="corner right">${round('silence', audible ? 'Sesi kapat' : 'Sesi aç', audible ? 'volume-2' : 'volume-x')}${document.fullscreenEnabled ? round('full', 'Tam ekran', document.fullscreenElement ? 'minimize' : 'maximize') : ''}</div>
+    <div class="corner right">${flags()}${round('silence', audible ? words.mute : words.unmute, audible ? 'volume-2' : 'volume-x')}${document.fullscreenEnabled ? round('full', words.fullscreen, document.fullscreenElement ? 'minimize' : 'maximize') : ''}</div>
     <section class="menu">
-    <h1>Ateş ve Su</h1>
+    <h1>${words.title.replace('&', '&amp;')}</h1>
     <div class="actions">
-      ${button('map', 'Bölümler', 'map')}
-      ${button('options', 'Ayarlar', 'settings', 'big alt')}
+      ${button('map', words.levels, 'map')}
+      ${button('options', words.settings, 'settings', 'big alt')}
     </div>
     </section>`
 }
@@ -42,34 +57,35 @@ export function keyboardPair(fireWasd) {
   return `<div class="keyboard-pair">${roleName(0)}${roleName(1)}${keys(fireWasd)}${keys(!fireWasd)}</div>`
 }
 export function options(wasd, sound, musical, fireWasd, mode) {
-  const shared = `<section class="key-options"><h3>Aynı klavyede</h3>
+  const shared = `<section class="key-options"><h3>${words.sharedKeyboard}</h3>
     ${keyboardPair(fireWasd)}
-    ${button('swap', 'Tuşları değiştir', 'shuffle', 'tool')}</section>`
-  const online = `<section class="key-options"><h3>Çevrimiçi</h3>
+    ${button('swap', words.swapKeys, 'shuffle', 'tool')}</section>`
+  const online = `<section class="key-options"><h3>${words.online}</h3>
     ${button('wasd', keys(true) + 'WASD', '', 'pick' + (wasd ? ' on' : ''))}
-    ${button('arrows', keys(false) + 'Yön tuşları', '', 'pick' + (wasd ? '' : ' on'))}
-    <p class="small">Boşluk tuşuyla da zıplayabilirsin.</p></section>`
+    ${button('arrows', keys(false) + words.arrowKeys, '', 'pick' + (wasd ? '' : ' on'))}
+    <p class="small">${words.spaceJumps}</p></section>`
   const toggle = (action, label, symbol, on) => {
-    const state = on ? 'Açık' : 'Kapalı'
+    const state = on ? words.on : words.off
     return button(action, `${label}<b>${state}</b>`, on ? symbol : 'volume-x', on ? 'wide on' : 'wide')
   }
   // A phone has no keys to choose from.
   const keyed = `<div class="halves">${mode === 'online' ? '' : shared}${mode === 'local' ? '' : online}</div>`
-  return `<h2>Ayarlar</h2>
+  return `<h2>${words.settings}</h2>
     ${mode === 'touch' ? '' : keyed}
-    <div class="halves">${toggle('sound', 'Ses efektleri', 'volume-2', sound)}
-    ${toggle('music', 'Müzik', 'music', musical)}</div>
-    ${button('close', 'Tamam')}`
+    <div class="halves">${toggle('sound', words.effects, 'volume-2', sound)}
+    ${toggle('music', words.music, 'music', musical)}</div>
+    ${button('close', words.done)}`
 }
 export function help(keyed) {
-  return `<h2>Nasıl oynanır?</h2>
+  const [pools, parts, doors] = words.rules(roleName(0), roleName(1))
+  return `<h2>${words.how}</h2>
   <div class="halves">
-  <div><p>${roleName(0)} lavdan, ${roleName(1)} sudan geçebilir. Diğer rengin ve zehrin üzerinden atla. Biriniz düşerse bölüm baştan başlar.</p>
-  <p>Kendi rengindeki taşları topla. Kolu sonuna kadar itmek için yön tuşunu basılı tut. Ters yönden iterek geri çevir. Düğmenin ortasında ağırlığını ver veya üzerine sandık it.</p></div>
-  <div><p>İkiniz kendi kapınızda buluşunca bölüm biter ve bağlı yollar açılır. Elmas biçimli bölümlerde beyaz elmasları da almalısınız.</p>
-  <p class="small">${keyed ? 'Aynı klavyede W ve ↑ ile zıplayın. Tuşları Ayarlar’dan değiştirebilirsiniz. ' : ''}Çevrimiçi oyunda başının üstünde lale duran sensin. İlerleme bu tarayıcıda saklanır.</p></div>
+  <div><p>${pools}</p>
+  <p>${parts}</p></div>
+  <div><p>${doors}</p>
+  <p class="small">${keyed ? words.ruleOfKeys + ' ' : ''}${words.ruleOfTulip}</p></div>
   </div>
-  ${button('close', 'Anladım')}`
+  ${button('close', words.understood)}`
 }
 // An arched window with a lamp behind it and a few cuts under its sill. The figure stands on the sill, and the
 // arch cuts off what is larger. The two look at each other. Over the chosen one stands the tulip of the levels.
@@ -91,27 +107,27 @@ function portrait(role) {
 export function invitePanel(role, id) {
   const choice = (value) =>
     button('role' + value, portrait(value), '', role === value ? 'pick window on' : 'pick window')
-  return `<section class="panel"><h2>Karakterini seç</h2>
-    <h3>${id}. ${course(id).name}</h3>
+  return `<section class="panel"><h2>${words.choose}</h2>
+    <h3>${id}. ${levelName(id)}</h3>
     <div class="row">${choice(0)}${choice(1)}</div>
-    ${button('create', 'Davet Linki Oluştur', 'link')}
-    ${button('map', 'Geri', 'arrow-left', 'minor')}
+    ${button('create', words.createLink, 'link')}
+    ${button('map', words.back, 'arrow-left', 'minor')}
     </section>`
 }
 export function waiting(role, link, level) {
-  return `<section class="panel" data-alone="${role}"><h2>Arkadaşını bekliyorsun</h2>
-    <h3>${roleName(role)} · ${level}. ${course(level).name}</h3>
-    <input aria-label="Davet linki" readonly value="${link}" id="link">
-    ${button('copy', 'Linki Kopyala', 'copy')}
-    ${navigator.share ? button('share', 'Paylaş', 'share-2', 'minor') : ''}
-    <p class="small">Linki arkadaşına gönder. O katıldığında oyun otomatik başlayacak.</p>
-    ${button('cancel', 'İptal', 'x', 'minor')}</section>`
+  return `<section class="panel" data-alone="${role}"><h2>${words.waiting}</h2>
+    <h3>${roleName(role)} · ${level}. ${levelName(level)}</h3>
+    <input aria-label="${words.inviteLink}" readonly value="${link}" id="link">
+    ${button('copy', words.copyLink, 'copy')}
+    ${navigator.share ? button('share', words.share, 'share-2', 'minor') : ''}
+    <p class="small">${words.sendLink}</p>
+    ${button('cancel', words.cancel, 'x', 'minor')}</section>`
 }
 export function acceptInvite() {
-  return `<h2>Davete katılmak istiyor musun?</h2>
-    <p>Şu anki oda ikiniz için de kapanacak. Bitirdiğiniz bölümler kayıtlı kalacak.</p>
-    ${button('acceptInvite', 'Davete Katıl', 'users-round')}
-    ${button('close', 'Vazgeç', 'arrow-left', 'minor')}`
+  return `<h2>${words.join}</h2>
+    <p>${words.joinCloses}</p>
+    ${button('acceptInvite', words.acceptInvite, 'users-round')}
+    ${button('close', words.never, 'arrow-left', 'minor')}`
 }
 export function tree(scores, inRoom, local) {
   const stateOf = (id) => (finished(scores[id]) ? 'done' : unlocked(id, scores) ? 'open' : 'locked')
@@ -123,17 +139,17 @@ export function tree(scores, inRoom, local) {
   const stones = nodes.map(({ id, kind, left, top }) => {
     const state = stateOf(id)
     const locked = state === 'locked'
-    const label = id + '. ' + course(id).name + (locked ? ' · Kilitli' : '')
+    const label = id + '. ' + levelName(id) + (locked ? ' · ' + words.locked : '')
     const place = `left:${left / 12}%;top:${top / 8.5}%;--tilt:${tilt(id)}deg`
     return `<button class="stone ${state}" data-action="stone${id}" title="${label}" aria-label="${label}"
       style="${place}" ${locked ? 'disabled' : ''}>${stone(kind, state, id, scores[id]?.rank)}</button>`
   })
   const open = listed(({ id }) => stateOf(id) === 'open')
   const light = `way="${listed(({ id }) => scores[id])}" open="${open}"`
-  return `<div class="corner left">${round(inRoom ? 'askQuit' : 'home', inRoom && !local ? 'Odadan ayrıl' : 'Ana menü', inRoom ? 'house' : 'arrow-left')}</div>
-    <div class="map-head"><h2>Bölümler</h2><b>${Object.values(scores).filter(finished).length} / 32</b></div>
+  return `<div class="corner left">${round(inRoom ? 'askQuit' : 'home', inRoom && !local ? words.leaveRoom : words.mainMenu, inRoom ? 'house' : 'arrow-left')}</div>
+    <div class="map-head"><h2>${words.levels}</h2><b>${Object.values(scores).filter(finished).length} / 32</b></div>
     <div class="tree">${dyes}<life-tree ${light}></life-tree>${stones.join('')}</div>
-    <div class="legend">${Object.entries(kindNames)
+    <div class="legend">${Object.entries(words.kinds)
       .map(([type, label]) => '<span>' + stone(type) + label + '</span>')
       .join('')}</div>`
 }
@@ -141,27 +157,28 @@ export function tree(scores, inRoom, local) {
 // Two can share a keyboard only where there is one.
 export function levelDetails(id, record, shared) {
   const level = course(id)
-  const best = finished(record) && `En iyi süre <b>${formatTime(record.ticks)}</b> · <b>${record.rank}</b>`
-  return `<h2>${id}. ${level.name}</h2>
-    <div class="facts"><span>${kindNames[level.kind]} · Hedef ${formatTime(level.par * 60)}</span>
+  const best =
+    finished(record) && `${words.bestTime} <b>${formatTime(record.ticks)}</b> · <b>${record.rank}</b>`
+  return `<h2>${id}. ${levelName(id)}</h2>
+    <div class="facts"><span>${words.kinds[level.kind]} · ${words.goal} ${formatTime(level.par * 60)}</span>
     ${best ? `<span class="meter">${best}</span>` : ''}</div>
-    ${button('invite' + id, 'Arkadaşını Davet Et', 'users-round')}
-    ${shared ? button('local' + id, 'Aynı Klavyede Oyna', 'keyboard', 'big alt') : ''}
-    ${button('match' + id, 'Rastgele Eşleş', 'shuffle', 'big alt')}
-    ${button('close', 'Geri', 'arrow-left', 'minor')}`
+    ${button('invite' + id, words.inviteFriend, 'users-round')}
+    ${shared ? button('local' + id, words.playShared, 'keyboard', 'big alt') : ''}
+    ${button('match' + id, words.playAnyone, 'shuffle', 'big alt')}
+    ${button('close', words.back, 'arrow-left', 'minor')}`
 }
 export function result(room) {
   const { game, level, scores } = room
   const count = course(level).gems.length
   const next = nodes.filter((node) => node.parent === level)
   const complete = nodes.every(({ id }) => finished(scores[id]))
-  return `<section class="panel result"><h2>${complete ? 'Perde kapandı!' : 'Bölüm tamamlandı!'}</h2>
-    <h3>${level}. ${course(level).name}</h3>
+  return `<section class="panel result"><h2>${complete ? words.allDone : words.levelDone}</h2>
+    <h3>${level}. ${levelName(level)}</h3>
     <div class="score"><span>${icon('clock')}${formatTime(elapsed(game))}</span>
     <b class="seal" style="background-image:url(/art/seal-${game.rank}.svg)">${game.rank}</b>
     <span>${icon('gem')}${game.found.toString(2).replaceAll('0', '').length}/${count}</span></div>
-    ${complete ? '<p>32 bölümü birlikte geçtiniz!</p>' : next.length > 1 ? '<p>Haritada bir sonraki yolunuzu seçin.</p>' : ''}
-    ${next.length === 1 ? button('select' + next[0].id, 'Sonraki Bölüm', 'chevron-right') : ''}
-    ${button('map', 'Bölümler', 'map', next.length === 1 ? 'big alt' : 'big')}
-    <div class="row">${button('select' + level, 'Tekrar', 'rotate-ccw', 'minor')}${button('quit', 'Ayrıl', 'house', 'minor')}</div></section>`
+    ${complete ? `<p>${words.allTogether}</p>` : next.length > 1 ? `<p>${words.chooseWay}</p>` : ''}
+    ${next.length === 1 ? button('select' + next[0].id, words.nextLevel, 'chevron-right') : ''}
+    ${button('map', words.levels, 'map', next.length === 1 ? 'big alt' : 'big')}
+    <div class="row">${button('select' + level, words.again, 'rotate-ccw', 'minor')}${button('quit', words.leave, 'house', 'minor')}</div></section>`
 }

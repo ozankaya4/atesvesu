@@ -19,6 +19,7 @@ import { onSize } from './theatre/layers.js'
 import { Music, pieceFor } from './music.js'
 import { Netplay } from './netplay.js'
 import { Pad } from './pad.js'
+import { speak, words } from './words.js'
 import { SharedKeyboard, startLocal, advanceLocal, direction } from './local.js'
 
 const find = (selector) => document.querySelector(selector)
@@ -27,7 +28,7 @@ const main = find('#main'),
   notice = find('#notice'),
   field = find('#playfield'),
   dialog = find('#dialog')
-const { button, round, icon, roleName } = view
+const { button, round, icon, roleName, levelName } = view
 // Reading window.localStorage throws when the browser blocks site data, so look it up inside the guard.
 function load(name, initial, storage = 'localStorage') {
   try {
@@ -40,7 +41,7 @@ function save(name, value, storage = 'localStorage') {
   try {
     window[storage].setItem('av-' + name, JSON.stringify(value))
   } catch {
-    if (storage === 'localStorage') toast('Bu tarayıcıda ilerleme kaydedilemiyor.')
+    if (storage === 'localStorage') toast(words.cannotSave)
   }
 }
 function saveScores() {
@@ -65,7 +66,8 @@ let scores = cleanScores(load('scores', {})),
   sound = load('sound', true),
   musical = load('music', true),
   wasd = load('wasd', true),
-  fireWasd = load('fire-wasd', false)
+  fireWasd = load('fire-wasd', false),
+  language = load('language', 'tr')
 const drawn = load('drawn', 0)
 if (Object.keys(scores).length && drawn < designs.length) {
   scores = renew(scores, drawn, designs.length)
@@ -320,7 +322,7 @@ function pending(text) {
       '</div><h2>' +
       text +
       '</h2>' +
-      button('cancel', 'İptal', 'x', 'minor') +
+      button('cancel', words.cancel, 'x', 'minor') +
       '</section>',
   )
 }
@@ -344,7 +346,7 @@ function connect(packet) {
       return
     }
     attempt = 0
-    if (message.type === 'queued') pending('Oyuncu aranıyor…')
+    if (message.type === 'queued') pending(words.searching)
     if (message.type === 'seat') {
       role = message.role
       save('seat', message.key, 'sessionStorage')
@@ -354,14 +356,8 @@ function connect(packet) {
     if (message.type === 'ended') {
       forget()
       home()
-      const reason = {
-        invalid: 'Davetin süresi dolmuş veya oda dolu.',
-        expired: 'Oturum sona erdi. Yeni bir oda açabilirsin.',
-        left: 'Diğer oyuncu odadan ayrıldı.',
-        locked: 'Bu bölüm henüz açık değil.',
-        idle: 'Oda uzun süre işlem yapılmadığı için kapandı.',
-      }
-      if (reason[message.reason]) toast(reason[message.reason])
+      const reason = words.ends[message.reason]
+      if (reason) toast(reason)
     }
   }
   connection.onclose = (event) => lost(event.code)
@@ -374,10 +370,10 @@ function connect(packet) {
     if (code === 4001 || attempt >= 16) {
       forget()
       home()
-      toast('Bağlantı kapandı.')
+      toast(words.lineClosed)
       return
     }
-    pending('Yeniden bağlanılıyor…')
+    pending(words.reconnecting)
     const key = load('seat', null, 'sessionStorage')
     rejoin = setTimeout(
       () => connect(key ? { type: 'resume', key, drawn: designs.length } : packet),
@@ -416,7 +412,7 @@ function followInvite() {
   if (!token) return false
   history.replaceState(null, '', '/')
   if (!/^[\w-]{32}$/.test(token)) return false
-  if (room?.invite === token) toast('Bu senin davet linkin. Arkadaşına gönder.')
+  if (room?.invite === token) toast(words.ownLink)
   else if (room && !room.local && !room.alone) {
     invited = token
     modalView('invited', view.acceptInvite())
@@ -435,7 +431,7 @@ function openRoom(packet) {
   // Over most lines the answer is there before anybody could read this. Until then nothing can be pressed twice.
   // Whoever comes with an invitation has no page yet and sees it at once.
   main.inert = dialog.inert = true
-  slow = setTimeout(() => pending('Bağlanılıyor…'), screen ? 400 : 0)
+  slow = setTimeout(() => pending(words.connecting), screen ? 400 : 0)
   connect(packet)
 }
 function showRoom(message) {
@@ -454,9 +450,9 @@ function showRoom(message) {
       'missing',
       `<section class="panel" data-alone="${role}">` +
         (room.game?.ticks === 0
-          ? '<h2>Arkadaşın bekleniyor</h2><p>Bağlantısı şu an kapalı. Arkadaşın geri dönünce oyun başlayacak.</p>'
-          : '<h2>Bağlantı koptu</h2><p>Oyununuz duraklatıldı. Arkadaşının geri dönmesi için 90 saniye bekliyoruz.</p>') +
-        button('quit', 'Odadan Ayrıl', 'house', 'minor') +
+          ? `<h2>${words.friendAway}</h2><p>${words.friendAwayLong}</p>`
+          : `<h2>${words.lineLost}</h2><p>${words.lineLostLong}</p>`) +
+        button('quit', words.quitRoom, 'house', 'minor') +
         '</section>',
     )
     return
@@ -481,9 +477,9 @@ function showRoom(message) {
   else if (screen !== 'play' || shown !== room.level) arrive()
   shown = room.level
   display('play')
-  hud.innerHTML = `<div class="meter">${room.local ? '' : roleName(role) + ' ·'} ${room.level}. ${course(room.level).name}</div>
+  hud.innerHTML = `<div class="meter">${room.local ? '' : roleName(role) + ' ·'} ${room.level}. ${levelName(room.level)}</div>
   <div class="meter">${icon('clock')}<span id="time">00:00</span> ${icon('gem')}<span id="found"></span></div>
-  <div class="corner right">${round('restart', 'Tekrar başlat', 'rotate-ccw')}${round('pause', 'Duraklat', 'pause')}</div>`
+  <div class="corner right">${round('restart', words.restart, 'rotate-ccw')}${round('pause', words.pause, 'pause')}</div>`
   lastHud = ''
   effects = null
   readyAt = performance.now() + (room.game.ticks === 0 ? 650 : wasPlaying ? 720 : 1000)
@@ -505,10 +501,10 @@ function showRoom(message) {
 function pauseMenu() {
   modalView(
     'pause',
-    `<h2>Oyun duraklatıldı</h2>${room.local ? view.keyboardPair(fireWasd) : ''}
-    ${button('continue', 'Devam Et', 'play')}
-    ${button('options', 'Ayarlar', 'settings', 'big alt')}
-    <div class="row">${button('map', 'Bölümler', 'map', 'minor')}${button('askQuit', 'Ayrıl', 'house', 'minor')}</div>`,
+    `<h2>${words.paused}</h2>${room.local ? view.keyboardPair(fireWasd) : ''}
+    ${button('continue', words.resume, 'play')}
+    ${button('options', words.settings, 'settings', 'big alt')}
+    <div class="row">${button('map', words.levels, 'map', 'minor')}${button('askQuit', words.leave, 'house', 'minor')}</div>`,
   )
 }
 function updateFrame({ game, acks, heard }) {
@@ -586,8 +582,7 @@ function loop(stamp) {
         : ''
   if (lastCue === cue) return
   lastCue = cue
-  const text =
-    cue === 'lost' ? roleName(game.dead) + ' düştü. Yeniden başlıyorsunuz…' : 'Eksik beyaz elmas var!'
+  const text = cue === 'lost' ? words.lost(roleName(game.dead)) : words.gemMissing
   notice.style.alignItems = cue === 'lost' ? (game.players[game.dead].top > 340 ? 'start' : 'end') : ''
   notice.innerHTML = cue
     ? '<div class="banner' + (cue === 'lost' ? ' defeat' : '') + '">' + text + '</div>'
@@ -610,8 +605,27 @@ function setSound(effects, melodies) {
   if (modal === 'options') configure()
   if (screen === 'menu') fill(main, view.menu(sound || musical, editorEnabled))
 }
+// The page itself is written in Turkish and is only told to speak another language.
+function translate() {
+  speak(language)
+  document.documentElement.lang = language
+  document.title = words.title
+  for (const [place, text] of Object.entries(words.page)) find(place).textContent = text
+  for (const [place, label] of Object.entries(words.labels)) find(place).setAttribute('aria-label', label)
+  // What is still on the screen from before.
+  find('#toast').textContent = ''
+  const update = find('#update')
+  if (update) update.textContent = words.reload
+}
 const actions = {
   home,
+  language: () => {
+    language = language === 'en' ? 'tr' : 'en'
+    save('language', language)
+    setPage('menu', 0, true)
+    translate()
+    fill(main, view.menu(sound || musical, editorEnabled))
+  },
   acceptInvite: () => join(invited),
   swap: () => {
     fireWasd = !fireWasd
@@ -642,7 +656,7 @@ const actions = {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     } catch {
-      toast('Tam ekran kullanılamıyor.')
+      toast(words.noFullscreen)
     }
   },
   create: () => openRoom({ type: 'create', level: selected, role, scores, drawn: designs.length }),
@@ -653,16 +667,16 @@ const actions = {
     } catch {
       input.select()
       if (!document.execCommand('copy')) {
-        toast('Linki seçip kopyalayabilirsin.')
+        toast(words.copyYourself)
         return
       }
     }
     const copy = find('[data-action=copy]')
-    if (copy) copy.innerHTML = icon('check') + 'Link Kopyalandı'
+    if (copy) copy.innerHTML = icon('check') + words.copied
   },
   share: async () => {
     try {
-      await navigator.share({ title: 'Ateş ve Su', url: find('#link').value })
+      await navigator.share({ title: words.title, url: find('#link').value })
     } catch {}
   },
   quit,
@@ -679,10 +693,10 @@ const actions = {
     modalView(
       'quit',
       (room.local
-        ? '<h2>Ana menüye dönülsün mü?</h2><p>Bitirdiğiniz bölümler kayıtlı kalacak.</p>'
-        : '<h2>Odadan ayrılmak istiyor musun?</h2><p>Bu oda ikiniz için de kapanacak. Bitirdiğiniz bölümler kayıtlı kalacak.</p>') +
-        button('quit', 'Ayrıl', 'house') +
-        button('close', 'Vazgeç', 'arrow-left', 'minor'),
+        ? `<h2>${words.toMenu}</h2><p>${words.levelsStay}</p>`
+        : `<h2>${words.toLeave}</h2><p>${words.roomCloses}</p>`) +
+        button('quit', words.leave, 'house') +
+        button('close', words.never, 'arrow-left', 'minor'),
     ),
   close: () => {
     if (room?.paused && modal !== 'pause') pauseMenu()
@@ -829,6 +843,7 @@ onSize(() => {
   clearTimeout(resting)
   resting = setTimeout(sharpen, 250)
 })
+translate()
 // The first call of onSize only comes after the first picture.
 measure()
 sharpen(0)
@@ -841,7 +856,7 @@ window.addEventListener('hashchange', followInvite)
 if (followInvite()) {
   // The link takes precedence over an earlier seat in this tab.
 } else if (key) {
-  pending('Odaya dönülüyor…')
+  pending(words.returning)
   connect({ type: 'resume', key, drawn: designs.length })
 } else {
   home()
@@ -863,11 +878,11 @@ async function checkVersion() {
     const latest = res.headers.get('X-Game-Version')
     if (res.ok && latest && latest !== version) {
       changed = true
-      toast('Yeni sürüm hazır. Uygun olduğunda sayfayı yenile.')
+      toast(words.newVersion)
       const update = document.createElement('button')
       update.id = 'update'
       update.className = 'big'
-      update.textContent = 'Yeni sürüm · Yenile'
+      update.textContent = words.reload
       update.onclick = () => location.reload()
       document.body.append(update)
     }
