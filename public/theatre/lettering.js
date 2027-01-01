@@ -3,6 +3,7 @@ import * as puppet from '../puppet/hide.js'
 import { soften } from '../scene/stage.js'
 import { dice } from '../scene/basics.js'
 import { newCanvas, spread } from './layers.js'
+import { fireAndWater } from './fire-and-water.js'
 
 // The name of the game as a shadow puppet: every letter is a piece of dyed hide, laid over its neighbour and
 // pinned to it. The letters are Rakkas by Zeynep Akay at a size of 300, with the base line at zero.
@@ -15,16 +16,18 @@ const letters = {
   S: 'M65.1-169.2Q65.1-159.6 70.5-151.5Q75.9-143.4 84-137.1Q92.1-130.8 106.2-121.5Q122.7-110.7 132.6-102.5Q142.5-94.2 149.5-82.6Q156.6-71.1 156.6-56.7Q156.6-40.8 147.9-26.8Q139.2-12.9 121.8-4.2Q104.4 4.5 79.8 4.5Q27 4.5 4.8-37.5L38.7-63.6Q53.1-33.9 71.1-6L71.4-6Q80.1-6 87.6-10.7Q95.1-15.3 99.6-22.8Q104.1-30.3 104.1-38.7Q104.1-47.7 98.8-55.4Q93.6-63 85.8-68.8Q78-74.7 64.5-83.1Q48.3-93.3 38.4-101.1Q28.5-108.9 21.4-120.1Q14.4-131.4 14.4-146.1Q14.4-162.6 23.8-176.2Q33.3-189.9 50.9-197.7Q68.4-205.5 92.1-205.5Q115.2-205.5 130-198.2Q144.9-190.8 156.9-177.3L125.4-145.5Q109.5-171.9 93.3-195Q79.8-195 72.5-187.7Q65.1-180.3 65.1-169.2Z',
   u: 'M314.4-29.1L317.7-20.1L276 3.6Q266.4-1.5 261.9-10.3Q257.4-19.2 257.4-33L231.6 4.5Q203.4 4.5 189.9-9.2Q176.4-22.8 176.4-51.3L176.4-125.4L165.3-126.3L165.3-135L218.7-135L218.7-63.3Q218.7-49.8 225.8-42.4Q232.8-35.1 244.5-34.8L257.4-46.8L257.4-125.4L246.6-126.3L246.6-135L299.7-135L299.7-50.4Q299.7-39.3 301.1-33.9Q302.4-28.5 305.4-24.6Z',
 }
-const fire = { ink: '#2a0805', deep: '#99120f', hide: '#e2361a', bright: '#ff8f22', cut: 'tongue' }
-const flame = { ink: '#4a130a', deep: '#ee6a10', hide: '#ffa41f', bright: '#ffd75a', cut: 'tongue' }
-const water = { ink: '#04142a', deep: '#093a80', hide: '#1478c6', bright: '#39bfe2', cut: 'curl' }
-const wave = { ink: '#07304a', deep: '#1590b8', hide: '#4cc8d4', bright: '#b4f6e4', cut: 'curl' }
+const dyes = {
+  fire: { ink: '#2a0805', deep: '#99120f', hide: '#e2361a', bright: '#ff8f22', cut: 'tongue' },
+  flame: { ink: '#4a130a', deep: '#ee6a10', hide: '#ffa41f', bright: '#ffd75a', cut: 'tongue' },
+  water: { ink: '#04142a', deep: '#093a80', hide: '#1478c6', bright: '#39bfe2', cut: 'curl' },
+  wave: { ink: '#07304a', deep: '#1590b8', hide: '#4cc8d4', bright: '#b4f6e4', cut: 'curl' },
+}
 
 // Every piece: its dye, how far it is moved to the right, the letter and the sweeps it is cut from, and the
 // lines its openings follow, whose third number is the size an opening may have there.
 const pieces = [
   {
-    dye: flame,
+    dye: 'flame',
     left: 0,
     sweeps: [
       [
@@ -56,7 +59,7 @@ const pieces = [
     ],
   },
   {
-    dye: fire,
+    dye: 'fire',
     left: 0,
     letter: 'A',
     cuts: [
@@ -74,7 +77,7 @@ const pieces = [
     ],
   },
   {
-    dye: fire,
+    dye: 'fire',
     left: -26,
     letter: 't',
     sweeps: [
@@ -95,7 +98,7 @@ const pieces = [
     ],
   },
   {
-    dye: fire,
+    dye: 'fire',
     left: -40,
     letter: 'e',
     cuts: [
@@ -115,7 +118,7 @@ const pieces = [
     ],
   },
   {
-    dye: fire,
+    dye: 'fire',
     left: -54,
     letter: 's',
     cuts: [
@@ -133,7 +136,7 @@ const pieces = [
     ],
   },
   {
-    dye: flame,
+    dye: 'flame',
     left: 0,
     sweeps: [
       [
@@ -163,7 +166,7 @@ const pieces = [
     ],
   },
   {
-    dye: wave,
+    dye: 'wave',
     left: 612,
     sweeps: [
       [
@@ -188,7 +191,7 @@ const pieces = [
     ],
   },
   {
-    dye: wave,
+    dye: 'wave',
     left: 612,
     sweeps: [
       [
@@ -234,7 +237,7 @@ const pieces = [
     ],
   },
   {
-    dye: water,
+    dye: 'water',
     left: 612,
     letter: 'S',
     cuts: [
@@ -254,7 +257,7 @@ const pieces = [
     ],
   },
   {
-    dye: water,
+    dye: 'water',
     left: 592,
     letter: 'u',
     sweeps: [
@@ -329,8 +332,8 @@ const ve = [
 ]
 
 // How much room a piece takes, from the numbers of its outline.
-function boundsOf({ letter, sweeps = [] }) {
-  const numbers = letter ? letters[letter].match(/-?[\d.]+/g).map(Number) : []
+function boundsOf({ letter, sweeps = [] }, shapes) {
+  const numbers = letter ? shapes[letter].match(/-?[\d.]+/g).map(Number) : []
   const edges = [[], []]
   numbers.forEach((value, index) => edges[index % 2].push(value))
   for (const [left, top, half] of sweeps.flat()) {
@@ -344,13 +347,26 @@ function boundsOf({ letter, sweeps = [] }) {
   return { left: near, top: high, width: far - near, height: low - high }
 }
 // The lamp stands behind the middle of the name.
-const lamp = [548, -96]
+const atesVeSu = {
+  box: { left: -14, top: -302, width: 996, height: 396 },
+  lamp: [548, -96],
+  letters,
+  pieces,
+  pins,
+  small: { left: 494, top: -46, size: 0.4, parts: ve },
+}
+// Both names share the letters t and e.
+export const names = {
+  tr: atesVeSu,
+  en: { ...fireAndWater, letters: { ...letters, ...fireAndWater.letters } },
+}
 // Dyed hide with the lamp behind it: the colour is deep where the dye gathered, at every edge and around
 // every opening, and it is never even.
-function dyedPiece(piece, scale) {
-  const { dye, letter, sweeps = [], cuts } = piece
-  const room = boundsOf(piece)
-  const outline = new Path2D(letter && letters[letter])
+function dyedPiece(piece, scale, { pieces, letters: shapes, lamp }) {
+  const { letter, sweeps = [], cuts } = piece
+  const dye = dyes[piece.dye]
+  const room = boundsOf(piece, shapes)
+  const outline = new Path2D(letter && shapes[letter])
   for (const points of sweeps) sweep(outline, points)
   const holes = new Path2D()
   for (const line of cuts) plait(holes, line, dye.cut)
@@ -407,11 +423,10 @@ function dyedPiece(piece, scale) {
   piecework.fill(holes)
   return { canvas: piecework.canvas, room, holes, left: piece.left }
 }
-export const nameBox = { left: -14, top: -302, width: 996, height: 396 }
-
-export function lettering(scale) {
-  const pen = spread(newCanvas(), scale, nameBox.left, nameBox.top, nameBox.width, nameBox.height)
-  const hides = pieces.map((piece) => dyedPiece(piece, scale))
+export function lettering(scale, name) {
+  const { box, pieces, pins, small, letters: shapes } = name
+  const pen = spread(newCanvas(), scale, box.left, box.top, box.width, box.height)
+  const hides = pieces.map((piece) => dyedPiece(piece, scale, name))
   // Where two pieces lie on each other the light has to pass both.
   pen.globalCompositeOperation = 'multiply'
   for (const { canvas, room, left } of hides)
@@ -437,12 +452,12 @@ export function lettering(scale) {
     pen.drawImage(sheet, room.left, room.top, room.width, room.height)
     pen.restore()
   }
-  pen.translate(494, -46)
-  pen.scale(0.4, 0.4)
-  for (const { letter, left, knife, line } of ve) {
+  pen.translate(small.left, small.top)
+  pen.scale(small.size, small.size)
+  for (const { letter, left, knife, line } of small.parts) {
     pen.translate(left, 0)
     pen.fillStyle = '#140a08'
-    pen.fill(new Path2D(letters[letter]))
+    if (letter) pen.fill(new Path2D(shapes[letter]))
     pen.beginPath()
     plait(pen, line, knife)
     pen.fillStyle = '#fff0cc'

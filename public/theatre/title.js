@@ -1,7 +1,7 @@
 import { ink } from '../scene/leather.js'
 import { puppet } from '../puppet/puppet.js'
 import { soften } from '../scene/stage.js'
-import { lettering, nameBox } from './lettering.js'
+import { lettering, names } from './lettering.js'
 import { giant, giantPlaces, lampPlace } from './giants.js'
 import { catNeck, drawCat, drawFriends, drawMoth } from './crowd.js'
 import { lightCloth } from './cloth.js'
@@ -16,15 +16,18 @@ const giants = newCanvas('giants')
 const glows = [newGroup('glow warm'), newGroup('glow cool')]
 const dragons = [newCanvas('dragon'), newCanvas('dragon')]
 const pair = newGroup('figures', ...dragons)
-const name = newCanvas('name')
+const nameplate = newCanvas('name')
 const wings = [newCanvas('soft'), newCanvas('sharp')]
 const moth = newGroup('moth', ...wings)
 const [friends, cat] = [newCanvas('friends'), newCanvas('cat')]
-export const figures = newGroup('figures', giants, ...glows, pair, name, moth)
+export const figures = newGroup('figures', giants, ...glows, pair, nameplate, moth)
 export const audience = newGroup('figures', friends, cat)
 // What throws a shadow when the page is changed.
-export const solids = [giants, name, ...dragons, friends, cat]
+export const solids = [giants, nameplate, ...dragons, friends, cat]
 
+// The room for the name has the measure of the Turkish one, and everything around it keeps its place in every
+// language.
+const nameBox = names.tr.box
 // Where everything stands, in points of the window. The name is measured in the units of the lettering, the
 // dragons in the height of a body, 62, and the audience in units of its own.
 let place
@@ -50,6 +53,7 @@ function arrange({ width, height, side, tip, foot }) {
   const free = foot - (narrow ? size * 1.04 : crowd * 160) - top
   return {
     middle,
+    wide,
     left,
     base,
     scale,
@@ -96,13 +100,18 @@ function paintGiants() {
   })
 }
 function paintName() {
-  const { left, base, scale, density } = place
-  const letters = lettering(scale * density)
-  const [near, high] = [left + nameBox.left * scale, base + nameBox.top * scale]
-  const box = [near, high, nameBox.width * scale, nameBox.height * scale]
+  const { density, middle, wide } = place
+  const name = names[document.documentElement.lang] || names.tr
+  const room = name.box
+  // A longer name is smaller, and hangs in the middle of the same room.
+  const scale = Math.min(place.scale, (wide * 0.9) / room.width)
+  const letters = lettering(scale * density, name)
+  const near = name === names.tr ? place.left + room.left * scale : middle - (room.width / 2) * scale
+  const high = place.base + room.top * scale - (place.scale - scale) * 90
+  const box = [near, high, room.width * scale, room.height * scale]
   const edge = 30 * scale
-  const room = [near - edge, high - edge, box[2] + 2 * edge, box[3] + 2 * edge]
-  const pen = spread(name, density, ...room)
+  const around = [near - edge, high - edge, box[2] + 2 * edge, box[3] + 2 * edge]
+  const pen = spread(nameplate, density, ...around)
   // Two lights throw two shadows. Where the light of Fire is kept out the cloth is cool, and the other way
   // round.
   for (const [shift, color] of [
@@ -110,13 +119,13 @@ function paintName() {
     [-9, '#a03208'],
   ]) {
     const sheet = newCanvas()
-    const brush = spread(sheet, between(0.66 / scale, 0.3, 2), ...room)
+    const brush = spread(sheet, between(0.66 / scale, 0.3, 2), ...around)
     brush.drawImage(letters, ...box)
     brush.globalCompositeOperation = 'source-in'
     brush.fillStyle = color
-    brush.fillRect(...room)
+    brush.fillRect(...around)
     pen.globalAlpha = 0.26
-    pen.drawImage(soften(sheet, 2), room[0] + shift * scale, room[1] - 5 * scale, room[2], room[3])
+    pen.drawImage(soften(sheet, 2), around[0] + shift * scale, around[1] - 5 * scale, around[2], around[3])
   }
   pen.globalAlpha = 1
   pen.drawImage(letters, ...box)
